@@ -210,6 +210,22 @@ pub fn shapes(ctx: &EvalCtx, layer: &Layer) -> Vec<kition_motion_effects::MaskSh
     out
 }
 
+/// A conservative limit on visible content for a single hard-edged Add mask, such as an iris.
+/// Open paths do not clip. For other modes, stacks and soft edges keep the full content bounds.
+pub(crate) fn clip_bounds(ctx: &EvalCtx, layer: &Layer) -> Option<kurbo::Rect> {
+    let mut masks = layer.masks()?.groups().filter(|g| g.enabled);
+    let mask = masks.next()?;
+    if masks.next().is_some() || !matches!(mask.kind, GroupKind::Mask { mode: MaskMode::Add, inverted: false, .. }) {
+        return None;
+    }
+    let Value::Path(path) = ctx.group_value(layer, mask, "path")? else { return None };
+    if !path.closed || !path.feather.is_empty() || ctx.v2(layer, mask, "feather", [0.0; 2]) != [0.0; 2] {
+        return None;
+    }
+    let pad = ctx.f(layer, mask, "expansion", 0.0).max(0.0);
+    Some(kurbo::Shape::bounding_box(&kition_motion_path::to_kurbo(&path)).inflate(pad, pad))
+}
+
 /// Apply the layer's masks to its buffer.
 /// Returns whether any mask was applied.
 pub fn apply(ctx: &EvalCtx, layer: &Layer, buf: &mut Buf, blur: MaskBlur) -> bool {

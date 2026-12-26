@@ -251,3 +251,18 @@ fn a_text_that_has_come_in_is_still_reported_where_it_is_covered_or_cut() {
         assert!(hidden(&doc).iter().all(|m| at(m) > 2.0), "{how}: {:?}", hidden(&doc));
     }
 }
+
+#[test]
+fn a_closed_iris_does_not_cover_text() {
+    let mut doc = MotionDocument::create("Iris.kmotion", 640, 360).unwrap();
+    let caption = text(&mut doc, "READ", [320, 180], 60);
+    run(&mut doc, "layer.timing", json!({ "layers": [caption], "outPoint": ticks(1.0) }));
+    let solid = run(&mut doc, "layer.newSolid", json!({ "name": "Cover", "color": {"rgb": "#203040"} }))["layer"].as_u64().unwrap();
+    assert_eq!(on(&doc, "motion.text-covered"), [caption]);
+
+    run(&mut doc, "transition.iris", json!({ "layer": solid, "start": ticks(2.0), "frames": 15 }));
+    assert!(on(&doc, "motion.text-covered").is_empty(), "closed iris: {:?}", hidden(&doc));
+
+    run(&mut doc, "layer.timing", json!({ "layers": [caption], "outPoint": ticks(4.0) }));
+    assert_eq!(on(&doc, "motion.text-covered"), [caption], "open iris: {:?}", hidden(&doc));
+}

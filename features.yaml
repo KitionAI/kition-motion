@@ -34,7 +34,7 @@ features:
     priority: P1
     status: has
     requirements: [AX13]
-    cases: [motion.agent.design/plain-comp, regressions/issue-agent-design-advice, regressions/issue-agent-guide-example, regressions/issue-agent-advice-in-check, regressions/design-check-no-false-positives, regressions/issue-check-before-entrance]
+    cases: [motion.agent.design/plain-comp, regressions/issue-agent-design-advice, regressions/issue-agent-guide-example, regressions/issue-agent-advice-in-check, regressions/design-check-no-false-positives, regressions/issue-check-before-entrance, regressions/issue-17]
     since: "2026-11-17"
   - id: motion.agent.preview
     title: An agent previews a composition at a time, or a contact sheet over a range, whatever the editor shows
