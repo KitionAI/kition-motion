@@ -5,7 +5,7 @@ use kition_motion_color::Label;
 use kition_motion_project::{Comp, ItemKind, Marker};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, Form, always, b_p, bad, comp_id, comp_ref, explicit_time_p, f_p, forms_p, has_comp, str_p};
+use super::{CommandSpec, Form, always, b_p, bad, comp_id, comp_ref, f_p, forms_p, has_comp, str_p, time_p};
 use crate::{EngineError, Result, Session, cmd};
 
 pub(crate) fn rate_p(p: &Value) -> Option<FrameRate> {
@@ -324,7 +324,7 @@ fn comp_switch(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = explicit_time_p(p, s.project.comp(cid), "comp.addMarker")?.unwrap_or_else(|| s.time_of(cid));
+    let t = time_p(s, p, cid, "comp.addMarker")?;
     let comment = str_p(p, "comment").unwrap_or("").to_string();
     s.edit("Add Marker", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;

@@ -12,7 +12,7 @@ use kition_motion_render::three_d::camera::{self, PRESETS, Rig, View3D, ViewCam,
 use serde_json::{Value, json};
 
 use super::layer::{color_p, insert_layer};
-use super::{CommandSpec, b_p, bad, comp_id, explicit_time_p, f_p, has_comp, layer_mut, layer_p, merge_p, str_p, time_p};
+use super::{CommandSpec, b_p, bad, comp_id, f_p, has_comp, layer_mut, layer_p, merge_p, str_p, time_p};
 use crate::{EngineError, Result, Session, cmd, query};
 
 fn v3_p(p: &Value, k: &str) -> Option<[f64; 3]> {
@@ -126,7 +126,7 @@ fn new_camera(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let name = str_p(p, "name").unwrap_or("Camera 1").to_string();
-    let t = time_p(s, p, Some(&comp), "layer.newCamera")?;
+    let t = time_p(s, p, cid, "layer.newCamera")?;
     let id = s.edit("New Camera", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Camera, (comp.width, comp.height), None);
         apply_camera(&mut l, &comp, p, t, "layer.newCamera")?;
@@ -149,7 +149,7 @@ fn target(s: &Session, p: &Value, cmd: &str, want_camera: bool) -> Result<(ItemI
 fn camera_settings(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = target(s, p, "layer.cameraSettings", true)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = explicit_time_p(p, Some(&comp), "layer.cameraSettings")?.unwrap_or_else(|| s.time_of(cid));
+    let t = time_p(s, p, cid, "layer.cameraSettings")?;
     let name = str_p(p, "name").map(str::to_string);
     s.edit("Camera Settings", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;
@@ -209,7 +209,7 @@ fn new_light(s: &mut Session, p: &Value) -> Result<Value> {
         None => LightKind::Spot,
     };
     let name = str_p(p, "name").unwrap_or("Light 1").to_string();
-    let t = time_p(s, p, Some(&comp), "layer.newLight")?;
+    let t = time_p(s, p, cid, "layer.newLight")?;
     let id = s.edit("New Light", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Light { kind }, (comp.width, comp.height), None);
         apply_light(&mut l, p, t, "layer.newLight")?;
@@ -221,7 +221,7 @@ fn new_light(s: &mut Session, p: &Value) -> Result<Value> {
 fn light_settings(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = target(s, p, "layer.lightSettings", false)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = explicit_time_p(p, Some(&comp), "layer.lightSettings")?.unwrap_or_else(|| s.time_of(cid));
+    let t = time_p(s, p, cid, "layer.lightSettings")?;
     let name = str_p(p, "name").map(str::to_string);
     let kind = match p.get("kind") {
         Some(_) => Some(light_kind_p(p, "kind").ok_or_else(|| bad("layer.lightSettings", LIGHT_KINDS))?),

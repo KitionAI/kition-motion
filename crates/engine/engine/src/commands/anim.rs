@@ -7,7 +7,7 @@ use kition_motion_project::{LayerId, ParamUi, Property, Uid};
 use serde_json::{Value, json};
 
 use super::prop::{KeyTimeBase, key_time, key_timing, prop_ref};
-use super::{CommandSpec, bad, comp_id, explicit_time_p, f_p, has_comp, has_keys, layers_p, merge_p, str_p};
+use super::{CommandSpec, bad, comp_id, f_p, has_comp, has_keys, layers_p, merge_p, str_p, time_p};
 use crate::{EngineError, KeyClip, KeyRef, Result, Session, cmd, query};
 
 fn has_key_clip(s: &Session) -> std::result::Result<(), String> {
@@ -63,7 +63,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = explicit_time_p(p, Some(comp), "keyframe.paste")?.unwrap_or_else(|| s.time_of(cid));
+    let t = time_p(s, p, cid, "keyframe.paste")?;
     let (_, mut targets) = layers_p(s, p)?;
     if targets.is_empty() {
         targets = clip.iter().map(|c| c.layer).collect();

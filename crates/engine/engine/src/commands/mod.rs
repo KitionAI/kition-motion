@@ -710,18 +710,16 @@ pub(crate) fn visible_p(p: &Value) -> Option<Vec<(LayerId, kition_motion_project
     Some(a.iter().filter_map(|v| Some((LayerId(v.get("layer")?.as_u64()?), v.get("prop")?.as_u64()?))).collect())
 }
 
-/// The `time` param (`kdm.Tick`, ticks), else the `frame` param, else the current time. A `time`
-/// in any other form is an error.
-pub(crate) fn time_p(s: &Session, p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Tick> {
-    Ok(explicit_time_p(p, comp, cmd)?.unwrap_or_else(|| s.time()))
-}
-
-/// Resolve a supplied time or frame before choosing which composition's playhead to use.
-fn explicit_time_p(p: &Value, comp: Option<&Comp>, cmd: &str) -> Result<Option<Tick>> {
+/// Resolve a time in the addressed composition: explicit ticks, then a frame at its
+/// frame rate, then its own playhead. Invalid tick values are errors.
+pub(crate) fn time_p(s: &Session, p: &Value, cid: ItemId, cmd: &str) -> Result<Tick> {
     if let Some(t) = tick_p(p, "time", cmd)? {
-        return Ok(Some(t));
+        return Ok(t);
     }
-    Ok(p.get("frame").and_then(Value::as_i64).zip(comp).map(|(frame, c)| c.frame_rate.tick_of(frame)))
+    if let Some(frame) = p.get("frame").and_then(Value::as_i64) {
+        return Ok(s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate.tick_of(frame));
+    }
+    Ok(s.time_of(cid))
 }
 
 /// A time or duration param `k` (`kdm.Tick`): a whole number of ticks (254,016,000,000 a second)
