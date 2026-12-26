@@ -42,8 +42,9 @@
   lists. They were refused as unknown commands.
 - A recipe's answer (`video.storyboard`, `video.montage` and others) names what it made by the ids the next
   command takes. The members a recipe has of its own were bare numbers.
-- A refused `motion_preview` says what is wrong in seconds and by `comp:1`, as the agent gives them. It
-  answered in ticks.
+- A refused `motion_preview` says what is wrong in seconds, by `comp:1` and with a range as `{start, duration}`, as the
+  agent gives them, and the time it suggests shows the last frame. It answered in ticks, and a range given as
+  `[0, 1]` was read as two ticks.
 - An export whose frame cannot be drawn ends with an error that names the frame.
 - A failed run of an agent on a project edited live no longer loses the agent's undo steps: a change undone
   back to what was saved leaves nothing unsaved there either.

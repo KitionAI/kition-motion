@@ -680,14 +680,17 @@ pub fn passes_as_editor(command: &str) -> bool {
 /// `file.render`'s parameters from a preview an agent asked for (`motion_inspect {preview,
 /// target}`, decisions batch 3 F11): `id` the composition (`comp:<n>`) or a layer (`layer:<n>`),
 /// `time` and `range: {start, duration}` in seconds, as the render command takes them (`comp` and
-/// `path` by number, ticks, `[start, end]`). A check's `path` passes as it is: the render command
-/// reads the check's paths.
+/// `path` by number, ticks, `[start, end]`), any other form of a time or a range refused. A check's
+/// `path` passes as it is: the render command reads the check's paths.
 pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, String> {
     let Some(target) = params.get_mut("target").and_then(Value::as_object_mut) else { return Ok(params) };
-    if let Some(t) = target.get("time").cloned().filter(Value::is_number) {
+    if let Some(t) = target.get("time").cloned().filter(|t| !t.is_null()) {
         target.insert("time".into(), json!(time::from_seconds(&t, "target.time")?.0));
     }
-    if let Some(range) = target.get("range").and_then(Value::as_object).cloned() {
+    if let Some(range) = target.get("range").cloned().filter(|range| !range.is_null()) {
+        let Some(range) = range.as_object() else {
+            return Err(format!("`target.range` is {{start, duration}} in seconds; got {range}"));
+        };
         if let Some(other) = range.keys().find(|k| k.as_str() != "start" && k.as_str() != "duration") {
             return Err(format!("`target.range` is {{start, duration}} in seconds; it takes no `{other}`"));
         }
@@ -696,7 +699,9 @@ pub fn preview_params(project: &Project, mut params: Value) -> Result<Value, Str
             range.get("duration").ok_or("`target.range` is {start, duration} in seconds: give `duration`")?,
             "target.range.duration",
         )?;
-        target.insert("range".into(), json!([start.0, start.0 + duration.0]));
+        // No composition is longer than the longest time.
+        let end = start.0.saturating_add(duration.0).min(kition_kit::kdm::tick::MAX_TICKS);
+        target.insert("range".into(), json!([start.0, end]));
     }
     if target.contains_key("id") && target.get("path").is_some_and(|path| !path.is_null()) {
         return Err("`target.id` and `target.path` both name what to show: give one of them".into());

@@ -194,6 +194,44 @@ fn a_refused_preview_says_what_the_agents_next_call_takes() {
     assert!(person.contains("runs from 0 to 508032000000 ticks (2 s)"), "{person}");
 }
 
+/// Every refusal of a range gives an agent's form of it, `{start, duration}` in seconds, and the time a
+/// refusal suggests shows the composition's last frame, at any frame rate: rounded to a thousandth of
+/// a second it showed the frame before.
+#[test]
+fn a_refused_preview_gives_a_range_and_a_time_that_can_be_given_back() {
+    let agent = Origin::agent("agent:editor");
+    let render = |doc: &mut MotionDocument, target: Value| doc.execute_as("file.render", json!({ "target": target, "maxSize": 64 }), &agent);
+    for (rate, last) in [(24, 23), (30, 29), (48, 47), (60, 59)] {
+        let mut doc = MotionDocument::create("Last.kmotion", 320, 180).unwrap();
+        doc.execute("comp.settings", json!({ "frameRate": rate, "duration": kition_media_time::TICKS_PER_SECOND })).unwrap();
+        let late = render(&mut doc, json!({ "time": 1 })).unwrap_err();
+        let said = late.split("pass a time from 0 to ").nth(1).and_then(|rest| rest.split(" s,").next()).unwrap_or_else(|| panic!("{late}"));
+        let shown = render(&mut doc, json!({ "time": said.parse::<f64>().unwrap() })).unwrap();
+        assert_eq!(shown["frames"][0]["frame"], json!(last), "{rate} frames a second: {late}");
+    }
+    let mut doc = MotionDocument::create("Range.kmotion", 320, 180).unwrap();
+    for target in [
+        json!({ "range": { "start": 1, "duration": 800 } }),
+        json!({ "range": { "start": 0, "duration": 0 } }),
+        json!({ "range": { "start": 1, "duration": -2 } }),
+        json!({ "range": { "start": 30000, "duration": 30000 } }),
+        json!({ "range": [0, 1] }),
+        json!({ "range": 1 }),
+        json!({ "range": { "start": 0 } }),
+        json!({ "range": { "start": 0, "end": 1 } }),
+        json!({ "frames": 4 }),
+        json!({ "time": 0, "range": { "start": 0, "duration": 1 } }),
+    ] {
+        let error = render(&mut doc, target.clone()).unwrap_err();
+        assert!(error.contains("{start, duration}") && error.contains("in seconds"), "{target}: {error}");
+        assert!(!error.contains("tick") && !error.contains("[start, end]"), "{target}: {error}");
+    }
+    for target in [json!({ "time": "soon" }), json!({ "time": 1e9 }), json!({ "range": { "start": 0, "duration": 1e9 } })] {
+        let error = render(&mut doc, target.clone()).unwrap_err();
+        assert!(!error.contains("tick"), "{target}: {error}");
+    }
+}
+
 /// Every time an offered command takes or answers is declared as one (`"unit": "tick"`), however
 /// deep it sits, so Kition gives and takes it in seconds; no text an agent reads speaks of ticks.
 #[test]

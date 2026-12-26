@@ -100,9 +100,10 @@ fn seconds(t: Tick) -> String {
 }
 
 /// `t` as a refusal says it to its reader: in seconds alone for an agent (and Kition's tools), whose
-/// calls give and read seconds ([`crate::agent::face`]); in ticks and seconds for the editor.
+/// calls give and read seconds ([`crate::agent::face`]), exactly, so that the time given back shows
+/// the frame meant; in ticks and seconds for the editor.
 fn time_said(t: Tick) -> String {
-    if crate::agent::face() { format!("{} s", seconds(t)) } else { format!("{} ticks ({} s)", t.0, seconds(t)) }
+    if crate::agent::face() { format!("{} s", crate::agent::time::seconds(t)) } else { format!("{} ticks ({} s)", t.0, seconds(t)) }
 }
 
 /// The composition as its reader's calls name it: `comp:1` for an agent, `comp 1` (its item id) for
@@ -114,6 +115,11 @@ fn comp_said(id: ItemId) -> String {
 /// What a time is given in, in the reader's form.
 fn time_form() -> &'static str {
     if crate::agent::face() { "a time in seconds" } else { "a comp time in ticks" }
+}
+
+/// What a `range` is, in the reader's form.
+fn range_form() -> &'static str {
+    if crate::agent::face() { "`{start, duration}` in seconds" } else { "[start, end], comp times in ticks" }
 }
 
 /// The member of `target` that names the composition: `target.id` as an agent's calls have it
@@ -181,7 +187,8 @@ fn main_comp(project: &Project) -> Result<ItemId, String> {
     }
 }
 
-/// A time a call gives (`kdm.Tick`: ticks).
+/// A time a call gives (`kdm.Tick`: ticks; an agent's seconds are ticks by now,
+/// [`crate::agent::preview_params`]).
 fn tick_at(value: &Value, path: &str, what: &str) -> Result<Tick, String> {
     Tick::from_value(value)
         .map_err(|why| wrong(path, format!("`{}` is {value}: {why}; {what}", path.trim_start_matches('/').replace('/', ".")), what))
@@ -207,7 +214,8 @@ fn parse_path(path: &str) -> Result<Named, String> {
         wrong(
             "/target/path",
             format!(
-                "`target.path` is {path:?}: this kit draws a composition's frames, named `comp:<id>`, `item:<id>` or `comp:<id>/layer:<id>` (a diagnostic's target); for another target pass `target.comp` and `target.time`"
+                "`target.path` is {path:?}: this kit draws a composition's frames, named `comp:<id>`, `item:<id>` or `comp:<id>/layer:<id>` (a diagnostic's target); for another target pass `target.{}` and `target.time`",
+                comp_member()
             ),
             "comp:<id>[/layer:<id>]",
         )
@@ -260,8 +268,11 @@ fn item_view(project: &Project, item: ItemId, only: Option<ItemId>) -> Result<(I
     Err(wrong(
         "/target/path",
         format!(
-            "`target.path` is \"item:{}\": project item {} \"{}\" is no composition, and no layer of {within} shows it, so no frame draws it; pass `target.comp` (and `target.time`) to show a composition",
-            item.0, item.0, found.name
+            "`target.path` is \"item:{}\": project item {} \"{}\" is no composition, and no layer of {within} shows it, so no frame draws it; pass `target.{}` (and `target.time`) to show a composition",
+            item.0,
+            item.0,
+            found.name,
+            comp_member()
         ),
         "an item a layer shows, or a composition",
     ))
@@ -355,8 +366,11 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     if let Some(key) = target.keys().find(|key| !KEYS.contains(&key.as_str())) {
         return Err(wrong(
             &format!("/target/{key}"),
-            format!("this kit draws a composition's frames and takes no `target.{key}`: it takes `time`, `comp`, `range`, `frames` and `path`"),
-            "time, comp, range, frames or path",
+            format!(
+                "this kit draws a composition's frames and takes no `target.{key}`: it takes `time`, `{}`, `range`, `frames` and `path`",
+                comp_member()
+            ),
+            &format!("time, {}, range, frames or path", comp_member()),
         ));
     }
     let named = target.get("comp").filter(|v| !v.is_null()).map(|v| whole(v, "/target/comp", "a composition's item id")).transpose()?.map(ItemId);
@@ -395,12 +409,12 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
     if time.is_some() && range.is_some() {
         return Err(wrong(
             "/target/time",
-            "give `time` for one frame, or `range` (with `frames`) for a contact sheet, not both".to_owned(),
+            format!("give `time` for one frame, or `range`, {} (with `frames`), for a contact sheet, not both", range_form()),
             "time or range",
         ));
     }
     if frames.is_some() && range.is_none() {
-        return Err(wrong("/target/frames", "`frames` counts the frames of a `range`: give `range` [start, end] too".to_owned(), "range"));
+        return Err(wrong("/target/frames", format!("`frames` counts the frames of a `range`: give `range` too, {}", range_form()), "range"));
     }
     if let Some(time) = time {
         let t = time_on(comp, id, name, tick_at(time, "/target/time", time_form())?, "/target/time")?;
@@ -410,21 +424,22 @@ fn view(project: &Project, params: &Value) -> Result<View, String> {
         let ends = range
             .as_array()
             .filter(|ends| ends.len() == 2)
-            .ok_or_else(|| wrong("/target/range", format!("`target.range` is {range}: [start, end], comp times in ticks"), "[start, end]"))?;
-        let a = tick_at(&ends[0], "/target/range", "[start, end], comp times in ticks")?;
-        let b = tick_at(&ends[1], "/target/range", "[start, end], comp times in ticks")?;
+            .ok_or_else(|| wrong("/target/range", format!("`target.range` is {range}: {}", range_form()), range_form()))?;
+        let a = tick_at(&ends[0], "/target/range", range_form())?;
+        let b = tick_at(&ends[1], "/target/range", range_form())?;
         if !(a >= Tick::ZERO && a < b && b <= comp.duration) {
             return Err(wrong(
                 "/target/range",
                 format!(
-                    "`target.range` from {} to {} is not a span of {} \"{name}\", which runs from 0 to {}: it starts at 0 or later and ends after it starts, by {}",
+                    "`target.range` from {} to {} is not a span of {} \"{name}\", which runs from 0 to {}: give {}, that starts at 0 or later and ends after it starts, by {}",
                     time_said(a),
                     time_said(b),
                     comp_said(id),
                     time_said(comp.duration),
+                    range_form(),
                     time_said(comp.duration)
                 ),
-                "[start, end] within the comp",
+                &format!("{}, within the comp", range_form()),
             ));
         }
         let n = match frames {
