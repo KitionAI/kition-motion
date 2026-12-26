@@ -118,6 +118,9 @@ pub enum EngineError {
     /// A `comp` reference (name or id) that names no composition.
     #[error("no composition {0}")]
     NoSuchComp(String),
+    /// A `comp` reference that names several compositions.
+    #[error("{comp} names several compositions, with the ids {ids}: give the id of the one you mean, or give them different names")]
+    SeveralComps { comp: String, ids: String },
     #[error("{0}")]
     Project(#[from] kition_motion_project::ProjectError),
     #[error("{0}")]
@@ -182,6 +185,11 @@ impl Services for FsServices {
 
 /// Imports media files into the project (implemented by the media layer).
 pub trait Importer: Send + Sync {
+    /// Whether the file may come into the project, before any of it is read: a new import asks.
+    /// Footage the project has already is not asked about.
+    fn admits(&self, _path: &str) -> std::result::Result<(), String> {
+        Ok(())
+    }
     /// Probe one file and return footage metadata. Image sequences are the engine's
     /// ([`sequence`]): it groups numbered stills and probes their first file here.
     fn probe(&self, path: &str) -> std::result::Result<kition_motion_project::Footage, String>;
@@ -562,6 +570,9 @@ pub struct Session {
     /// Text tool's new layers, and the name an automatically named text layer goes back to when
     /// its text is emptied. None: the engine's `Text` (agents and scripts). Not saved.
     pub text_layer_name: Option<String>,
+    /// The most pixels a picture this session draws has ([`kition_motion_raster::MAX_PIXELS`]): the
+    /// viewer draws a larger composition reduced, an export of one is refused before it starts.
+    pub max_pixels: u64,
     /// The project's link to its KDM state ([`kdm_bridge`]): the KDM state (made when a host
     /// first asks for it), what it last saw, and who the running command acts for.
     pub bridge: kdm_bridge::Bridge,
@@ -691,6 +702,7 @@ impl Default for Session {
             new_layer_labels: None,
             labeling_new_layers: false,
             text_layer_name: None,
+            max_pixels: kition_motion_raster::MAX_PIXELS,
         }
     }
 }
@@ -737,24 +749,10 @@ impl Session {
                 return Err(EngineError::Disabled(id.to_string(), why));
             }
         }
-        // Only the outermost command is replicated (a command that runs others, `engine.batch`,
-        // a grouped step, is one change); what changed outside any command since the last one
-        // (a finished job, a host's direct write) is replicated first, as its own change.
-        let outer = self.bridge.depth == 0;
-        if outer {
-            self.sync_kdm();
-        }
-        let mark = outer.then(|| self.history.mark());
-        self.bridge.depth = self.bridge.depth.saturating_add(1);
         let labeling = self.labeling_new_layers;
         self.labeling_new_layers = labeling || (id.starts_with("layer.new") && self.new_layer_labels.is_some());
-        // Last-resort guard: a panicking command reports an error instead of crashing the app.
-        let r = guard::guarded(&format!("command `{id}`"), || (spec.run)(self, &params));
+        let r = self.replicated(id, |s| (spec.run)(s, &params));
         self.labeling_new_layers = labeling;
-        self.bridge.depth = self.bridge.depth.saturating_sub(1);
-        if let Some(mark) = mark {
-            self.sync_kdm_after_command(mark);
-        }
         let r = r?;
         self.learn_observe(id, &params);
         if spec.journal {
@@ -764,6 +762,35 @@ impl Session {
             }
         }
         Ok(r)
+    }
+
+    /// Runs `run` as command `id` runs: only the outermost command is replicated (a command that
+    /// runs others, `engine.batch`, a grouped step, is one change); what changed outside any
+    /// command since the last one (a finished job, a host's direct write) is replicated first, as
+    /// its own change. In a native build a panicking command answers an error ([`guard`]).
+    fn replicated<T>(&mut self, id: &str, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let outer = self.bridge.depth == 0;
+        if outer {
+            self.sync_kdm();
+        }
+        let mark = outer.then(|| self.history.mark());
+        self.bridge.depth = self.bridge.depth.saturating_add(1);
+        let r = guard::guarded(&format!("command `{id}`"), || run(self));
+        self.bridge.depth = self.bridge.depth.saturating_sub(1);
+        if let Some(mark) = mark {
+            self.sync_kdm_after_command(mark);
+        }
+        r
+    }
+
+    /// Runs `run`, an edit of command `id` that is no registered command of its own
+    /// ([`commands::agent_keys`]), as `origin`, recorded as [`Session::execute_as`] records a
+    /// command.
+    pub fn run_as<T>(&mut self, id: &str, origin: &Origin, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let previous = self.set_origin(Some(origin.clone()));
+        let r = self.replicated(id, run);
+        self.set_origin(previous);
+        r
     }
 
     /// [`Session::execute`] for agents and scripts: unknown top-level
@@ -867,17 +894,17 @@ impl Session {
 
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
     /// project becomes what the KDM state holds then (a merged draft's or an imported file's
-    /// changes made since kept); see [`kdm_bridge`].
+    /// changes made since kept); see [`kdm_bridge`]. False (nothing changes) when there is no step,
+    /// or it is refused ([`Session::step_refused`]).
     pub fn undo(&mut self) -> bool {
         if self.bridge.live {
             return self.live_history_step(true);
         }
-        if self.history.undo.is_empty() {
+        // A change not replicated yet (made outside any command) is the top step's: written
+        // into it first (here), so it undoes (and redoes) with it.
+        if self.history.undo.is_empty() || self.step_refused(true).is_some() {
             return false;
         }
-        // A change not replicated yet (made outside any command) is the top step's: written
-        // into it first, so it undoes (and redoes) with it.
-        self.flush_kdm();
         let Some((label, p)) = self.history.undo.pop() else { return false };
         let steps = self.history.kdm.take_undo(&p);
         let floor = self.project.next_id;
@@ -911,10 +938,9 @@ impl Session {
         if self.bridge.live {
             return self.live_history_step(false);
         }
-        if self.history.redo.is_empty() {
+        if self.history.redo.is_empty() || self.step_refused(false).is_some() {
             return false;
         }
-        self.flush_kdm();
         let Some((label, p)) = self.history.redo.pop() else { return false };
         let steps = self.history.kdm.take_redo(&p);
         let floor = self.project.next_id;
@@ -1142,16 +1168,50 @@ impl Session {
 
     /// Render a comp frame with the session's footage + expression hosts.
     pub fn render(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Image {
+        self.renderer(self.footage.as_ref(), &self.layer_cache, opts).comp_frame(comp, t)
+    }
+
+    /// [`Session::render`] for a picture that is written to a file: refused with the footage's
+    /// name when some that it shows is missing or cannot be decoded.
+    pub fn render_whole(&self, comp: ItemId, t: Tick, opts: RenderOpts) -> Result<Image> {
+        let footage = kition_motion_render::Watched::new(self.footage.as_ref());
+        // Layers of its own: those kept for the viewer may lack the footage already.
+        let img = self.renderer(&footage, &Default::default(), opts).comp_frame(comp, t);
+        footage.complete().map_err(EngineError::Other)?;
+        Ok(img)
+    }
+
+    fn renderer<'a>(&'a self, footage: &'a dyn FootageSource, cache: &'a kition_motion_render::LayerCache, opts: RenderOpts) -> Renderer<'a> {
         let opts = RenderOpts {
             nested_switches: self.prefs.general.switches_affect_nested_comps,
             draft_shadows: self.prefs.three_d.realtime_shadows,
             ..opts
         };
-        let mut r = Renderer::new(&self.project, self.footage.as_ref(), opts);
+        let mut r = Renderer::new(&self.project, footage, opts);
         r.expr = self.expr.as_deref();
-        r.cache = Some(&self.layer_cache);
+        r.cache = Some(cache);
         r.accel = self.accel.as_deref();
-        r.comp_frame(comp, t)
+        r
+    }
+
+    /// The scale, `scale` or less, a `width` × `height` composition is drawn at for the picture to
+    /// be held ([`Session::max_pixels`]).
+    pub fn scale_within(&self, width: u32, height: u32, scale: f64) -> f64 {
+        kition_motion_raster::scale_within(width, height, scale, self.max_pixels)
+    }
+
+    /// Refuses a picture that cannot be held ([`Session::max_pixels`]) before it is drawn: the
+    /// sentence says its size and the most there is room for.
+    pub fn check_picture(&self, width: u32, height: u32) -> std::result::Result<(), String> {
+        let pixels = u64::from(width) * u64::from(height);
+        if pixels <= self.max_pixels {
+            return Ok(());
+        }
+        let scale = (self.scale_within(width, height, 1.0) * 1000.0).floor() / 1000.0;
+        let (w, h) = ((f64::from(width) * scale).floor(), (f64::from(height) * scale).floor());
+        Err(format!(
+            "a picture of {width} × {height} pixels is too large to render here; the largest of this shape is about {w} × {h}: export at a smaller scale, or make the composition smaller"
+        ))
     }
 
     /// Resolve a comp reference (item id number or name; `None`/null = the active comp).

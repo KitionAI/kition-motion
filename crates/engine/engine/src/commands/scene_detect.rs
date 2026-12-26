@@ -98,6 +98,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     if times.len() < 2 {
         return Err(bad(c, "the layer is too short"));
     }
+    if mode == Mode::SplitPrecompose {
+        super::layer::mattes_together(comp, &[lid], c)?;
+    }
     let o =
         CutOpts { threshold: f_p(p, "threshold").map(|t| (t as f32).clamp(0.01, 1.0)).unwrap_or(CutOpts::default().threshold), ..Default::default() };
     let lf = LayerFrames::new(s, cid, lid);

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-retried-export-had-frames-of-the-failed-one
+feature: motion.render.queue
+intent: >-
+  An export that fails leaves none of its files in memory, and one that succeeds answers only the files it
+  made itself. A shorter export of the same name answered with the frames of the one that had failed.
+layer: gate
+source:
+  kind: probe
+  from: exporting two frames after an image sequence failed part way
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: a_failed_export_leaves_no_frame_for_the_next_one }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

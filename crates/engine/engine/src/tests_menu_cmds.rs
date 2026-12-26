@@ -1568,3 +1568,149 @@ fn collect_files_writes_a_kmotion_file_of_the_project() {
     assert!(kdm_model::same_content(opened.session.project(), &s.project), "it holds the project");
     assert_eq!(opened.base.doc_id(), s.doc_id(), "a copy of the same document");
 }
+
+/// Collected into the folder its original lies in, the project's proxy of the same name was written
+/// over the original.
+#[test]
+fn collect_files_replaces_no_file_the_folder_has() {
+    use kition_motion_project::{Footage, Proxy};
+    let base = std::path::PathBuf::from(tmp("collect-in-place"));
+    let _ = std::fs::remove_dir_all(&base);
+    let file = |path: &str| base.join(path).to_string_lossy().to_string();
+    let put = |path: &str, bytes: &[u8]| {
+        std::fs::create_dir_all(base.join(path).parent().unwrap()).unwrap();
+        std::fs::write(base.join(path), bytes).unwrap();
+    };
+    put("X/(Footage)/shot.mov", b"original");
+    put("X/(Footage)/Notes.txt", b"theirs");
+    put("X/Untitled Project.kmotion", b"another project");
+    for path in ["proxies/shot.mov", "proxies/lost.mov", "in/notes.txt"] {
+        put(path, path.as_bytes());
+    }
+    let mut s = comp();
+    let clip = |path: &str| Footage { path: file(path), has_video: true, width: 8, height: 8, ..Default::default() };
+    // `lost.mov` was in the folder too, and is not there now.
+    for (path, proxy) in [("X/(Footage)/shot.mov", "proxies/shot.mov"), ("X/(Footage)/lost.mov", "proxies/lost.mov"), ("in/notes.txt", "")] {
+        let project = std::sync::Arc::make_mut(&mut s.project);
+        let id = project.add_item(path, Default::default(), None, ItemKind::Footage(clip(path)));
+        if !proxy.is_empty() {
+            project.items.get_mut(&id).unwrap().proxy = Some(Box::new(Proxy { footage: clip(proxy), enabled: true }));
+        }
+    }
+    let r = s.execute("file.collectFiles", json!({"folder": file("X")})).unwrap();
+    let read = |path: &str| String::from_utf8(std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(read(&file("X/(Footage)/shot.mov")), "original", "the original is not written over by its proxy");
+    assert_eq!(read(&file("X/(Footage)/Notes.txt")), "theirs");
+    assert_eq!(read(&file("X/Untitled Project.kmotion")), "another project");
+    assert!(!std::path::Path::new(&file("X/(Footage)/lost.mov")).exists(), "a missing original's place is not another file's");
+    assert_eq!(r["copied"], 4, "{r}");
+    let errors = r["errors"].as_array().unwrap();
+    assert!(errors.len() == 1 && errors[0].as_str().unwrap().contains("lost.mov"), "{r}");
+
+    // The copy points at the files with the pictures the project shows.
+    let of = |r: &Value| {
+        let opened = kdm_model::file::open_file(&std::fs::read(r["project"].as_str().unwrap()).unwrap()).unwrap();
+        let project = opened.session.project();
+        let item = |name: &str| project.items.values().find(|i| i.name == name).unwrap().clone();
+        let path = |name: &str| match item(name).kind {
+            ItemKind::Footage(f) => f.path,
+            kind => panic!("{kind:?}"),
+        };
+        let proxy = |name: &str| item(name).proxy.unwrap().footage.path;
+        [
+            path("X/(Footage)/shot.mov"),
+            proxy("X/(Footage)/shot.mov"),
+            path("X/(Footage)/lost.mov"),
+            proxy("X/(Footage)/lost.mov"),
+            path("in/notes.txt"),
+        ]
+    };
+    let paths = of(&r);
+    assert_eq!((read(&paths[0]), read(&paths[1])), ("original".into(), "proxies/shot.mov".into()));
+    assert_eq!((paths[2].clone(), read(&paths[3])), (file("X/(Footage)/lost.mov"), "proxies/lost.mov".into()));
+    assert_eq!(read(&paths[4]), "in/notes.txt");
+
+    // Collected there again, the copies made before are used as they are.
+    let files = || {
+        let mut names: Vec<_> = std::fs::read_dir(base.join("X/(Footage)")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    };
+    let before = files();
+    let again = s.execute("file.collectFiles", json!({"folder": file("X")})).unwrap();
+    assert_eq!((of(&again), files()), (paths, before));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// Expressions find footage by its name (`footage("logo.png")`): footage no layer shows is used
+/// all the same when one asks for it.
+#[test]
+fn footage_an_expression_names_is_not_unused() {
+    let setup = |expression: &str| {
+        let mut s = comp();
+        let l = solid(&mut s, "#ff0000");
+        for name in ["logo.png", "data.csv", "spare.mov"] {
+            s.execute("file.importPlaceholder", json!({"name": name})).unwrap();
+        }
+        let set = json!({"layer": l, "path": "transform/rotation", "expression": expression});
+        s.execute("prop.setExpression", set).unwrap();
+        s
+    };
+    let left = |s: &Session| -> Vec<String> {
+        s.project.items.values().filter(|i| matches!(i.kind, ItemKind::Footage(_))).map(|i| i.name.clone()).collect()
+    };
+    let every = ["logo.png", "data.csv", "spare.mov"];
+    for (expression, kept) in [
+        ("footage(\"logo.png\").width / 10", &every[..1]),
+        ("// don't\nfootage( 'logo.png' ).width + footage(`data.csv`).dataValue([0, 1])", &every[..2]),
+        ("comp(\"footage\"); thisLayer.name == \"my footage\" ? 1 : 2", &every[..0]),
+        ("value + 1", &every[..0]),
+        // The name is built, or the function passed on: any footage may be meant.
+        ("footage(\"logo\" + \".png\").width", &every[..]),
+        ("footage(`${thisLayer.name}.png`).width", &every[..]),
+        ("const f = footage; f(\"logo.png\").width", &every[..]),
+    ] {
+        let mut s = setup(expression);
+        s.execute("file.removeUnusedFootage", json!({})).unwrap();
+        assert_eq!(left(&s), kept, "{expression}");
+        let mut s = setup(expression);
+        s.state.project_selection = vec![s.active_comp_id().unwrap()];
+        s.execute("file.reduceProject", json!({})).unwrap();
+        assert_eq!(left(&s), kept, "{expression}");
+    }
+    // Turned off, the expression still asks for it when it is turned on again.
+    let mut s = setup("footage(\"logo.png\").width");
+    let l = s.active_comp().unwrap().layers[0].id.0;
+    s.execute("prop.setExpression", json!({"layer": l, "path": "transform/rotation", "enabled": false})).unwrap();
+    s.execute("file.removeUnusedFootage", json!({})).unwrap();
+    assert_eq!(left(&s), ["logo.png"]);
+}
+
+/// Renaming lets two compositions have one name; a command that names it took the first.
+#[test]
+fn a_composition_name_that_two_have_is_refused_with_their_ids() {
+    let mut s = comp();
+    let first = s.active_comp_id().unwrap().0;
+    let second = s.execute("comp.new", json!({"name": "Other", "width": 48, "height": 48})).unwrap()["comp"].as_u64().unwrap();
+    let export = crate::commands::export::ExportRequest::parse(&json!({"format": "png", "comp": "Final"})).unwrap();
+    s.execute("project.rename", json!({"id": first, "name": "Final"})).unwrap();
+    assert_eq!(crate::commands::export::comp_of(&s, &export).unwrap().0.0, first);
+    s.execute("project.rename", json!({"id": second, "name": "Final"})).unwrap();
+    let before = s.project.clone();
+    let mut refusals = vec![crate::commands::export::comp_of(&s, &export).unwrap_err().to_string()];
+    for (command, params) in [
+        ("comp.open", json!({"comp": "Final"})),
+        ("comp.settings", json!({"comp": "Final", "width": 100})),
+        ("renderQueue.add", json!({"comp": "Final"})),
+    ] {
+        refusals.push(s.execute(command, params).unwrap_err().to_string());
+    }
+    for refused in refusals {
+        assert!(refused.contains(&first.to_string()) && refused.contains(&second.to_string()), "{refused}");
+    }
+    assert_eq!(s.project, before);
+    for id in [first, second] {
+        assert_eq!(s.execute("comp.open", json!({"comp": id})).unwrap()["comp"], id);
+        assert_eq!(s.execute("comp.open", json!({"comp": id.to_string()})).unwrap()["comp"], id);
+    }
+}

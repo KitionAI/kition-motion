@@ -496,7 +496,11 @@ fn picture(s: &Session, cid: ItemId, request: &ExportRequest) -> Result<(Vec<u8>
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let t = request.time.unwrap_or(s.time());
     let scale = request.scale.unwrap_or(1.0);
-    let img = s.render(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() });
+    let side = |n: u32| (f64::from(n) * scale).round() as u32;
+    let sizes = [Some((side(comp.width), side(comp.height))), request.size];
+    sizes.into_iter().flatten().try_for_each(|(w, h)| s.check_picture(w, h)).map_err(EngineError::Other)?;
+    let img =
+        s.render_whole(cid, t, kition_motion_render::RenderOpts { scale, backend: kition_motion_render::Backend::Auto, ..Default::default() })?;
     let (mut width, mut height) = (img.width, img.height);
     let mut rgba = match request.background {
         Background::Transparent => img.to_rgba8(),

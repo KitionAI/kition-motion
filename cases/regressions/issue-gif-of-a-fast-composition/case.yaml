@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-gif-of-a-fast-composition
+feature: motion.render.queue
+intent: >-
+  A GIF of a composition faster than 50 frames a second lasts as long as the composition: no frame is
+  shorter than two hundredths of a second, which viewers show for ten, and the frames between are left
+  out.
+layer: gate
+source:
+  kind: probe
+  from: a GIF of a composition at 60 frames a second
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-export, test: roundtrip, filter: a_gif_of_a_fast_composition_keeps_its_length }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

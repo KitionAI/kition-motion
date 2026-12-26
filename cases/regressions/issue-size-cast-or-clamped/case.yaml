@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-size-cast-or-clamped
+feature: motion.comp.settings
+intent: >-
+  A `width` or `height` out of range is refused with the range it has, for compositions, solids and
+  placeholders. It was cut to the range or wrapped around, and the command answered success with another
+  size.
+layer: gate
+source:
+  kind: probe
+  from: sizes out of range from an agent
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_size_out_of_range_is_refused_with_the_range }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

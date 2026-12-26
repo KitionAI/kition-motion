@@ -290,6 +290,7 @@ impl Prober {
             return f.map(|footage| Probed { name, footage, ask_alpha: false, warning: None }).map_err(fail);
         }
         let importer = self.importer.as_ref().ok_or_else(|| fail("media import is not available in this build".into()))?;
+        importer.admits(path).map_err(fail)?;
         let mut f = crate::sequence::probe(importer.as_ref(), src, self.sequence_rate).map_err(fail)?;
         let mut warning = None;
         // Settings ▸ Import ▸ Report Missing Frames (numbered sequences).

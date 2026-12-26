@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-undo-past-the-steps-kept
+feature: motion.edit.history
+intent: >-
+  Undoing more steps than the KDM state keeps leaves the document the one it was: its id, its comment
+  threads and the entries of the file this version does not know are there after saving and opening it
+  again.
+layer: gate
+source:
+  kind: probe
+  from: undoing more steps than the KDM state keeps
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: undoing_more_steps_than_the_kdm_state_keeps_leaves_the_document_the_one_it_was }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
