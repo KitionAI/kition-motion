@@ -1,7 +1,10 @@
 //! Project panel item edits: select, rename, move into / out of folders, label and comment.
 //! Every edit is undoable.
 
-use kition_motion_project::{ItemId, Project};
+use std::collections::HashMap;
+
+use kition_motion_project::controls::{EgControl, EgKind};
+use kition_motion_project::{ItemId, LayerId, Project, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, str_p};
@@ -207,6 +210,30 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!(n))
 }
 
+/// Reconnect the copied panel to its own layers, properties and controls. A source that
+/// was already missing stays missing.
+fn relink_controls(controls: &mut [EgControl], layers: &HashMap<LayerId, LayerId>, props: &HashMap<(LayerId, Uid), Uid>, ids: &HashMap<u64, u64>) {
+    let target = |layer: &mut LayerId, prop: &mut Uid| {
+        *prop = props.get(&(*layer, *prop)).copied().unwrap_or(*prop);
+        *layer = layers.get(layer).copied().unwrap_or(*layer);
+    };
+    for c in controls {
+        c.id = ids[&c.id];
+        match &mut c.kind {
+            EgKind::Property { layer, prop, links } => {
+                target(layer, prop);
+                for link in links {
+                    target(&mut link.layer, &mut link.prop);
+                }
+            }
+            EgKind::Media { layer } => *layer = layers.get(layer).copied().unwrap_or(*layer),
+            EgKind::Mirror { of } => *of = ids.get(of).copied().unwrap_or(*of),
+            EgKind::Group { children } => relink_controls(children, layers, props, ids),
+            EgKind::Comment { .. } => {}
+        }
+    }
+}
+
 /// Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and
 /// a numbered name; the copies are selected.
 fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
@@ -224,13 +251,20 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
             let mut kind = it.kind.clone();
             if let kition_motion_project::ItemKind::Comp(comp) = &mut kind {
                 let comp = std::sync::Arc::make_mut(comp);
-                let mut map = std::collections::HashMap::new();
+                let mut map = HashMap::new();
+                let mut props = HashMap::new();
                 for l in &mut comp.layers {
-                    let new = kition_motion_project::LayerId(proj.alloc());
-                    map.insert(l.id, new);
-                    l.id = new;
+                    let old = l.id;
+                    l.id = LayerId(proj.alloc());
+                    map.insert(old, l.id);
                     let mut next = proj.next_id;
-                    l.props.reassign_uids(&mut next);
+                    if comp.graphic_preset.is_some() {
+                        l.props.reassign_uids_with(&mut next, &mut |from, to| {
+                            props.insert((old, from), to);
+                        });
+                    } else {
+                        l.props.reassign_uids(&mut next);
+                    }
                     proj.next_id = next + 1;
                 }
                 for l in &mut comp.layers {
@@ -238,6 +272,10 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
                     if let Some(m) = &mut l.track_matte {
                         m.layer = map.get(&m.layer).copied().unwrap_or(m.layer);
                     }
+                }
+                if let Some(eg) = &mut comp.graphic_preset {
+                    let ids = eg.flat().into_iter().map(|c| (c.id, proj.alloc())).collect();
+                    relink_controls(&mut eg.controls, &map, &props, &ids);
                 }
             }
             let nid = proj.add_item(&name, it.label, it.parent, kind);

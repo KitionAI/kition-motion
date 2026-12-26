@@ -377,7 +377,7 @@ features:
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing, regressions/issue-duplicate-comp-controls]
     dimension: [function]
     priority: P1
     status: partial
@@ -451,6 +451,7 @@ features:
     status: partial
     commands: [control.setPrimary, control.setPresetName, control.add, control.addMirror, control.linkProperty, control.unlinkProperty, control.addMedia, control.addGroup, control.addComment, control.rename, control.delete, control.move, control.soloSupported, control.exportPreset, control.importPreset, control.setValue, control.pushToComp, control.revert, control.list, control.canAdd, control.instance, control.presetInfo]
     paths: [crates/engine/engine/src/commands/controls.rs, bindings/wasm/src/files.rs]
+    cases: [regressions/issue-layer-instance-overrides]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.app.scripting
