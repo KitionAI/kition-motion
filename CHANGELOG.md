@@ -58,6 +58,9 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Split Layer, Lift Work Area and Extract Work Area now keep the later pieces linked to the
+  corresponding parent and track matte. A layer cut together with its alpha matte could disappear
+  after the cut.
 
 ## 0.2.2026122601
 
