@@ -324,8 +324,8 @@ impl MotionDocument {
 
     /// How many times the project left its KDM state because it refused a write or an undo. The
     /// project keeps working, undoing from its own history; the next request makes a fresh
-    /// KDM state, a new KDM document whose full [`MotionDocument::snapshot`] a host stores again.
-    /// Hosts watch this.
+    /// KDM state of the same document (its id and comment threads stay, its objects have new ids),
+    /// whose full [`MotionDocument::snapshot`] a host stores again. Hosts watch this.
     pub fn kdm_resets(&self) -> u32 {
         u32::try_from(self.session.kdm_resets()).unwrap_or(u32::MAX)
     }
@@ -459,6 +459,96 @@ mod tests {
         assert!(doc.has_kdm_state());
         assert_eq!(doc.version().unwrap(), version, "asking twice makes no further KDM state");
         assert!(!doc.snapshot().unwrap().is_empty());
+    }
+
+    /// The KDM state keeps a hundred undo steps; the person's history may hold more. Undone past
+    /// them all, and redone, the document is the one it was: its id, its comment on its layer, and
+    /// the entries of its file this build does not know.
+    #[test]
+    fn undoing_more_steps_than_the_kdm_state_keeps_leaves_the_document_the_one_it_was() {
+        const STEPS: usize = 130;
+        let entry = ("notes/later.json".to_owned(), b"{\"kept\":true}".to_vec());
+        let mut parts = kdm_model::container::read(&fixture()).unwrap();
+        parts.extra.push(entry.clone());
+        let mut doc = MotionDocument::open("Motion.kmotion", &kdm_model::container::write(&parts).unwrap()).unwrap();
+        doc.session.prefs.general.undo_levels = 500;
+        let layer = doc.session.active_comp().unwrap().layers[0].id.0;
+        doc.execute("comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Too red" })).unwrap();
+        // `at` is where the layer is now, and it turns.
+        let threads = |doc: &mut MotionDocument| {
+            let mut threads = doc.execute("comment.list", json!({})).unwrap()["threads"].clone();
+            threads[0].as_object_mut().unwrap().remove("at");
+            threads
+        };
+        let (id, thread, before) = (doc.session.doc_id(), threads(&mut doc), doc.session.project.clone());
+        for step in 1..=STEPS {
+            doc.execute("prop.set", json!({ "layer": layer, "path": "transform/rotation", "value": step })).unwrap();
+        }
+        let after = doc.session.project.clone();
+        for step in 1..=STEPS {
+            doc.execute("edit.undo", json!({})).unwrap();
+            assert_eq!(doc.kdm_resets(), 0, "undo {step} left the KDM state");
+        }
+        let was = |doc: &mut MotionDocument, project: &kition_motion_project::Project, what: &str| {
+            assert!(kdm_model::same_content(&doc.session.project, project), "{what}: the project");
+            let bytes = doc.save(None).unwrap();
+            assert!(kdm_model::container::read(&bytes).unwrap().extra.contains(&entry), "{what}: the entry");
+            let mut read = MotionDocument::open("Motion.kmotion", &bytes).unwrap();
+            assert_eq!(read.session.doc_id(), id, "{what}: the id");
+            assert_eq!(threads(&mut read), thread, "{what}: the comment");
+            assert!(kdm_model::same_content(&read.session.project, project), "{what}: the saved project");
+        };
+        was(&mut doc, &before, "undone");
+        for _ in 1..=STEPS {
+            doc.execute("edit.redo", json!({})).unwrap();
+        }
+        assert_eq!(doc.kdm_resets(), 0);
+        was(&mut doc, &after, "redone");
+    }
+
+    /// Keys an agent writes are the agent's step: the person's Undo leaves them and takes back the
+    /// person's own edit, the agent's takes back the keys and nothing else, and reading the
+    /// document's version between them changes neither.
+    #[test]
+    fn keys_an_agent_writes_undo_in_the_agents_scope() {
+        let agent = Origin::agent("agent:test");
+        for read_between in [false, true] {
+            let mut doc = MotionDocument::open("Motion.kmotion", &fixture()).unwrap();
+            let layer = doc.session.active_comp().unwrap().layers[0].id;
+            let state = |doc: &MotionDocument| {
+                let l = doc.session.active_comp().unwrap().layer(layer).unwrap();
+                (l.name.clone(), l.props.prop("transform/opacity").unwrap().keys.len())
+            };
+            let read = |doc: &mut MotionDocument| {
+                if read_between {
+                    doc.version().unwrap();
+                    doc.snapshot().unwrap();
+                }
+            };
+            let id = json!(format!("layer:{}", layer.0));
+            let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+            let keys = json!([{ "time": 0, "value": 0 }, { "time": second, "value": 1 }, { "time": 2 * second, "value": 0.5 }]);
+            for undo_first in ["person", "agent"] {
+                doc.execute("layer.rename", json!({ "layer": layer.0, "name": "Mine" })).unwrap();
+                doc.execute_as("prop.set", json!({ "id": id, "property": "transform/opacity", "keys": keys }), &agent).unwrap();
+                read(&mut doc);
+                assert_eq!(state(&doc), ("Mine".to_owned(), 3));
+                if undo_first == "person" {
+                    doc.execute("edit.undo", json!({})).unwrap();
+                    assert_eq!(state(&doc), ("Red".to_owned(), 3), "the person's undo leaves the agent's keys");
+                    read(&mut doc);
+                    doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+                } else {
+                    doc.execute_as("edit.undo", json!({}), &agent).unwrap();
+                    assert_eq!(state(&doc), ("Mine".to_owned(), 2), "the agent's undo takes back its keys alone");
+                    read(&mut doc);
+                    doc.execute("edit.undo", json!({})).unwrap();
+                }
+                assert_eq!(state(&doc), ("Red".to_owned(), 2), "{undo_first} first, read between: {read_between}");
+                read(&mut doc);
+            }
+            assert_eq!(doc.kdm_resets(), 0);
+        }
     }
 
     #[test]

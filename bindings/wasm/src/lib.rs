@@ -276,6 +276,9 @@ pub struct MotionDocument {
     /// A comment was written since the last save: the file has unsaved changes although the
     /// project itself is as it was.
     pub(crate) comments_unsaved: bool,
+    /// Comments written since the document opened: each moves its revision, so a save under way
+    /// does not count one written meanwhile as saved.
+    pub(crate) comments_written: u64,
     /// What the person the editor serves may do with comments (KitCommon CM-C12), as the host's
     /// permission says (`setCommentRole`); `edit` until it is set.
     pub(crate) comment_role: kition_kit::comments::Role,
@@ -435,6 +438,7 @@ impl MotionDocument {
             render_snapshot: None,
             shape_layer_name: None,
             comments_unsaved: false,
+            comments_written: 0,
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
         };
@@ -1575,7 +1579,7 @@ impl KitDocument for MotionDocument {
     }
 
     fn revision(&self) -> u64 {
-        self.session.revision
+        self.session.revision.saturating_add(self.comments_written)
     }
 
     fn dirty(&self) -> bool {

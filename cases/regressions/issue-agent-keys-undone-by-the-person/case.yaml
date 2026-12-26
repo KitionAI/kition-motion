@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-agent-keys-undone-by-the-person
+feature: motion.collab.live
+intent: >-
+  Keys an agent writes with `prop.set` are the agent's step: the person's Undo leaves them and takes
+  back the person's own change, and the agent's undo takes back the keys alone, also after the
+  document's version was read in between.
+layer: gate
+source:
+  kind: probe
+  from: undoing after an agent wrote keyframes
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: keys_an_agent_writes_undo_in_the_agents_scope }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

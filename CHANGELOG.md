@@ -6,8 +6,11 @@
 - Pre-composing keeps the place of layers that are parted from their parent, and is refused, with the layers' names,
   when it would part a layer from its track matte.
 - Remove Unused Footage, Reduce Project and Consolidate All Footage keep the footage an expression names.
+- Undoing a long way back keeps the document's comments and what a newer version stored in the file.
+- The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
 - Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+- A comment written while the file is being saved stays unsaved until the next save.
 
 ## 0.2.2026122601
 

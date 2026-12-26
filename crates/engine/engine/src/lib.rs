@@ -740,24 +740,10 @@ impl Session {
                 return Err(EngineError::Disabled(id.to_string(), why));
             }
         }
-        // Only the outermost command is replicated (a command that runs others, `engine.batch`,
-        // a grouped step, is one change); what changed outside any command since the last one
-        // (a finished job, a host's direct write) is replicated first, as its own change.
-        let outer = self.bridge.depth == 0;
-        if outer {
-            self.sync_kdm();
-        }
-        let mark = outer.then(|| self.history.mark());
-        self.bridge.depth = self.bridge.depth.saturating_add(1);
         let labeling = self.labeling_new_layers;
         self.labeling_new_layers = labeling || (id.starts_with("layer.new") && self.new_layer_labels.is_some());
-        // Last-resort guard: a panicking command reports an error instead of crashing the app.
-        let r = guard::guarded(&format!("command `{id}`"), || (spec.run)(self, &params));
+        let r = self.replicated(id, |s| (spec.run)(s, &params));
         self.labeling_new_layers = labeling;
-        self.bridge.depth = self.bridge.depth.saturating_sub(1);
-        if let Some(mark) = mark {
-            self.sync_kdm_after_command(mark);
-        }
         let r = r?;
         self.learn_observe(id, &params);
         if spec.journal {
@@ -767,6 +753,35 @@ impl Session {
             }
         }
         Ok(r)
+    }
+
+    /// Runs `run` as command `id` runs: only the outermost command is replicated (a command that
+    /// runs others, `engine.batch`, a grouped step, is one change); what changed outside any
+    /// command since the last one (a finished job, a host's direct write) is replicated first, as
+    /// its own change. In a native build a panicking command answers an error ([`guard`]).
+    fn replicated<T>(&mut self, id: &str, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let outer = self.bridge.depth == 0;
+        if outer {
+            self.sync_kdm();
+        }
+        let mark = outer.then(|| self.history.mark());
+        self.bridge.depth = self.bridge.depth.saturating_add(1);
+        let r = guard::guarded(&format!("command `{id}`"), || run(self));
+        self.bridge.depth = self.bridge.depth.saturating_sub(1);
+        if let Some(mark) = mark {
+            self.sync_kdm_after_command(mark);
+        }
+        r
+    }
+
+    /// Runs `run`, an edit of command `id` that is no registered command of its own
+    /// ([`commands::agent_keys`]), as `origin`, recorded as [`Session::execute_as`] records a
+    /// command.
+    pub fn run_as<T>(&mut self, id: &str, origin: &Origin, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let previous = self.set_origin(Some(origin.clone()));
+        let r = self.replicated(id, run);
+        self.set_origin(previous);
+        r
     }
 
     /// [`Session::execute`] for agents and scripts: unknown top-level

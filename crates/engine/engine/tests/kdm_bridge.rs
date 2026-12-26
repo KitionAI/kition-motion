@@ -468,6 +468,76 @@ fn a_write_the_kdm_state_refuses_resets_it_and_a_fresh_one_is_made_on_request() 
     assert_same(&mut s, &mut b, "a peer joins the fresh KDM state");
 }
 
+/// Nests `layer`'s properties past what a KDM state holds.
+fn nest_too_deep(s: &mut Session, layer: u64) {
+    s.edit("Deep", None, |p, _| {
+        let cid = *p.comps().next().unwrap().0;
+        let l = p.comp_mut(cid).unwrap().layer_mut(LayerId(layer)).unwrap();
+        let mut deep = kition_motion_project::PropGroup::new(9_000_000, "deep", "Deep");
+        for i in 0..300 {
+            let mut outer = kition_motion_project::PropGroup::new(9_000_001 + i, "deep", "Deep");
+            outer.children.push(kition_motion_project::Node::Group(deep));
+            deep = outer;
+        }
+        l.props.children.push(kition_motion_project::Node::Group(deep));
+        Ok(())
+    })
+    .unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
+}
+
+/// A project that left its KDM state is the document it was: a file written before there is a new
+/// one, and the new one, have its id, its comment threads on their layers and compositions, and
+/// the entries of its file this build does not know.
+#[test]
+fn a_refused_write_keeps_the_documents_id_threads_and_entries() {
+    use kdm_model::comments;
+    let entry = ("notes/later.json".to_owned(), b"{}".to_vec());
+    let mut parts = kdm_model::container::read(&new_session().file_bytes().unwrap()).unwrap();
+    parts.extra.push(entry.clone());
+    let memory = Arc::new(Memory::default());
+    memory.write_file("Motion.kmotion", &kdm_model::container::write(&parts).unwrap()).unwrap();
+    let mut s = Session { services: memory, ..Session::default() };
+    s.execute("file.open", json!({"path": "Motion.kmotion"})).unwrap();
+    let (red, green, comp) = (layer(&s, "Red"), layer(&s, "Green"), s.active_comp_id().unwrap().0);
+    let caller = comments::Caller { principal: "ann", local: false, now: "2026-12-28T10:00:00Z", role: Default::default(), name: None };
+    for anchor in [json!({"ids": [red, green]}), json!({"page": comp, "point": [10, 20]})] {
+        let params = json!({"anchor": anchor, "body": "Look"});
+        s.write_comments("ann", |model, tx| comments::write(model, tx, "comment.add", &params, &caller)).unwrap();
+    }
+    // Where each thread is, by the engine's numbers.
+    let places = |s: &Session| -> Vec<serde_json::Value> {
+        let kdm = s.kdm().unwrap();
+        let listed = comments::list(kdm.model(), kdm.kdm_state(), &json!({})).unwrap();
+        let of = |t: &serde_json::Value| json!([t["id"], t["layer"], t["comp"], t["orphaned"], t["comments"]]);
+        listed["threads"].as_array().unwrap().iter().map(of).collect()
+    };
+    let (id, threads) = (s.doc_id(), places(&s));
+    assert_eq!((threads.len(), &threads[0][1], &threads[1][2]), (2, &json!(red), &json!(comp)));
+
+    nest_too_deep(&mut s, red);
+    assert!(s.kdm().is_none() && s.undo());
+    let bytes = s.file_bytes().unwrap();
+    assert!(kdm_model::container::read(&bytes).unwrap().extra.contains(&entry), "a file written without a KDM state has the entry");
+    let read = Session { services: s.services.clone(), ..Session::default() };
+    read.services.write_file("Copy.kmotion", &bytes).unwrap();
+    let mut read = read;
+    read.execute("file.open", json!({"path": "Copy.kmotion"})).unwrap();
+    assert_eq!((read.doc_id(), places(&read)), (id.clone(), threads.clone()), "and the id and the threads");
+
+    s.ensure_kdm().unwrap();
+    assert_eq!((s.doc_id(), places(&s), s.kdm_resets()), (id, threads.clone(), 1), "so has the KDM state made next");
+    let bytes = s.file_bytes().unwrap();
+    assert!(kdm_model::container::read(&bytes).unwrap().extra.contains(&entry));
+
+    // Another project opened in the session takes none of them.
+    nest_too_deep(&mut s, red);
+    assert!(s.kdm().is_none());
+    s.execute("file.newProject", json!({})).unwrap();
+    s.ensure_kdm().unwrap();
+    assert!(places(&s).is_empty());
+}
+
 /// Changes made raw on a KDM state of `a`'s (stored changes that follow it): a layer whose
 /// properties' group has settings that are not a group's, listed in the composition (so the
 /// project cannot be read back; the KDM state takes it, since its times are whole ticks).

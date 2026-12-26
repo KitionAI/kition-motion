@@ -124,7 +124,7 @@ features:
     priority: P0
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lease_scopes.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
-    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes]
+    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes, regressions/issue-agent-keys-undone-by-the-person]
     since: "2026-12-02"
   - id: motion.review.comments
     title: "Comment threads on layers, at a point or on a moment of a composition, at a time (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel, marks on the time ruler and the layers' rows, pins over the viewer near the thread's time, New Comment on what the person points at; comments are not part of undo; a .kmotion keeps them"
@@ -133,7 +133,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, bindings/wasm/src/agent/mod.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/LayerMenu.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
-    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment, regressions/issue-comment-typed-ids]
+    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment, regressions/issue-comment-typed-ids, regressions/issue-comment-during-a-save]
     since: "2026-12-04"
   - id: motion.view.state
     title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens
@@ -293,7 +293,7 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings

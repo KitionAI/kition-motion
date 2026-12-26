@@ -92,6 +92,9 @@ pub struct Bridge {
     /// without one, keeps it): the id of the file it was opened from, or the one its first file
     /// got.
     pub(crate) doc_id: std::sync::OnceLock<String>,
+    /// The KDM state the project left ([`Session::kdm_resets`]), until one is made anew: that one,
+    /// and a file written before it, take its comment threads.
+    pub(crate) left: Option<Mutex<MotionSession>>,
 }
 
 impl Bridge {
@@ -107,6 +110,7 @@ impl Bridge {
             clean: true,
             file_base: None,
             doc_id: std::sync::OnceLock::new(),
+            left: None,
         }
     }
 }
@@ -135,8 +139,9 @@ impl Session {
 
     /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo (a project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history; the next request for the KDM state makes a fresh one, which is a new KDM document:
-    /// a host stores its full [`Session::snapshot`] again. Hosts watch this.
+    /// history; the next request for the KDM state makes a fresh one of the same document: its id
+    /// and comment threads stay, its objects have new ids and its changes start anew, so a host
+    /// stores its full [`Session::snapshot`] again. Hosts watch this.
     pub fn kdm_resets(&self) -> u64 {
         self.bridge.resets
     }
@@ -151,6 +156,7 @@ impl Session {
         self.bridge.clean = true;
         self.bridge.file_base = None;
         self.bridge.doc_id = std::sync::OnceLock::new();
+        self.bridge.left = None;
     }
 
     /// Makes `opened` (a `.kmotion` file's KDM state, `kdm_model::file::open_file`) the project's
@@ -166,6 +172,7 @@ impl Session {
         kdm.adopt_view(&self.project);
         self.bridge.doc_id = std::sync::OnceLock::from(opened.base.doc_id().to_owned());
         self.bridge.file_base = Some(opened.base);
+        self.bridge.left = None;
         self.bridge.kdm_state = Some(Mutex::new(kdm));
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
@@ -183,7 +190,8 @@ impl Session {
     /// (`kdm_model::file::save_file`), with the entries this build does not know of the file the
     /// project was opened from. What the KDM state does not hold yet (a change not replicated, a
     /// copy's own paths) is written to a copy of the KDM state for the file. A project without a
-    /// KDM state is written under its document id ([`Session::doc_id`]), its objects with new ids.
+    /// KDM state is written under its document id ([`Session::doc_id`]), its objects with new ids,
+    /// with the comment threads of the KDM state it left.
     pub fn file_bytes_of(&self, project: &Project) -> Result<Vec<u8>> {
         // A value a file can't hold (NaN, an infinity) fails the save rather than write a file that
         // reads back otherwise or not at all.
@@ -199,7 +207,19 @@ impl Session {
             copy.record(&Origin::system("save"), project).map_err(kdm_error)?;
             return kdm_model::file::save_file(&copy, base).map_err(kdm_error);
         }
-        kdm_model::file::encode_as(project, Some(&self.doc_id())).map_err(kdm_error)
+        let doc = kdm_model::kition_kit::kdm::DocId::parse(&self.doc_id()).map_err(kdm_error)?;
+        let kdm = self.new_kdm(project, doc).map_err(kdm_error)?;
+        kdm_model::file::save_file(&kdm, base).map_err(kdm_error)
+    }
+
+    /// A KDM state of `project` as the document `doc`, with the comment threads of the one the
+    /// project left, on the layers and compositions they were on.
+    fn new_kdm(&self, project: &Project, doc: kdm_model::kition_kit::kdm::DocId) -> kdm_model::kition_kit::session::Result<MotionSession> {
+        let mut kdm = MotionSession::create_as(project, doc, kdm_model::kition_kit::kdm::ActorId::random())?;
+        if let Some(left) = &self.bridge.left {
+            kdm.carry_comments(&left.lock().unwrap_or_else(PoisonError::into_inner))?;
+        }
+        Ok(kdm)
     }
 
     /// The project's document id: its KDM state's, else the one its files are written under (and
@@ -273,12 +293,9 @@ impl Session {
         self.sync_kdm();
         if self.bridge.kdm_state.is_none() {
             let doc = self.bridge.doc_id.get().and_then(|id| kdm_model::kition_kit::kdm::DocId::parse(id).ok());
-            let made = match doc {
-                Some(doc) => MotionSession::create_as(&self.project, doc, kdm_model::kition_kit::kdm::ActorId::random()),
-                None => MotionSession::create(&self.project),
-            };
-            match made {
+            match self.new_kdm(&self.project, doc.unwrap_or_default()) {
                 Ok(kdm) => {
+                    self.bridge.left = None;
                     let _ = self.bridge.doc_id.set(kdm.kdm_state().doc_id().to_string());
                     self.bridge.kdm_state = Some(Mutex::new(kdm));
                     self.bridge.synced = self.project.clone();
@@ -458,6 +475,7 @@ impl Session {
         let kdm = MotionSession::open_snapshot(bytes).map_err(kdm_error)?;
         self.bridge.doc_id = std::sync::OnceLock::from(kdm.kdm_state().doc_id().to_string());
         self.bridge.file_base = None;
+        self.bridge.left = None;
         let project = Arc::new(kdm.project().clone());
         self.project = project.clone();
         self.bridge.synced = project.clone();
@@ -686,9 +704,12 @@ impl Session {
 
     /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]). Every history
     /// step's KDM state undo-step count goes with it: those steps were the dropped KDM state's.
+    /// Its comment threads are kept for the KDM state, or the file, made next.
     fn detach_kdm(&mut self) {
         self.bridge.live = false;
-        self.bridge.kdm_state = None;
+        if let Some(left) = self.bridge.kdm_state.take() {
+            self.bridge.left = Some(left);
+        }
         self.bridge.resets = self.bridge.resets.saturating_add(1);
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
@@ -707,8 +728,12 @@ impl Session {
     /// to change (its objects deleted since, by a merged draft or an import) is passed over, and
     /// the call goes on to the step below it, which belongs to the history entry below this one.
     /// Those steps leave the entries below ([`Session::take_steps_below`]), and the moved entry
-    /// counts the steps the KDM state actually took back. A KDM state whose history no longer holds
-    /// the entry's steps is left, as a refused step is: the project is the entry's own snapshot.
+    /// counts the steps the KDM state actually took back.
+    ///
+    /// The KDM state keeps a hundred steps a scope and a bounded log of changes, which the entries
+    /// here may outnumber. When it no longer holds the entry's steps the project is the entry's
+    /// own snapshot, written to the KDM state as a change that is no one's undo step, and every
+    /// entry left goes by its snapshot too ([`Session::step_from_snapshot`]).
     pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, moved: &Arc<Project>) {
         if self.bridge.kdm_state.is_none() {
             self.bridge.synced = self.project.clone();
@@ -751,7 +776,7 @@ impl Session {
             };
             let took = outcome.steps();
             if took == 0 {
-                self.detach_kdm();
+                self.step_from_snapshot();
                 return;
             }
             made = made.saturating_add(u32::from(outcome.is_done()));
@@ -766,6 +791,17 @@ impl Session {
             self.history.kdm.set_undo(moved, made);
         }
         self.take_steps_below(undo, beyond);
+    }
+
+    /// The KDM state holds no more steps of this scope: the project, which is the history entry's
+    /// snapshot, is written to it as a history change, and the entries of both stacks hold none of
+    /// its steps from here on, so each undoes and redoes by its snapshot.
+    fn step_from_snapshot(&mut self) {
+        self.history.kdm = crate::KdmSteps::default();
+        self.bridge.clean = true;
+        self.open_or_close_kdm_group(false);
+        let after = self.project.clone();
+        self.record_kdm(&history_origin(), &after);
     }
 
     /// Takes `beyond` KDM state steps off the history entries on top of the undo stack (after an

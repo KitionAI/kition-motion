@@ -1,13 +1,14 @@
-//! The last-resort guard: a panic that escapes a command (a bug, never an expected error) is
-//! turned into an [`EngineError`] instead of taking the app, and the user's open project, down
-//! with it. Edits work on a copy of the project (see [`crate::Session::edit`]), so an edit that
-//! panics leaves the project as it was. This is a safety net, not a substitute for returning
-//! errors (docs/architecture.md, "Never crash").
+//! The last-resort guard of native builds: a panic that escapes a command (a bug, never an
+//! expected error) is turned into an [`EngineError`] instead of taking the app, and the user's open
+//! project, down with it. A WebAssembly build cannot catch one: the panic stops the module, and
+//! the host opens the project again from what it stored. Edits work on a copy of the project (see
+//! [`crate::Session::edit`]), so an edit that panics leaves the project as it was. This is a safety
+//! net, not a substitute for returning errors (docs/architecture.md, "Never crash").
 
 use crate::{EngineError, Result};
 
-/// Run `f`; a panic inside it becomes an error naming `what`. The panic itself is logged by
-/// the panic hook ([`crate::logging::install_panic_hook`]).
+/// Run `f`; a panic inside it becomes an error naming `what` (in a native build). The panic itself
+/// is logged by the panic hook ([`crate::logging::install_panic_hook`]).
 pub fn guarded<T>(what: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(r) => r,
