@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-reversed-key-velocity
+feature: motion.keys.properties
+intent: >-
+  Time-Reverse Keyframes and Paste Reversed Keyframes play a manually eased rotation
+  backwards at the corresponding times. Reversing scale negates each signed velocity.
+  Reversing position keeps the speed along the motion path.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: reversed_key_velocity }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

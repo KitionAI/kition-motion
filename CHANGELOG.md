@@ -58,6 +58,9 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Time-Reverse Keyframes and Paste Reversed Keyframes now mirror an eased value curve
+  with custom velocities. A rotation could briefly turn the wrong way after reversal.
+  Pasting also keeps the easing when either layer plays backwards or at a different speed.
 
 ## 0.2.2026122601
 

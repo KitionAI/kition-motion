@@ -138,6 +138,19 @@ impl Keyframe {
         self.out_ease = vec![Ease::EASY; n];
         self
     }
+    /// Mirror the handles in time. Value slopes change sign. Motion paths and
+    /// morphs use the speed of progress from the new start to the new end.
+    pub fn reverse_sides(&mut self, spatial: bool) {
+        std::mem::swap(&mut self.in_interp, &mut self.out_interp);
+        std::mem::swap(&mut self.in_ease, &mut self.out_ease);
+        std::mem::swap(&mut self.spatial_in, &mut self.spatial_out);
+        let motion_path = spatial && matches!(self.value, Value::Vec2(_) | Value::Vec3(_));
+        if !motion_path && self.value.interpolates() && self.value.dims() > 0 {
+            for ease in self.in_ease.iter_mut().chain(&mut self.out_ease) {
+                ease.speed = -ease.speed;
+            }
+        }
+    }
     /// Shape of the keyframe icon in the timeline.
     pub fn icon(&self) -> KeyIcon {
         let side = |i: Interp, auto: bool| match i {
@@ -493,15 +506,13 @@ pub fn retime_roving(keys: &mut [Keyframe], spatial: bool) -> bool {
 
 /// Reverse a run of keys in time within `[first, last]` (Time-Reverse Keyframes): key `i` moves
 /// to `first + last - t` and in/out sides swap.
-pub fn time_reverse(keys: &mut [Keyframe]) {
+pub fn time_reverse(keys: &mut [Keyframe], spatial: bool) {
     let (Some(first), Some(last)) = (keys.first().map(|k| k.time), keys.last().map(|k| k.time)) else { return };
     for k in keys.iter_mut() {
         // Imported Tick values may span i64's full range; keep the intermediate exact.
         let reversed = i128::from(first.0) + i128::from(last.0) - i128::from(k.time.0);
         k.time = Tick(reversed.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64);
-        std::mem::swap(&mut k.in_interp, &mut k.out_interp);
-        std::mem::swap(&mut k.in_ease, &mut k.out_ease);
-        std::mem::swap(&mut k.spatial_in, &mut k.spatial_out);
+        k.reverse_sides(spatial);
     }
     keys.reverse();
 }
@@ -670,12 +681,12 @@ mod tests {
         // Tick's public serde representation can contain values beyond from_seconds_f64's cap.
         for (first, last) in [(i64::MIN, i64::MIN + 10), (i64::MAX - 10, i64::MAX), (i64::MIN, i64::MAX)] {
             let mut keys = vec![Keyframe::new(Tick(first), Value::Scalar(1.0)), Keyframe::new(Tick(last), Value::Scalar(2.0))];
-            time_reverse(&mut keys);
+            time_reverse(&mut keys, false);
             assert_eq!(keys[0].time, Tick(first));
             assert_eq!(keys[0].value, Value::Scalar(2.0));
             assert_eq!(keys[1].time, Tick(last));
             assert_eq!(keys[1].value, Value::Scalar(1.0));
-            time_reverse(&mut keys);
+            time_reverse(&mut keys, false);
             assert_eq!(keys[0].value, Value::Scalar(1.0));
         }
     }
@@ -995,7 +1006,7 @@ mod tests {
             Keyframe::new(s(4.0), Value::Scalar(10.0)),
         ];
         keys[0].out_interp = Interp::Hold;
-        time_reverse(&mut keys);
+        time_reverse(&mut keys, false);
         assert_eq!(keys.iter().map(|k| k.time.seconds().round() as i64).collect::<Vec<_>>(), vec![1, 3, 4]);
         assert_eq!(keys[0].value, Value::Scalar(10.0));
         assert_eq!(keys[2].in_interp, Interp::Hold);
