@@ -996,7 +996,7 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         (None, Some(d)) => fr.snap_nearest(d),
         _ => return Err(bad("layer.slip", "`delta` (ticks) or `frames` required")),
     };
-    // Allowed shift per layer: the source span [lo, hi] in comp time must keep covering in..out.
+    // The source must keep covering every comp frame in [in, out).
     let mut shifts: Vec<(LayerId, Tick)> = Vec::new();
     for l in comp.layers.iter().filter(|l| ids.contains(&l.id)) {
         if l.props.get("timeRemap").is_some() {
@@ -1014,7 +1014,15 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let Some(dur) = dur else { continue };
         let (a, b) = (l.comp_time(Tick::ZERO), l.comp_time(dur));
-        let (lo, hi) = (a.min(b), a.max(b));
+        // Source time runs from zero (included) to duration (excluded). Reversing
+        // maps that range to (b, a]. Use the first comp frame after each boundary
+        // to express it as [lo, hi), even when stretch puts b between frames.
+        let (lo, hi) = if l.stretch < 0.0 {
+            let after = |t| fr.tick_of(fr.frame_at(t) + 1);
+            (after(b), after(a))
+        } else {
+            (a, b)
+        };
         let (min_d, max_d) = (l.out_point - hi, l.in_point - lo);
         if min_d > max_d {
             continue;
