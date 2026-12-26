@@ -105,8 +105,8 @@ fn rate_of(p: &Value) -> FrameRate {
 
 fn placeholder_footage(p: &Value, cmd: &str) -> Result<Footage> {
     let duration = super::tick_p(p, "duration", cmd)?.unwrap_or(Tick(30 * kition_media_time::TICKS_PER_SECOND));
-    let w = p.get("width").and_then(Value::as_u64).unwrap_or(1920) as u32;
-    let h = p.get("height").and_then(Value::as_u64).unwrap_or(1080) as u32;
+    let (w, h) = super::size_p(p, cmd, 1)?;
+    let (w, h) = (w.unwrap_or(1920), h.unwrap_or(1080));
     Ok(Footage {
         path: String::new(),
         kind: FootageKind::Video,
@@ -143,12 +143,8 @@ fn import_placeholder(s: &mut Session, p: &Value) -> Result<Value> {
 fn solid_from(p: &Value, s: &Session, cmd: &str) -> Result<Solid> {
     let (cw, ch) = s.active_comp().map(|c| (c.width, c.height)).unwrap_or((1920, 1080));
     let color = super::layer::color_p(p, "color", cmd)?.unwrap_or([0.5, 0.5, 0.5]);
-    Ok(Solid {
-        color,
-        width: p.get("width").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(cw).max(1),
-        height: p.get("height").and_then(Value::as_u64).map(|v| v as u32).unwrap_or(ch).max(1),
-        pixel_aspect: 1.0,
-    })
+    let (width, height) = super::size_p(p, cmd, 1)?;
+    Ok(Solid { color, width: width.unwrap_or(cw), height: height.unwrap_or(ch), pixel_aspect: 1.0 })
 }
 
 fn import_solid(s: &mut Session, p: &Value) -> Result<Value> {
@@ -252,27 +248,95 @@ fn new_comp_from_selection(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------------------------------------------------------------- dependencies
 
+/// The names an expression calls `footage` with; `None` when it takes one it builds, or passes the
+/// function on, and so may use any footage.
+fn footage_named(expression: &str) -> Option<Vec<String>> {
+    const CALL: &str = "footage";
+    let part_of_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let mut names = Vec::new();
+    // Inside a '…' or "…" on this line; what a `…` holds may be code.
+    let mut quote: Option<char> = None;
+    let mut before = ' ';
+    let mut rest = expression;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = rest.strip_prefix(CALL)
+            && !part_of_name(before)
+            && !after.starts_with(part_of_name)
+        {
+            match after.trim_start().strip_prefix('(') {
+                Some(argument) => {
+                    let argument = argument.trim_start();
+                    let mark = argument.chars().next().filter(|c| matches!(c, '"' | '\'' | '`'))?;
+                    let (name, after) = argument[1..].split_once(mark)?;
+                    if name.contains(['\\', '\n']) || (mark == '`' && name.contains("${")) || !after.trim_start().starts_with(')') {
+                        return None;
+                    }
+                    names.push(name.to_owned());
+                    (before, rest) = (mark, after);
+                    continue;
+                }
+                // The word in a text (a layer's name) is no use of the function.
+                None if quote.is_some() => {}
+                None => return None,
+            }
+        }
+        rest = &rest[c.len_utf8()..];
+        match quote {
+            Some(_) if c == '\\' => rest = rest.get(rest.chars().next().map_or(0, char::len_utf8)..).unwrap_or(""),
+            Some(mark) if c == mark || c == '\n' => quote = None,
+            None if matches!(c, '"' | '\'') => quote = Some(c),
+            _ => {}
+        }
+        before = c;
+    }
+    Some(names)
+}
+
+/// The footage items the expressions in `comps` find by name (`footage("logo.png")`), turned off
+/// or not; every one when an expression builds the name it asks for.
+fn expression_footage<'a>(proj: &Project, comps: impl Iterator<Item = &'a Comp>) -> BTreeSet<ItemId> {
+    let mut names: Option<BTreeSet<String>> = Some(BTreeSet::new());
+    for layer in comps.flat_map(|c| &c.layers) {
+        layer.props.walk("", &mut |_, pr| {
+            if let (Some(e), Some(known)) = (&pr.expr, &mut names) {
+                match footage_named(&e.text) {
+                    Some(more) => known.extend(more),
+                    None => names = None,
+                }
+            }
+        });
+    }
+    let named = |it: &kition_motion_project::Item| names.as_ref().is_none_or(|names| names.contains(&it.name));
+    proj.items.iter().filter(|(_, it)| matches!(it.kind, ItemKind::Footage(_)) && named(it)).map(|(id, _)| *id).collect()
+}
+
 /// Items used (transitively) by `roots`.
 fn used_items(proj: &Project, roots: &[ItemId]) -> BTreeSet<ItemId> {
-    let mut seen = BTreeSet::new();
-    let mut stack: Vec<ItemId> = roots.to_vec();
-    while let Some(i) = stack.pop() {
-        if !seen.insert(i) {
-            continue;
-        }
-        if let Some(c) = proj.comp(i) {
-            stack.extend(c.layers.iter().filter_map(|l| l.source.item()));
-        }
-        // Parent folders stay so the structure is kept.
-        if let Some(parent) = proj.item(i).and_then(|x| x.parent) {
-            stack.push(parent);
+    fn with(proj: &Project, mut stack: Vec<ItemId>, seen: &mut BTreeSet<ItemId>) {
+        while let Some(i) = stack.pop() {
+            if !seen.insert(i) {
+                continue;
+            }
+            if let Some(c) = proj.comp(i) {
+                stack.extend(c.layers.iter().filter_map(|l| l.source.item()));
+            }
+            // Parent folders stay so the structure is kept.
+            if let Some(parent) = proj.item(i).and_then(|x| x.parent) {
+                stack.push(parent);
+            }
         }
     }
+    let mut seen = BTreeSet::new();
+    with(proj, roots.to_vec(), &mut seen);
+    let named = expression_footage(proj, seen.iter().filter_map(|i| proj.comp(*i)));
+    with(proj, named.into_iter().collect(), &mut seen);
     seen
 }
 
 fn referenced_sources(proj: &Project) -> BTreeSet<ItemId> {
-    proj.comps().flat_map(|(_, c)| c.layers.iter().filter_map(|l| l.source.item())).collect()
+    let mut used: BTreeSet<ItemId> = proj.comps().flat_map(|(_, c)| c.layers.iter().filter_map(|l| l.source.item())).collect();
+    used.extend(expression_footage(proj, proj.comps().map(|(_, c)| c)));
+    used
 }
 
 fn remove_unused(s: &mut Session, _: &Value) -> Result<Value> {
@@ -306,7 +370,10 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
             }
         }
     }
-    let n = remap.len();
+    // An expression finds its footage by name, which the item kept instead may not have.
+    let named = expression_footage(&s.project, s.project.comps().map(|(_, c)| c));
+    let gone: BTreeSet<ItemId> = remap.keys().filter(|id| !named.contains(id)).copied().collect();
+    let n = gone.len();
     s.edit("Consolidate All Footage", None, |proj, _| {
         let ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
         for cid in ids {
@@ -320,7 +387,7 @@ fn consolidate(s: &mut Session, _: &Value) -> Result<Value> {
                 }
             }
         }
-        proj.items.retain(|id, _| !remap.contains_key(id));
+        proj.items.retain(|id, _| !gone.contains(id));
         Ok(())
     })?;
     s.sanitize_state();
@@ -386,7 +453,18 @@ fn find_missing(s: &mut Session, p: &Value) -> Result<Value> {
     }
 }
 
+/// Whether anything lies at `path`, by whatever name the file system finds it (a link to nothing
+/// too), or at the temporary file it is written through.
+fn occupied(services: &dyn crate::Services, path: &str) -> bool {
+    let at = std::path::Path::new(path);
+    services.exists(path) || at.symlink_metadata().is_ok() || crate::config::temp_path(at).symlink_metadata().is_ok()
+}
+
+/// File ▸ Dependencies ▸ Collect Files: a copy of the project in `folder`, and of the files it uses
+/// in the `(Footage)` folder there. A file the folder has is never written over: a copy gets another
+/// name, and a file of the project that lies there already is the copy itself.
 fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
+    use std::path::{Path, PathBuf};
     let folder = str_p(p, "folder").ok_or_else(|| bad("file.collectFiles", "missing `folder`"))?.trim_end_matches('/').to_string();
     s.need_file_system("file.collectFiles")?;
     // Collect Files makes its folder (and the footage folder inside it).
@@ -395,42 +473,85 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     let mut proj = (*s.project).clone();
     let mut copied = 0;
     let mut errors = vec![];
-    let mut used_names = BTreeSet::new();
-    for it in proj.items.values_mut() {
-        let ItemKind::Footage(f) = &mut it.kind else { continue };
-        if f.path.is_empty() {
-            continue;
+    let services = s.services.clone();
+    let real = |dir: &Path| -> PathBuf { Path::new(".").join(dir).canonicalize().unwrap_or_else(|_| dir.to_path_buf()) };
+    let footage = real(Path::new(&format!("{folder}/(Footage)")));
+    // The name of a file of the project that lies in the footage folder.
+    let own_name = |path: &str| {
+        let path = Path::new(path);
+        let name = path.file_name()?.to_string_lossy().to_string();
+        (real(path.parent()?) == footage).then_some(name)
+    };
+    // Those names are taken before the first copy, a missing file's too (file systems differ in case).
+    let mut own_names = BTreeSet::new();
+    crate::assets::sources_mut(&mut proj, &mut |source| {
+        let paths: Vec<&mut String> = match source {
+            crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).collect(),
+            crate::assets::Source::Link(path) => vec![path],
+        };
+        own_names.extend(paths.into_iter().filter_map(|path| own_name(path)).map(|name| name.to_lowercase()));
+    });
+    // One copy of a file, wherever the project names it (a frame keeps the number its name ends in).
+    let mut done: BTreeMap<String, String> = BTreeMap::new();
+    let mut take = |path: &mut String| {
+        if path.is_empty() {
+            return;
         }
-        let files: Vec<String> = if f.sequence.is_empty() { vec![f.path.clone()] } else { f.sequence.clone() };
-        let mut new_paths = vec![];
-        for src in &files {
-            let mut name = std::path::Path::new(src).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "footage".into());
-            let mut k = 2;
-            while !used_names.insert(name.clone()) {
-                name = format!("{k}_{name}");
-                k += 1;
+        if let Some(dst) = done.get(path.as_str()) {
+            *path = dst.clone();
+            return;
+        }
+        let collected = match own_name(path) {
+            Some(name) if services.exists(path) => Ok(format!("{folder}/(Footage)/{name}")),
+            Some(_) => Err("the file is not there".to_owned()),
+            None => services.read_file(path).map_err(|e| e.to_string()).and_then(|bytes| {
+                let file = Path::new(path.as_str()).file_name().map_or_else(|| "footage".into(), |n| n.to_string_lossy().to_string());
+                // The same file from an earlier time serves as the copy.
+                let same = |dst: &str| {
+                    services.stamp(dst).is_some_and(|(size, _)| size == bytes.len() as u64)
+                        && services.read_file(dst).is_ok_and(|there| there == bytes)
+                };
+                let mut name = file.clone();
+                let mut k = 2;
+                loop {
+                    let dst = format!("{folder}/(Footage)/{name}");
+                    if !own_names.contains(&name.to_lowercase()) {
+                        if !occupied(&*services, &dst) {
+                            return services.write_file(&dst, &bytes).map(|()| dst).map_err(|e| e.to_string());
+                        }
+                        if same(&dst) {
+                            return Ok(dst);
+                        }
+                    }
+                    name = format!("{k}_{file}");
+                    k += 1;
+                }
+            }),
+        };
+        match collected {
+            Ok(dst) => {
+                copied += 1;
+                done.insert(std::mem::replace(path, dst.clone()), dst);
             }
-            let dst = format!("{folder}/(Footage)/{name}");
-            match s.services.read_file(src).and_then(|bytes| s.services.write_file(&dst, &bytes)) {
-                Ok(()) => copied += 1,
-                Err(e) => errors.push(format!("{src}: {e}")),
-            }
-            new_paths.push(dst);
+            Err(e) => errors.push(format!("{path}: {e}")),
         }
-        if f.sequence.is_empty() {
-            f.path = new_paths.remove(0);
-        } else {
-            f.path = new_paths.first().cloned().unwrap_or_default();
-            f.sequence = new_paths;
-        }
-    }
+    };
+    crate::assets::sources_mut(&mut proj, &mut |source| match source {
+        crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).for_each(&mut take),
+        crate::assets::Source::Link(path) => take(path),
+    });
     let stem = s
         .path
         .as_deref()
         .and_then(|p| std::path::Path::new(p).file_stem())
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| "Untitled Project".into());
-    let out = format!("{folder}/{stem}.kmotion");
+    let mut out = format!("{folder}/{stem}.kmotion");
+    let mut k = 2;
+    while occupied(&*s.services, &out) {
+        out = format!("{folder}/{k}_{stem}.kmotion");
+        k += 1;
+    }
     let bytes = s.file_bytes_of(&proj)?;
     s.services.write_file(&out, &bytes).map_err(|e| EngineError::Other(format!("cannot write {out}: {e}")))?;
     s.toast(format!("Collected {copied} file(s) into {folder}"));
@@ -860,7 +981,10 @@ fn replace_footage(s: &mut Session, p: &Value) -> Result<Value> {
     // A numbered still brings its image sequence, as on import (`sequence: false` for one frame).
     let opts = SequenceOptions::from_params(p);
     let src = crate::sequence::source_of(s.services.as_ref(), &path, opts);
-    let f = crate::sequence::probe(importer.as_ref(), &src, s.sequence_rate()).map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
+    let f = importer
+        .admits(src.path())
+        .and_then(|()| crate::sequence::probe(importer.as_ref(), &src, s.sequence_rate()))
+        .map_err(|e| EngineError::Other(format!("{path}: {e}")))?;
     let name = src.name();
     s.edit("Replace Footage", None, |proj, _| {
         let it = proj.item_mut(item).ok_or_else(|| bad("file.replaceFootage", "no such item"))?;

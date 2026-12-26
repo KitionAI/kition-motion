@@ -46,9 +46,10 @@ fn has_proxy(s: &Session) -> std::result::Result<(), String> {
 
 /// Probe a proxy file through the importer.
 fn probe(s: &Session, path: &str, cmd: &str) -> Result<Footage> {
-    if s.importer.is_none() {
+    let Some(importer) = &s.importer else {
         return Err(EngineError::Other("media import is not available in this build".into()));
-    }
+    };
+    importer.admits(path).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
     // The first frame of a proxy sequence (Create Proxy ▸ Movie renders one) brings the rest.
     let f = s.probe_footage(path).map_err(|e| bad(cmd, format!("{path}: {e}")))?;
     if !f.has_video {

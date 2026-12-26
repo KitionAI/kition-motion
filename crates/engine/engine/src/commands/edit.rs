@@ -2,10 +2,10 @@
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
-use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte};
+use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte, Uid};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
+use super::{CommandSpec, bad, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
 use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
 
 fn can_undo(s: &Session) -> std::result::Result<(), String> {
@@ -59,19 +59,28 @@ fn has_selected_footage(s: &Session) -> std::result::Result<(), String> {
 
 fn undo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    Ok(s.in_scope(scope, |s| {
+    s.in_scope(scope, |s| {
         let label = s.history.undo.last().map(|u| u.0.clone());
-        s.undo();
-        json!({"undone": label})
-    }))
+        step(s, true, "edit.undo")?;
+        Ok(json!({"undone": label}))
+    })
 }
 fn redo(s: &mut Session, p: &Value) -> Result<Value> {
     let scope = undo_scope(p)?;
-    Ok(s.in_scope(scope, |s| {
+    s.in_scope(scope, |s| {
         let label = s.history.redo.last().map(|u| u.0.clone());
-        s.redo();
-        json!({"redone": label})
-    }))
+        step(s, false, "edit.redo")?;
+        Ok(json!({"redone": label}))
+    })
+}
+
+/// One undo (`undo`) or redo; whether there was a step. A step that is refused is an error with the
+/// reason.
+pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<bool> {
+    match s.step_refused(undo) {
+        Some(why) => Err(bad(cmd, why)),
+        None => Ok(if undo { s.undo() } else { s.redo() }),
+    }
 }
 
 fn select_all(s: &mut Session, _: &Value) -> Result<Value> {
@@ -84,7 +93,9 @@ fn select_all(s: &mut Session, _: &Value) -> Result<Value> {
     }
     // Locked layers (and shy layers while they are hidden) can't be selected.
     if let Some(c) = s.active_comp() {
-        s.state.selected_layers = c.layers.iter().filter(|l| super::selectable(c, l)).map(|l| l.id).collect();
+        let ids: Vec<LayerId> = c.layers.iter().filter(|l| super::selectable(c, l)).map(|l| l.id).collect();
+        name_layers(s, &ids);
+        s.state.selected_layers = ids;
     }
     Ok(json!(s.state.selected_layers.len()))
 }
@@ -153,6 +164,30 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(created)
     })?;
     Ok(json!(new.iter().map(|l| l.0).collect::<Vec<_>>()))
+}
+
+/// Records that `layers` are selected by their own name: a property of theirs selected before no
+/// longer stands for them ([`fixed_selected`]). What Clear takes from a layer (an effect, a mask,
+/// Time Remap) stays selected.
+pub(crate) fn name_layers(s: &mut Session, layers: &[LayerId]) {
+    let comp = s.active_comp();
+    let remap = |l: LayerId| comp.and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| pr.uid);
+    let fixed: Vec<(LayerId, Uid)> =
+        fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, uid)| layers.contains(l) && remap(*l) != Some(*uid)).collect();
+    s.state.selected_props.retain(|selected| !fixed.contains(selected));
+}
+
+/// The selected properties and property groups that cannot be taken from their layer: all but the
+/// masks, effects, shape items, animators and pins. Selecting one selects its layer with it
+/// (`prop.select`), so a layer of this list is selected for its property and not by its own name.
+fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
+    let Some(comp) = s.active_comp() else { return vec![] };
+    let fixed = |lid: LayerId, uid: Uid| {
+        let props = &comp.layer(lid)?.props;
+        let group = || props.find_group(uid).filter(|g| !super::prop_groups::is_instance(g)).map(|g| g.name.clone());
+        props.find(uid).map(|p| p.name.clone()).or_else(group)
+    };
+    s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, *uid, fixed(*lid, *uid)?))).collect()
 }
 
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
@@ -495,6 +530,15 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
         s.execute("keyframe.copy", json!({}))?;
         return s.execute("keyframe.delete", json!({}));
     }
+    // A property that stays with its layer can't be cut: Cut would copy it and take something
+    // else. (Time Remap goes with its switch, a mask's points with their path.)
+    if p.get("layers").is_none()
+        && s.state.selected_vertices.is_empty()
+        && super::layer_time::selected_time_remap(s).is_empty()
+        && let Some((_, _, name)) = fixed_selected(s).first()
+    {
+        return Err(bad("edit.cut", format!("{name} stays with its layer and can't be cut; to cut the layer, select it by its name")));
+    }
     // Shape items selected → copied, then removed from their layers (Paste moves them).
     if p.get("layers").is_none() && super::effect::selected_effects(s).is_empty() {
         let items = super::prop_groups::selected_contents(s);
@@ -720,7 +764,9 @@ fn select_label_group(s: &mut Session, _: &Value) -> Result<Value> {
         s.state.project_selection = s.project.items.values().filter(|i| items.contains(&i.label)).map(|i| i.id).collect();
         return Ok(json!({"items": s.state.project_selection.len()}));
     }
-    s.state.selected_layers = comp.layers.iter().filter(|l| labels.contains(&l.label)).map(|l| l.id).collect();
+    let ids: Vec<LayerId> = comp.layers.iter().filter(|l| labels.contains(&l.label)).map(|l| l.id).collect();
+    name_layers(s, &ids);
+    s.state.selected_layers = ids;
     Ok(json!({"layers": s.state.selected_layers.len()}))
 }
 
@@ -920,8 +966,7 @@ fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
         for _ in 0..n.unsigned_abs() {
-            let moved = if n < 0 { s.undo() } else { s.redo() };
-            if !moved {
+            if !step(s, n < 0, c)? {
                 break;
             }
         }

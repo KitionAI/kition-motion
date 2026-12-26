@@ -1094,8 +1094,9 @@ fn footage_inputs(session: &Session, command: &str, params: &Value, comp: &Comp,
 ///   pixels (mask_interp.rs).
 /// - file.import / mediaBrowser.import with `addToComp` add each item through layer.addItem
 ///   (file.rs:186-215): named among the siblings, built in the frame at its rate.
-/// - layer.precompose clears other layers' parents and mattes on the moved layers
-///   (layer.rs:1062): those dependents.
+/// - layer.precompose unparents the layers that stay from the moved ones where they are, and is
+///   refused while a matte would be parted from its layer: those dependents, and the layers above
+///   the moved ones.
 fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, comp: &Comp, answer: &mut Under) {
     let named = |names: &[&str]| -> Vec<LayerId> {
         names.iter().filter_map(|name| params.get(*name)).filter_map(|value| resolve_layer(comp, value)).collect()
@@ -1148,11 +1149,16 @@ fn source_inputs(session: &Session, command: &str, params: &Value, cid: ItemId, 
         "layer.precompose" => {
             let targets = layers_of(session, comp, params);
             for layer in comp.layers.iter().filter(|layer| !targets.contains(&layer.id)) {
-                let tied = layer.parent.is_some_and(|parent| targets.contains(&parent))
-                    || layer.track_matte.as_ref().is_some_and(|matte| targets.contains(&matte.layer));
-                if tied {
+                if layer.parent.is_some_and(|parent| targets.contains(&parent)) {
+                    // Whole: its transform is computed anew and assigned.
+                    answer.premises.push(Premise::on(json!(layer.id.0)).positions(Vec::<String>::new()));
+                } else if layer.track_matte.as_ref().is_some_and(|matte| targets.contains(&matte.layer)) {
                     answer.premises.push(field(json!(layer.id.0), ["parent", "matte", "matteLayer"]));
                 }
+            }
+            let mut seen = std::collections::HashSet::new();
+            for target in &targets {
+                crate::rest_inputs::ancestors(comp, *target, &targets, &mut seen, answer);
             }
             // Each moved layer is held whole by default, its `~dependents` included: a layer tied
             // to it since refuses.

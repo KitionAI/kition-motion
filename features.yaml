@@ -124,7 +124,7 @@ features:
     priority: P0
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lease_scopes.rs, bindings/wasm/src/tools/collaboration.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src, web/src/collaboration.ts, web/src/MotionCollaboration.tsx]
-    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes]
+    cases: [motion.collab.live/ordered-writers, motion.collab.live/peer-colours, motion.collab.live/lease-scopes, regressions/issue-agent-keys-undone-by-the-person]
     since: "2026-12-02"
   - id: motion.review.comments
     title: "Comment threads on layers, at a point or on a moment of a composition, at a time (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel, marks on the time ruler and the layers' rows, pins over the viewer near the thread's time, New Comment on what the person points at; comments are not part of undo; a .kmotion keeps them"
@@ -133,7 +133,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/session.rs, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, bindings/wasm/src/agent/mod.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/timeline/Timeline.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/LayerMenu.tsx, web/src/engine.ts, web/src/collaboration.ts, kit.json]
-    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment, regressions/issue-comment-typed-ids]
+    cases: [motion.review.comments/threads, regressions/issue-comment-navigation, motion.review.comments/editor, regressions/issue-comment-panel-anchor, motion.review.comments/by-hand, motion.review.comments/moment, regressions/issue-comment-typed-ids, regressions/issue-comment-during-a-save]
     since: "2026-12-04"
   - id: motion.view.state
     title: The person's view (composition, camera, time) is kept by the host, never in the file, and comes back when the project opens
@@ -211,7 +211,7 @@ features:
     status: has
     commands: [layer.newText, layer.newSolid, layer.newNull, layer.newShape, layer.rename, layer.setBlendMode, layer.setParent, layer.timing]
     paths: [crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/layer_menu.rs, crates/engine/engine/src/commands/layer_time.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.layer.basics/save-reopen]
+    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children]
     since: "2026-11-17"
   - id: motion.comp.basics
     title: Set a composition's size, frame rate, duration and background, and mark it; read it back
@@ -220,7 +220,7 @@ features:
     status: has
     commands: [comp.settings, comp.addMarker, comp.info]
     paths: [crates/engine/engine/src/commands/comp.rs, crates/engine/engine/src/commands/markers.rs, bindings/wasm/tests/round_trip.rs, crates/engine/project/src/lib.rs, crates/engine/project/tests/comp_contains_cycle.rs]
-    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle]
+    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound]
     since: "2026-11-17"
   - id: motion.keys.basics
     title: Keyframe and set properties, Easy Ease the keys, add expressions; read the values back
@@ -229,7 +229,7 @@ features:
     status: has
     commands: [prop.get, prop.set, prop.addKey, prop.setExpression, keyframe.easyEase]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/keyframe, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.keys.basics/save-reopen]
+    cases: [motion.keys.basics/save-reopen, regressions/issue-keys-written-back-lose-roving, regressions/issue-two-keys-at-a-roving-one]
     since: "2026-11-17"
   - id: motion.effect.basics
     title: Apply effects, set their parameters and reorder the stack
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-19]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links, regressions/issue-collect-files-wrote-over-files, regressions/issue-collected-file-held-twice, regressions/issue-19]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -275,7 +275,7 @@ features:
     commands: [render.backend, cache.diskStats, renderQueue.add, renderQueue.remove, renderQueue.setRender, renderQueue.setRenderSettings, renderQueue.setOutputModule, renderQueue.setOutput, render.addOutputModule, render.preRender, render.saveCurrentPreview, renderQueue.move, renderQueue.duplicate, renderQueue.render, renderQueue.stop, renderQueue.list, renderQueue.listPresets, renderQueue.savePreset, renderQueue.deletePreset, renderQueue.setPresetDefault, renderQueue.applyPreset, renderQueue.setLog, renderQueue.setNotify, renderQueue.setOverflowFolders, renderQueue.formats, playback.toggle, playback.cacheWhenIdle, playback.audio, playback.scrubAudio, playback.settings.get, playback.settings.set]
     paths: [crates/engine/engine/src/commands/render_queue.rs, crates/engine/engine/src/commands/frontend.rs, crates/engine/host/src/lib.rs, bindings/wasm/src/files.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-export-bitrate]
+    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition, regressions/issue-failed-export-took-others-files, regressions/issue-purge-took-footage-that-renders, regressions/issue-retried-export-had-frames-of-the-failed-one]
     since: "2026-11-17"
   - id: motion.ai.models
     title: "Rotoscope Brush and face tracking models"
@@ -293,12 +293,12 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept, regressions/issue-clear-after-select-all-took-the-layers, regressions/issue-undo-far-back-took-others-changes]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped]
     dimension: [function]
     priority: P1
     status: partial
@@ -377,7 +377,7 @@ features:
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing]
     dimension: [function]
     priority: P1
     status: partial
@@ -985,12 +985,12 @@ features:
     cases: [motion.editor.graph-tools/editor]
     since: "2026-11-24"
   - id: motion.editor.labels-collect
-    title: "Colour labels and Collect Files by hand: a layer's menu (timeline) and a Project item's menu have Label with the sixteen colours (edit.label, project.setLabel, one undo step) and Select Label Group (edit.selectLabelGroup); a layer's bar shows its label on its left edge and as a tint, a Project row as a square before its icon; File ▸ Dependencies ▸ Collect Files… writes a copy of the project and every footage file it uses into a folder beside it through the host, the copy's footage in its (Footage) folder (collectFiles), and names the footage it could not read"
+    title: "Colour labels and Collect Files by hand: a layer's menu (timeline) and a Project item's menu have Label with the sixteen colours (edit.label, project.setLabel, one undo step) and Select Label Group (edit.selectLabelGroup); a layer's bar shows its label on its left edge and as a tint, a Project row as a square before its icon; File ▸ Dependencies ▸ Collect Files… writes a copy of the project and every file its footage, proxies and effects name into a folder beside it through the host, the copy's files in its (Footage) folder (collectFiles), and names the files it could not read"
     dimension: [function]
     priority: P1
     status: has
     paths: [web/src/labels.tsx, web/src/timeline/LayerMenu.tsx, web/src/timeline/LayerBar.tsx, web/src/timeline/Timeline.tsx, web/src/ProjectPanel.tsx, web/src/footage.ts, web/src/motion.ts, web/src/dialogs.tsx, web/src/menus.ts, web/src/App.tsx, bindings/wasm/src/lib.rs, web/tests/labels.mjs]
-    gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no proxies or fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
+    gap: "Label names are not customisable here (Settings ▸ Labels is the engine's); Collect Files copies every footage item, used or not, and no fonts. Gated by web/tests/labels.mjs and the Collect Files test in bindings/wasm/src/lib.rs."
     cases: [motion.editor.labels-collect/editor]
     since: "2026-11-24"
   - id: motion.editor.two-views

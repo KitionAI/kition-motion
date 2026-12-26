@@ -131,3 +131,37 @@ fn proexr_values_at_or_below_one_are_unchanged() {
         assert!((got[0] - 1.0).abs() < 1e-4 && (got[1] - 0.1329).abs() < 1e-3 && got[2].abs() < 1e-6, "{got:?}");
     }
 }
+
+/// A saved frame lacks no footage without saying so: it is refused with the file's name.
+#[test]
+fn a_saved_frame_that_shows_lost_footage_is_refused_with_its_name() {
+    use kition_motion_project::{Footage, FootageKind, ItemKind};
+    let mut s = frame();
+    let clip = Footage {
+        path: "/nowhere/moved.png".into(),
+        kind: FootageKind::Still,
+        width: 32,
+        height: 32,
+        has_video: true,
+        missing: true,
+        ..Default::default()
+    };
+    let item = s.edit("Import", None, |p, _| Ok(p.add_item("moved.png", kition_motion_color::Label::Aqua, None, ItemKind::Footage(clip)))).unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": item.0, "time": 0})).unwrap()["layer"].clone();
+    let dir = out_dir("frame-lost");
+    let save = |s: &mut Session, id: &str| {
+        let path = dir.join("frame.out");
+        let _ = std::fs::remove_file(&path);
+        let result = s.execute(id, json!({"path": path.to_string_lossy()}));
+        (result.map_err(|e| e.to_string()), path.exists())
+    };
+    for id in ["comp.saveFrameAs", "comp.saveFrameAsPsd", "comp.saveFrameAsExr"] {
+        let (result, written) = save(&mut s, id);
+        assert!(result.as_ref().is_err_and(|why| why.contains("moved.png")) && !written, "{id}: {result:?}");
+    }
+    s.execute("layer.setSwitch", json!({"layer": layer, "switch": "video", "value": false})).unwrap();
+    for id in ["comp.saveFrameAs", "comp.saveFrameAsPsd", "comp.saveFrameAsExr"] {
+        let (result, written) = save(&mut s, id);
+        assert!(result.is_ok() && written, "{id}: {result:?}");
+    }
+}
