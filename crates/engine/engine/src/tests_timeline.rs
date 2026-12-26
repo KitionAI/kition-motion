@@ -927,6 +927,81 @@ fn background_precomp() -> (Session, u64) {
 }
 
 #[test]
+fn background_layer_text_is_keyed_at_the_target_time() {
+    let (mut s, _) = precomp_setup();
+    let layer = s.execute("layer.newText", json!({"text": "Before"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.toggleAnimation", json!({"layer": layer, "path": "text/sourceText"})).unwrap();
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.setText", json!({"comp": "Outer", "layer": layer, "text": "After"})).unwrap();
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let text = prop(&s, layer, "text/sourceText");
+    assert_eq!(text.keys[1].time.seconds(), 2.0, "source text key time");
+    assert_eq!(text.keys[0].value.as_text().unwrap().text, "Before");
+    assert_eq!(text.keys[1].value.as_text().unwrap().text, "After");
+}
+
+#[test]
+fn background_layer_center_moves_only_the_target_position_key() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/position", &[(0.5, json!([1, 2])), (2.0, json!([3, 4]))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.transform", json!({"comp": "Outer", "layers": [layer], "op": "center"})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let position = prop(&s, layer, "transform/position");
+    assert_eq!(position.keys[0].value.as_vec3(), [1.0, 2.0, 0.0], "preserve earlier position");
+    assert_eq!(position.keys[1].value.as_vec3(), [50.0, 50.0, 0.0]);
+}
+
+#[test]
+fn background_layer_center_origin_uses_the_target_anchor() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/origin", &[(0.5, json!([10, 20, 0])), (2.0, json!([30, 40, 0]))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.centerOrigin", json!({"comp": "Outer", "layers": [layer]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let origin = prop(&s, layer, "transform/origin");
+    assert_eq!(origin.keys[0].value.as_vec3(), [10.0, 20.0, 0.0], "preserve earlier anchor");
+    assert_eq!(origin.keys[1].value.as_vec3(), [50.0, 50.0, 0.0]);
+    assert_eq!(prop(&s, layer, "transform/position").value.as_vec3(), [70.0, 60.0, 0.0]);
+}
+
+#[test]
+fn background_layer_mask_edit_keeps_the_earlier_key() {
+    let (mut s, layer) = precomp_setup();
+    s.execute("layer.addMask", json!({"layer": layer})).unwrap();
+    animate(&mut s, layer, "masks/#1/opacity", &[(0.5, json!(0.25)), (2.0, json!(1.0))]);
+    open_other_viewer(&mut s);
+    let edit = json!({"comp": "Outer", "layer": layer, "mask": 1, "field": "opacity", "value": 0.75});
+    s.execute_checked("layer.mask.set", edit).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let opacity = prop(&s, layer, "masks/#1/opacity");
+    assert_eq!(opacity.keys[0].value.as_f64(), 0.25, "preserve earlier mask opacity");
+    assert_eq!(opacity.keys[1].value.as_f64(), 0.75);
+}
+
+#[test]
+fn background_layer_parenting_holds_the_child_at_the_target_frame() {
+    let (mut s, child) = precomp_setup();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    animate(&mut s, parent, "transform/position", &[(0.5, json!([20, 30])), (2.0, json!([80, 30]))]);
+    let center = |s: &Session| {
+        let cid = s.active_comp_id().unwrap();
+        let comp = s.active_comp().unwrap();
+        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_media_time::Tick::from_seconds_f64(2.0));
+        let layer = comp.layer(kition_motion_project::LayerId(child)).unwrap();
+        ctx.layer_to_comp(layer).0.apply(kition_motion_geom::vec2(50.0, 50.0))
+    };
+    let before = center(&s);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.setParent", json!({"comp": "Outer", "layers": [child], "parent": parent})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let after = center(&s);
+    assert!((before.x - after.x).abs() < 1e-6, "child shifted at the target frame: {before:?} to {after:?}");
+    assert_eq!(s.active_comp().unwrap().layer(kition_motion_project::LayerId(child)).unwrap().parent.unwrap().0, parent);
+}
+
+#[test]
 fn target_playhead_for_layer_markers_unless_time_is_explicit() {
     let (mut s, layer) = background_precomp();
     let at = |t| kition_media_time::Tick::from_seconds_f64(t).0;

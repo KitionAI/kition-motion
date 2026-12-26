@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-background-layer-edits
+feature: motion.layer.create
+intent: >-
+  Editing animated text, position, anchor or mask opacity in a named composition
+  uses that composition's parked frame. Parenting to a moving layer preserves
+  the child's placement at that same frame even with another viewer active.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_layer_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"
