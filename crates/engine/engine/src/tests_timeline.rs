@@ -913,11 +913,69 @@ fn time_stretch_holds_in_current_or_out() {
     assert!(s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0})).is_err());
 }
 
-/// Outer is parked at 2 s. An unrelated viewer is active at half a second.
+/// The target is parked at 2 s. An unrelated viewer is active at half a second.
 fn open_other_viewer(s: &mut Session) {
     s.execute("time.set", json!({"frame": 60})).unwrap();
     s.execute("comp.new", json!({"name": "Other", "frameRate": 24})).unwrap();
     s.execute("time.set", json!({"frame": 12})).unwrap();
+}
+
+// The viewer at 0.5 s must not replace a key there when the target is parked at 2 s.
+fn scalar_keys(s: &Session, comp: kition_motion_project::ItemId, layer: u64, path: &str) -> Vec<(f64, f64)> {
+    let layer = s.project.comp(comp).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+    layer.props.prop(path).unwrap().keys.iter().map(|k| (k.time.seconds(), k.value.as_f64())).collect()
+}
+
+#[test]
+fn background_keys_paste_relative_to_the_destination_playhead() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    let path = "transform/rotation";
+    animate(&mut s, layer, path, &[(0.5, json!(45))]);
+    open_other_viewer(&mut s);
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    animate(&mut s, source, path, &[(0.0, json!(90)), (0.5, json!(180))]);
+    select_prop_keys(&mut s, source, path);
+    assert_eq!(s.execute("keyframe.copy", json!({})).unwrap(), json!(2));
+
+    let mut params = json!({"comp": target.0, "layers": [layer], "path": path});
+    s.execute_checked("keyframe.paste", params.clone()).unwrap();
+    assert_eq!(s.time().seconds(), 0.5);
+    let keys = |s: &Session| scalar_keys(s, target, layer, path);
+    undo_redo_roundtrip(
+        &mut s,
+        |s| assert_eq!(keys(s), [(0.5, 45.0), (2.0, 90.0), (2.5, 180.0)], "paste replaced the earlier key"),
+        |s| assert_eq!(keys(s), [(0.5, 45.0)]),
+    );
+
+    // An explicit frame still uses the destination rate (30 fps, not the viewer's 24).
+    params["frame"] = json!(30);
+    s.execute_checked("keyframe.paste", params).unwrap();
+    assert_eq!(keys(&s), [(0.5, 45.0), (1.0, 90.0), (1.5, 180.0), (2.0, 90.0), (2.5, 180.0)]);
+}
+
+#[test]
+fn background_keys_camera_settings_keep_the_earlier_zoom() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "cameraOptions/zoom";
+    animate(&mut s, layer, path, &[(0.5, json!(320)), (2.0, json!(480))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.cameraSettings", json!({"comp": "T", "layer": layer, "zoom": 640})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 320.0), (2.0, 640.0)], "camera overwrote the earlier zoom");
+}
+
+#[test]
+fn background_keys_light_settings_keep_the_earlier_intensity() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newLight", json!({"kind": "point"})).unwrap()["layer"].as_u64().unwrap();
+    let path = "lightOptions/intensity";
+    animate(&mut s, layer, path, &[(0.5, json!(0.25))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.lightSettings", json!({"comp": target.0, "layer": layer, "intensity": 1.5})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 0.25), (2.0, 1.5)], "light overwrote the earlier intensity");
 }
 
 fn background_precomp() -> (Session, u64) {
