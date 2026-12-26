@@ -194,13 +194,14 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
             let pr = l.props.get_mut("timeRemap").ok_or(EngineError::NoComp)?;
             pr.value = KV::Time(*src);
             if last {
-                let mut end = Keyframe::new(lt, KV::Time(*src));
+                let end = Keyframe::new(lt, KV::Time(*src));
+                // Only a newly enabled remap needs an identity key at the in point.
+                if !remapped && lt != lin {
+                    pr.keys.push(Keyframe::new(lin, KV::Time(lin)));
+                }
                 if lt < lin {
                     // On a reversed layer the extension is before the first key in layer
                     // time. It holds that key while higher times still play backwards.
-                    if !remapped {
-                        pr.keys.push(Keyframe::new(lin, KV::Time(lin)));
-                    }
                     pr.keys.retain(|key| key.time >= lt);
                     if pr.keys.first().is_none_or(|key| key.time > lt) {
                         pr.keys.insert(0, end);
@@ -208,8 +209,15 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
                 } else if lt == lin {
                     pr.keys = vec![end.hold()];
                 } else {
-                    end.out_interp = kition_motion_keyframe::Interp::Hold;
-                    pr.keys = vec![Keyframe::new(lin, KV::Time(lin)), end];
+                    // Keep the original motion up to the last visible frame, including
+                    // the incoming ease if a key already lands on that frame.
+                    pr.keys.retain(|key| key.time <= lt);
+                    if pr.keys.last().is_none_or(|key| key.time < lt) {
+                        pr.keys.push(end);
+                    }
+                    if let Some(key) = pr.keys.last_mut() {
+                        key.out_interp = kition_motion_keyframe::Interp::Hold;
+                    }
                 }
                 l.out_point = cdur;
             } else {
