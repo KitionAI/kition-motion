@@ -472,8 +472,34 @@ impl MixEnv<'_> {
             LayerSource::Comp { item } => self.project.comp(item).map(|comp| speed::place(comp.duration, self.rate)),
             _ => None,
         };
+        // A protected region can change speed in the middle of a control interval. Check
+        // actual sample times on crossing intervals, including a turn back between readings.
+        let remap = l.props.get("timeRemap");
+        let expression = self.expr.is_some() && remap.is_some_and(Property::has_expression);
+        let exact = |first: i64, last: i64, a: f64, b: f64| {
+            let Some(end) = source_end else { return false };
+            if expression {
+                return false;
+            }
+            let crosses = |edge: f64| a.min(b) <= edge && a.max(b) >= edge;
+            if crosses(0.0) || crosses(end) {
+                return true;
+            }
+            let Some(prop) = remap else { return false };
+            let time = |sample| l.layer_time(sample_tick(sample, self.rate));
+            let (t, u) = (time(first), time(last));
+            let i = prop.keys.partition_point(|key| key.time < t.min(u));
+            let Some(next) = prop.keys.get(i) else { return false };
+            if next.time <= t.max(u) {
+                return true;
+            }
+            // A linear segment cannot turn without a key. A Bezier curve can.
+            use kition_motion_keyframe::Interp;
+            i > 0 && (next.in_interp == Interp::Bezier || prop.keys.get(i - 1).is_some_and(|key| key.out_interp == Interp::Bezier))
+        };
         let mut out = Vec::with_capacity(n * 2);
-        speed::play(held, read, &speed::Way { place: &place, span, step: self.step(), source_end }, self.pieces(from, n), &mut out);
+        let way = speed::Way { place: &place, span, step: self.step(), source_end, exact: &exact };
+        speed::play(held, read, &way, self.pieces(from, n), &mut out);
         out
     }
 }

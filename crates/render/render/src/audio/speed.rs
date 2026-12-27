@@ -96,14 +96,16 @@ pub fn place(time: Tick, rate: u32) -> f64 {
 
 /// How a sound is gone through.
 pub struct Way<'a> {
-    /// Where the sound is at a sample. It is asked at the multiples of `step` and at both ends of `span`, and
-    /// the sound goes straight from one to the next.
+    /// Where the sound is at a sample. Control readings are at multiples of `step` and at
+    /// the ends of `span`. Between them the sound goes straight unless `exact` says otherwise.
     pub place: &'a dyn Fn(i64) -> f64,
     /// The samples at which there is sound.
     pub span: Range<i64>,
     pub step: i64,
     /// The exclusive end of a nested comp in source samples, which may fall between two of them.
     pub source_end: Option<f64>,
+    /// Whether a leg needs the actual times between its control readings.
+    pub exact: &'a dyn Fn(i64, i64, f64, f64) -> bool,
 }
 
 /// The samples from one place that was asked for to the next.
@@ -112,6 +114,7 @@ struct Leg {
     from: i64,
     at: f64,
     speed: f64,
+    exact: bool,
 }
 
 impl Way<'_> {
@@ -119,8 +122,9 @@ impl Way<'_> {
     fn leg(&self, start: i64) -> Option<Leg> {
         let (from, to) = (start.max(self.span.start), (start + self.step).min(self.span.end));
         (from < to).then(|| {
-            let at = (self.place)(from);
-            Leg { from, at, speed: ((self.place)(to) - at) / (to - from) as f64 }
+            let (at, end) = ((self.place)(from), (self.place)(to));
+            let exact = self.source_end.is_some() && (self.exact)(from, to, at, end);
+            Leg { from, at, speed: (end - at) / (to - from) as f64, exact }
         })
     }
 }
@@ -154,7 +158,7 @@ pub fn play(
         let (before, after) = (level(legs[0]), level(legs[2]));
         for sample in from..from + count as i64 {
             let along = (sample - start) as f32 / way.step as f32;
-            let place = leg.at + leg.speed * (sample - leg.from) as f64;
+            let place = if leg.exact { (way.place)(sample) } else { leg.at + leg.speed * (sample - leg.from) as f64 };
             // The filter reaches into neighbouring samples, even from outside the comp.
             if way.source_end.is_some_and(|end| !(0.0..end).contains(&place)) {
                 out.extend([0.0; 2]);
