@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-nested-marker-frame-bounds
+feature: motion.markers.manage
+intent: >-
+  After a frame rate change, a remapped layer places a frozen source marker
+  on the first frame starting inside the trim. It still shows markers reached
+  on the last frame starting before the Out point, even for a partial frame.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_markers.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: nested_marker_frame_bounds_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
