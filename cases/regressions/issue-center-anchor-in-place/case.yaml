@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-center-anchor-in-place
+feature: motion.layer.create
+intent: >-
+  Center Anchor Point puts the anchor point at the centre of the content at the current time, and the
+  layer looks the same at every time it shows, between its keyframes too. A layer that would move is
+  refused by name with the property that prevents it, and nothing changes.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: center_origin_ }
+  - cargo-test: { package: kition-motion-kit, test: closed_premises_reads, filter: center_origin_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

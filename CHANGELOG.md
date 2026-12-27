@@ -4,6 +4,10 @@
 
 - A nested composition is silent before its start and from its new end after shortening it, even with
   Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
+- Center Anchor Point leaves an animated layer looking the same at every time, not at the playhead alone. A keyframed
+  anchor point and position move as a whole, with their timing, easing and paths, and no keyframe is added. It works
+  for 3D layers and for footage whose pixels are not square. Where the layer would have to move (scale or rotation
+  that changes over time, an expression, Auto-Orient), nothing changes, and the message names the layer and the property.
 - An adjustment layer can take a 3D cube or model as its track matte. Its effects did not show at all.
 - An export cut into several files has the same frames as one file. With fields or 3:2 pulldown the frames at each
   join could repeat.
@@ -35,8 +39,9 @@
   parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and
   name the child. A refused layer cut leaves the clipboard alone.
 - Moving or trimming a layer to the current time, stretching it around the current frame and freezing that frame
-  now use the playhead of the named composition. Composition and layer markers, animated text, transforms,
-  anchor points and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
+  now use the playhead of the named composition. Composition and layer markers, animated text, transforms
+  and masks use that frame too, leaving keys at the active viewer’s time alone, and Center Anchor Point takes the
+  centre of the content at that frame. Parenting to a moving layer
   keeps the child in place at the named composition’s current frame. Setting the work area start or end
   at the playhead and choosing a poster frame also use that composition’s time.
   Pasting keys, changing camera, light or material settings and adding Puppet pins use the

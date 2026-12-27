@@ -1553,7 +1553,7 @@ fn background_layer_center_origin_uses_the_target_anchor() {
     s.execute_checked("layer.centerOrigin", json!({"comp": "Outer", "layers": [layer]})).unwrap();
     s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
     let origin = prop(&s, layer, "transform/origin");
-    assert_eq!(origin.keys[0].value.as_vec3(), [10.0, 20.0, 0.0], "preserve earlier anchor");
+    assert_eq!(origin.keys[0].value.as_vec3(), [30.0, 30.0, 0.0], "the earlier anchor moves by the same distance");
     assert_eq!(origin.keys[1].value.as_vec3(), [50.0, 50.0, 0.0]);
     assert_eq!(prop(&s, layer, "transform/position").value.as_vec3(), [70.0, 60.0, 0.0]);
 }

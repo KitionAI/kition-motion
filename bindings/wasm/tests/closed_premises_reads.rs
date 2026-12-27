@@ -424,6 +424,30 @@ fn track_status_declares_the_part_the_selection_and_the_time() {
     }
 }
 
+/// Center Anchor Point (closed to agents) makes up for the anchor point with the layer's own pixels,
+/// so it holds the composition's pixel aspect ratio. It centres a text as its expression makes it,
+/// so it holds what that expression may read, and once done it has nothing left to do.
+#[test]
+fn center_origin_holds_the_pixels_and_the_text_it_measures() {
+    let (mut doc, comp, ids) = two_solids();
+    let solid = under(&doc, "layer.centerOrigin", json!({"layers":[ids[0]]}));
+    holds(&solid, comp, "comp.attrs.pixelAspect", "layer.centerOrigin");
+    ignores(&solid, ids[1], OPACITY, "layer.centerOrigin");
+
+    let [plain, written] = ["A much longer title", "Hi"]
+        .map(|text| doc.execute("layer.newText", json!({"text":text,"justify":"left"})).unwrap()["layer"].as_u64().unwrap());
+    doc.execute("prop.setExpression", json!({"layer":written,"path":"text/sourceText","expression":"'A much longer title'"})).unwrap();
+    let text = under(&doc, "layer.centerOrigin", json!({"layers":[written]}));
+    assert_eq!(fields(&text, ids[1], "layer.centerOrigin"), None, "{text:?}");
+    let params = json!({"layers":[plain, written]});
+    assert!(doc.would_change("layer.centerOrigin", &params.to_string()));
+    doc.execute("layer.centerOrigin", params.clone()).unwrap();
+    let [plain, written] =
+        [plain, written].map(|layer| doc.execute("prop.get", json!({"layer":layer,"path":"transform/origin"})).unwrap()["value"].clone());
+    assert_eq!(written, plain, "the text the expression shows has another centre");
+    assert!(!doc.would_change("layer.centerOrigin", &params.to_string()), "both are centred");
+}
+
 /// sdk_under_declared_reads.rs `show_me_in_the_comp_its_step_gives_is_refused_to_an_agent`: on the
 /// editor's own path, Show Me at "Type a title" types the title into the composition it runs in.
 #[test]
