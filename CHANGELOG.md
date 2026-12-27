@@ -9,6 +9,9 @@
 - A composition too large to hold in memory opens and previews at a coarser scale, and an export that cannot be held is
   refused before it starts, with its size; its sound alone (WAV, AIFF) still exports. The first frame ended the editor.
 - Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
+- Pasting a selected effect parameter now transfers its value, keyframes, expression or property link to the matching
+  effect on another layer, even when that layer has other effects above it. Pasting keys to a named property looks
+  it up on each destination layer and leaves unrelated properties alone if the target is missing.
 - Pre-composing keeps the place of layers that are parted from their parent. It is refused, with the layers' names, when
   it would part a layer from its track matte, or when the parent turns or skews a layer whose separate Position
   dimensions have keys at different times, for its movement would be lost.

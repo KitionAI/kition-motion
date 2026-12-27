@@ -69,10 +69,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         targets = clip.iter().map(|c| c.layer).collect();
         targets.dedup();
     }
-    let explicit = p.get("prop").and_then(Value::as_u64).or_else(|| {
-        let path = str_p(p, "path")?;
-        comp.layer(*targets.first()?)?.props.prop(path).map(|pr| pr.uid)
-    });
+    let explicit = ["prop", "path"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()));
     // Keys copied from several layers, pasted onto as many layers: the first copied layer's keys
     // go to the first target and so on (else every target gets every copied property).
     let mut sources: Vec<LayerId> = clip.iter().map(|c| c.layer).collect();
@@ -87,20 +84,23 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
             let Some(sample) = c.keys.first().map(|k| &k.value) else { continue };
-            let target = if clip.len() == 1 {
-                explicit
-                    .and_then(|u| l.props.find(u))
-                    .or_else(|| {
-                        s.state
-                            .selected_props
-                            .iter()
-                            .filter(|(sl, _)| sl == lid)
-                            .filter_map(|(_, u)| l.props.find(*u))
-                            .find(|pr| compatible(pr, sample))
-                    })
-                    .or_else(|| l.props.prop(&c.path))
+            let target = if clip.len() != 1 {
+                super::edit::clipboard_prop(&l.props, &c.path)
+            } else if explicit {
+                // The same path can have a different uid on every layer. A missing
+                // explicit target must never redirect the paste to a different property.
+                match p.get("prop").and_then(Value::as_u64) {
+                    Some(uid) => l.props.find(uid),
+                    None => str_p(p, "path").or_else(|| str_p(p, "prop")).and_then(|path| super::prop::find_prop(&l.props, path)),
+                }
             } else {
-                l.props.prop(&c.path)
+                s.state
+                    .selected_props
+                    .iter()
+                    .filter(|(sl, _)| sl == lid)
+                    .filter_map(|(_, u)| l.props.find(*u))
+                    .find(|pr| compatible(pr, sample))
+                    .or_else(|| super::edit::clipboard_prop(&l.props, &c.path))
             };
             if let Some(pr) = target.filter(|pr| compatible(pr, sample) && !pr.static_only) {
                 plan.push((*lid, pr.uid, ci));

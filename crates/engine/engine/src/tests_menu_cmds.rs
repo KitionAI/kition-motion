@@ -375,6 +375,57 @@ fn keyframe_clipboard_paste_and_paste_reversed() {
     assert_eq!((keys[0].value.as_f64(), keys[1].value.as_f64()), (0.0, 1.0));
 }
 
+fn copy_rotation_keys(s: &mut Session) -> u64 {
+    let source = solid(s, "#ff0000");
+    for (time, value) in [(0.0, 0.25), (1.0, 0.75)] {
+        let at = Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": source, "path": "transform/rotation", "time": at, "value": value})).unwrap();
+    }
+    s.execute("prop.select", json!({"layer": source, "path": "transform/rotation"})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    source
+}
+
+#[test]
+fn explicit_keyframe_paste_resolves_the_path_on_each_layer() {
+    for (command, first) in [("keyframe.paste", 0.25), ("edit.pasteReversedKeyframes", 0.75)] {
+        let mut s = comp();
+        copy_rotation_keys(&mut s);
+        let a = solid(&mut s, "#00ff00");
+        let b = solid(&mut s, "#0000ff");
+        s.execute(command, json!({"layers": [a, b], "path": "transform/opacity", "time": 0})).unwrap();
+        for id in [a, b] {
+            let target = layer(&s, id);
+            let opacity = target.props.prop("transform/opacity").unwrap();
+            assert_eq!(opacity.keys.len(), 2, "paste must resolve opacity separately for each layer");
+            assert_eq!(opacity.keys[0].value, KV::Scalar(first));
+            assert!(target.props.prop("transform/rotation").unwrap().keys.is_empty());
+            for key in &opacity.keys {
+                assert!(s.state.selected_keys.contains(&crate::KeyRef { layer: target.id, prop: opacity.uid, time: key.time }));
+            }
+        }
+        s.execute("edit.undo", json!({})).unwrap();
+        for id in [a, b] {
+            assert!(layer(&s, id).props.prop("transform/opacity").unwrap().keys.is_empty());
+        }
+    }
+}
+
+#[test]
+fn explicit_keyframe_paste_refuses_a_missing_target() {
+    let mut s = comp();
+    let source = copy_rotation_keys(&mut s);
+    let foreign = layer(&s, source).props.prop("transform/opacity").unwrap().uid;
+    let target = solid(&mut s, "#00ff00");
+    s.execute("prop.select", json!({"layer": target, "path": "transform/opacity", "selectKeys": false})).unwrap();
+    for params in [json!({"layers": [target], "path": "effects/#1/blurriness"}), json!({"layers": [target], "prop": foreign})] {
+        assert!(s.execute("keyframe.paste", params).is_err(), "a missing target must not redirect pasted keys");
+        let dest = layer(&s, target);
+        assert!(dest.props.prop("transform/opacity").unwrap().keys.is_empty());
+        assert!(dest.props.prop("transform/rotation").unwrap().keys.is_empty());
+    }
+}
+
 /// Edit ▸ Copy with a property selected copies that property (its value when it isn't
 /// animated, its keys when it is), and Paste sets the same property of the selected layer, as
 /// as is usual, instead of copying the whole layer.
@@ -454,6 +505,59 @@ fn property_links_and_expression_only() {
     let new = s.execute("edit.paste", json!({})).unwrap();
     let nid = new[0].as_u64().unwrap();
     assert!(layer(&s, nid).props.prop("transform/scale").unwrap().has_expression());
+}
+
+#[test]
+fn effect_parameter_clipboard_links_and_expressions() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    // The second Gaussian Blur is effect #2 on the source and #3 on the destination, with a different name.
+    s.execute("effect.apply", json!({"layers": [b], "effect": "ec.color.tint"})).unwrap();
+    for _ in 0..2 {
+        s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    }
+    let uid = layer(&s, b).props.group("effects/#3").unwrap().uid;
+    s.execute("prop.renameGroup", json!({"layer": b, "prop": uid, "name": "Soft focus"})).unwrap();
+    let path = "effects/#2/blurriness";
+    s.execute("prop.setExpression", json!({"layer": a, "path": path, "expression": "time * 10"})).unwrap();
+    for command in ["edit.copyWithPropertyLinks", "edit.copyWithRelativePropertyLinks", "edit.copyExpressionOnly"] {
+        s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        s.execute("layer.select", json!({"layers": [b]})).unwrap();
+        assert_eq!(s.execute("edit.paste", json!({})).unwrap()["expressions"], 1, "{command}");
+        let dest = layer(&s, b);
+        assert!(dest.props.prop("effects/#2/blurriness").unwrap().expr.is_none());
+        let expr = &dest.props.prop("effects/#3/blurriness").unwrap().expr.as_ref().unwrap().text;
+        if command == "edit.copyExpressionOnly" {
+            assert_eq!(expr, "time * 10");
+        } else {
+            assert!(expr.ends_with(r#".effect("Gaussian Blur 2")("Blurriness")"#), "{expr}");
+            assert_eq!(expr.starts_with("thisComp."), command == "edit.copyWithRelativePropertyLinks");
+        }
+    }
+}
+
+#[test]
+fn effect_parameter_clipboard_values_and_keys() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    let path = "effects/#1/blurriness";
+    s.execute("prop.set", json!({"layer": a, "path": path, "value": 12})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap()["values"], 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().value, KV::Scalar(12.0));
+
+    s.execute("prop.addKey", json!({"layer": a, "path": path, "time": 0, "value": 25})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap(), 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().keys[0].value, KV::Scalar(25.0));
 }
 
 #[test]
