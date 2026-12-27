@@ -110,6 +110,9 @@
   through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
 - Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
   A refusal to lose separate Position keys could leave the layer cut and add undo steps.
+- Split Layer, Lift Work Area and Extract Work Area now keep the later pieces linked to the
+  corresponding parent and track matte, including layers that start at the split or inside or
+  after the work area. A layer cut together with its alpha matte could disappear after the cut.
 
 ## 0.2.2026122601
 

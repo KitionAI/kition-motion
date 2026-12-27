@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-split-layer-links
+feature: motion.edit.history
+intent: >-
+  When a cut splits a layer together with its parent or track matte, the later
+  pieces stay linked to each other and the matted picture stays visible. A parent
+  or matte left out of the cut keeps its original link.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_menu_cmds.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: split_tails_keep_their_parent_and_track_matte }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-26"
