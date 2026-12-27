@@ -1107,6 +1107,88 @@ fn freeze_last_preserves_a_previously_frozen_picture() {
 }
 
 #[test]
+fn freeze_last_keeps_the_ease_or_hold_it_cuts() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    for (reversed, held) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (mut s, l) = precomp_setup();
+        // Remapped up to 2 s, and cut between those keys at 1 s.
+        s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+        animate(&mut s, l, "timeRemap", &[(0.0, json!(at(0.5).0)), (2.0, json!(at(3.0).0))]);
+        s.execute("prop.select", json!({"layer": l, "path": "timeRemap"})).unwrap();
+        s.execute(if held { "keyframe.toggleHold" } else { "keyframe.easyEase" }, json!({})).unwrap();
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+        if reversed {
+            s.execute("layer.timeReverse", json!({"layers": [l]})).unwrap();
+        }
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(1.0).0})).unwrap();
+        let shown = |s: &Session, frame: i32| {
+            let comp = s.active_comp().unwrap();
+            let time = at(f64::from(frame) / 30.0);
+            kition_motion_render::EvalCtx::new(&s.project, s.active_comp_id().unwrap(), comp, time).source_time(&comp.layers[0]).seconds()
+        };
+        let before: Vec<f64> = (0..30).map(|frame| shown(&s, frame)).collect();
+        s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+        for (frame, before) in (0..30).zip(&before) {
+            let now = shown(&s, frame);
+            assert!((now - before).abs() < 1e-6, "frame {frame} shows {now}, not {before} (reversed: {reversed}, held: {held})");
+        }
+        for frame in [30, 60, 119] {
+            assert!((shown(&s, frame) - before[29]).abs() < 1e-6, "frame {frame} (reversed: {reversed}, held: {held})");
+        }
+    }
+}
+
+#[test]
+fn freeze_last_holds_the_last_frame_after_a_frame_rate_change() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": at(1.6).0})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let last = square_x(&s, 1.5);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    for t in [1.5, 2.0, 3.5] {
+        assert_eq!(square_x(&s, t), last, "the frame at {t}");
+    }
+}
+
+/// Expressions that answer from the context: `clock` is the composition's time, `still` a second
+/// and a half, and `crowd` turns a layer once the composition has more than two.
+pub(crate) struct TestExpressions;
+impl kition_motion_render::ExprHost for TestExpressions {
+    fn eval(&self, ctx: &kition_motion_render::EvalCtx, _: &kition_motion_project::Layer, prop: &Property, value: &KV) -> Result<KV, String> {
+        match prop.expr.as_ref().map(|e| e.text.as_str()) {
+            Some("clock") => Ok(KV::Time(ctx.time)),
+            Some("still") => Ok(KV::Time(kition_media_time::Tick::from_seconds_f64(1.5))),
+            Some("crowd") => Ok(KV::Scalar(if ctx.comp.layers.len() > 2 { 90.0 } else { 0.0 })),
+            _ => Ok(value.clone()),
+        }
+    }
+}
+
+#[test]
+fn freezing_turns_an_expression_on_time_remap_off() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    for command in ["layer.freezeFrame", "layer.freezeOnLastFrame"] {
+        let (mut s, l) = precomp_setup();
+        s.expr = Some(std::sync::Arc::new(TestExpressions));
+        s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+        s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": at(3.0).0})).unwrap();
+        s.execute("prop.setExpression", json!({"layer": l, "path": "timeRemap", "expression": "clock"})).unwrap();
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+        s.execute("time.set", json!({"time": at(1.0).0})).unwrap();
+        let before = [0.0, 0.5, 1.0, 59.0 / 30.0].map(|t| square_x(&s, t));
+        s.execute(command, json!({"layers": [l]})).unwrap();
+        let last = command == "layer.freezeOnLastFrame";
+        let after = [0.0, 0.5, 1.0, 59.0 / 30.0].map(|t| square_x(&s, t));
+        assert_eq!(after, if last { before } else { [before[2]; 4] }, "{command}");
+        if last {
+            assert_eq!(square_x(&s, 3.0), before[3], "the expression went on over the extension");
+        }
+        assert!(!prop(&s, l, "timeRemap").has_expression());
+    }
+}
+
+#[test]
 fn time_reverse_layer_plays_backwards_and_round_trips() {
     let (mut s, l) = precomp_setup();
     let before = s.active_comp().unwrap().layers[0].clone();

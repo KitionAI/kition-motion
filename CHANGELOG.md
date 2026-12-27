@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Freeze on Last Frame keeps the easing or Hold it cuts through, and freezes the last frame that shows after a
+  change of the frame rate. An expression on Time Remap stops at the frozen frame instead of playing on.
 - Deleting a parent layer's source in the Project panel keeps its children in place, just as deleting the layer in the
   Timeline does. The children used to jump to their parent-relative coordinates. When a rotated or skewed
   parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and

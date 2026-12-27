@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-freeze-keeps-the-curve
+feature: motion.layer.create
+intent: >-
+  Freeze on Last Frame leaves every frame up to the frozen one as it was: an eased or held remap is
+  cut along its curve, forward and reversed, the frame that holds is the last one shown after a new
+  frame rate, and an expression on Time Remap no longer plays over the frozen part.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: freeze_last_ }
+  - cargo-test: { package: kition-motion-engine, filter: freezing_turns_ }
+  - cargo-test: { package: kition-motion-keyframe, filter: a_cut_curve_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
