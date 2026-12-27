@@ -284,6 +284,10 @@ fn convert(s: &mut Session, p: &Value) -> Result<Value> {
     if o == Owner::Comp && targets.is_empty() {
         return Err(bad(c, "select the layer to receive the marker (or give `toLayer`)"));
     }
+    // Conversion moves the original marker. Check every destination before removing it.
+    if locked(&comp, o) || targets.iter().any(|&id| locked(&comp, Owner::Layer(id))) {
+        return Err(bad(c, "the layer's markers are locked"));
+    }
     let label = if o == Owner::Comp { "Convert to Layer Marker" } else { "Convert to Composition Marker" };
     s.edit(label, None, |proj, _| {
         let cm = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;

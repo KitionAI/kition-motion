@@ -13,6 +13,8 @@
   it would part a layer from its track matte, or when the parent turns or skews a layer whose separate Position
   dimensions have keys at different times, for its movement would be lost.
 - A layer that gets a parent with non-square pixels, or loses one, keeps its place and its width.
+- Converting a marker respects Lock Markers on the source and every destination. If one of the selected layers
+  has its markers locked, the composition marker stays in place and no layer receives a copy.
 - Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
   proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
 - Collect Files writes over nothing in the folder it collects into: a file whose name is taken gets a number.
