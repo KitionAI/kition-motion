@@ -24,8 +24,7 @@ fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
     let root = std::fs::canonicalize(root).unwrap();
     let file = root.join("Title.kmotion");
     let doc = MotionDocument::create("Title.kmotion", 320, 180).unwrap();
-    // Another test may already have switched the whole process to the agent's view.
-    let comp = doc.agent_inspect().unwrap()["comps"][0]["id"].as_str().unwrap().to_owned();
+    let comp = format!("comp:{}", doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap());
     std::fs::write(&file, doc.save(None).unwrap()).unwrap();
     // As the `kition-motion` executable serves its documents (main.rs): the agent's catalogue.
     kition_motion_kit::serve_agents();
@@ -62,8 +61,7 @@ fn an_editor_command_refuses_the_agents_member_in_the_agents_process() {
     std::fs::create_dir_all(&root).unwrap();
     let root = std::fs::canonicalize(root).unwrap();
     let mut doc = MotionDocument::create("Two.kmotion", 320, 180).unwrap();
-    // The editor's comp.info always returns the numeric id that comp.open takes.
-    let first = doc.execute("comp.info", json!({})).unwrap()["id"].as_u64().unwrap();
+    let first = doc.inspect().unwrap()["comp"]["id"].as_u64().unwrap();
     let second = doc.execute("comp.new", json!({ "name": "Second", "width": 320, "height": 180 })).unwrap()["comp"].as_u64().unwrap();
     doc.execute("comp.open", json!({ "comp": first })).unwrap();
     std::fs::write(root.join("Two.kmotion"), doc.save(None).unwrap()).unwrap();
