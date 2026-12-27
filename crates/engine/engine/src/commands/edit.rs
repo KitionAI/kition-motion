@@ -135,7 +135,7 @@ fn relink_tails(comp: &mut Comp, map: &[(LayerId, LayerId)], targets: &[LayerId]
 }
 
 /// Layers lose their links to the layers in `gone`, which leave the composition: a child keeps
-/// its place (`fixes`, from [`super::layer::orphan_fixes`]).
+/// its place (`fixes`, from [`super::layer::orphan_fixes_at`]).
 fn unlink(comp: &mut Comp, gone: &[LayerId], fixes: &[super::layer::ParentFix]) {
     for l in &mut comp.layers {
         if l.parent.is_some_and(|p| gone.contains(&p)) {
@@ -718,10 +718,11 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
         v => v,
     };
     let gap = b - a;
-    // Layers wholly inside the work area go, as Clear takes them.
+    // Layers wholly inside the work area go, as Clear takes them; their children stay where they are
+    // at the cut.
     let inside = |l: &&Layer| l.in_point >= a && l.in_point < b && l.out_point > a && l.out_point <= b;
     let gone: Vec<LayerId> = comp.layers.iter().filter(|l| ids.contains(&l.id) && !l.switches.locked).filter(inside).map(|l| l.id).collect();
-    let fixes = super::layer::orphan_fixes(s, cid, &gone, if extract { "edit.extractWorkArea" } else { "edit.liftWorkArea" })?;
+    let fixes = super::layer::orphan_fixes_at(s, cid, &gone, a, if extract { "edit.extractWorkArea" } else { "edit.liftWorkArea" })?;
     s.edit(if extract { "Extract Work Area" } else { "Lift Work Area" }, None, |proj, st| {
         let mut next = proj.next_id;
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;

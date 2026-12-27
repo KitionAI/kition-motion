@@ -711,11 +711,11 @@ fn trim_work_area_keeps_layers_after_the_end() {
     check_trim_outside(5.0, 6.0);
 }
 
-/// The playhead stays on its picture, or goes to the nearest one left.
+/// A playhead past the new end goes to the last frame.
 #[test]
 fn trim_work_area_keeps_the_playhead_inside() {
     let at = Tick::from_seconds_f64;
-    for (before, after) in [(4.5, at(2.5)), (1.0, Tick::ZERO), (8.0, at(3.0) - at(1.0 / 30.0))] {
+    for (before, after) in [(1.0, at(1.0)), (4.5, at(3.0) - at(1.0 / 30.0)), (8.0, at(3.0) - at(1.0 / 30.0))] {
         let mut s = comp();
         s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
         s.execute("time.set", json!({"time": at(before).0})).unwrap();
@@ -736,7 +736,7 @@ fn a_layer_left_out_by_a_trim_is_not_mixed_into_the_last_frame() {
     s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
     s.execute("comp.trimToWorkArea", json!({})).unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 640, "height": 360, "frameRate": 60, "duration": at(4.0).0})).unwrap();
-    let nested = s.execute("layer.addItem", json!({"item": inner.0})).unwrap()["layer"].as_u64().unwrap();
+    let nested = s.execute("layer.addItem", json!({"source": inner.0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.frameBlending", json!({"layers": [nested], "mode": "frameMix"})).unwrap();
     s.execute("comp.setSwitch", json!({"switch": "frameBlending", "value": true})).unwrap();
     let outer = s.active_comp().unwrap();

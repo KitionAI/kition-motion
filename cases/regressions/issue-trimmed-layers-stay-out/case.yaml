@@ -2,7 +2,7 @@ format: 1
 id: regressions/issue-trimmed-layers-stay-out
 feature: motion.comp.settings
 intent: >-
-  After Trim Comp to Work Area the playhead is on its picture or on the nearest one left, and the
+  After Trim Comp to Work Area a playhead past the new end is on the last frame, and the
   layers outside are not mixed into the last frame, nor heard, where the composition is nested.
 layer: gate
 source:

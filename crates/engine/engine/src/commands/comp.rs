@@ -286,8 +286,7 @@ fn keep_work_area_ordered(c: &mut Comp) {
 
 fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let playhead = s.time_of(cid);
-    s.edit("Trim Comp to Work Area", None, |proj, st| {
+    s.edit("Trim Comp to Work Area", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let (a, b) = c.work_area;
         let fd = c.frame_duration();
@@ -309,11 +308,10 @@ fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
         }
         c.duration = b - a;
         c.work_area = (Tick::ZERO, b - a);
-        // The playhead stays on its picture, or on the nearest one left: past the end the viewer
-        // would show the layers that were cut away.
-        st.times.insert(cid, (playhead - a).clamp(Tick::ZERO, (c.duration - fd).max(Tick::ZERO)));
         Ok(())
     })?;
+    // A playhead past the new end would show the layers that were cut away.
+    s.sanitize_state();
     Ok(Value::Null)
 }
 

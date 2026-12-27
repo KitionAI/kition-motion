@@ -784,9 +784,14 @@ pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Op
 /// Check only children left behind when the layers in `gone` disappear. A Project
 /// deletion can affect several compositions, each parked at its own time.
 pub(super) fn orphan_fixes(s: &Session, cid: ItemId, gone: &[LayerId], cmd: &str) -> Result<Vec<ParentFix>> {
+    orphan_fixes_at(s, cid, gone, s.time_of(cid), cmd)
+}
+
+/// [`orphan_fixes`] that keep the children where they are at `time`.
+pub(super) fn orphan_fixes_at(s: &Session, cid: ItemId, gone: &[LayerId], time: Tick, cmd: &str) -> Result<Vec<ParentFix>> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ids: Vec<_> = comp.layers.iter().filter(|l| !gone.contains(&l.id) && l.parent.is_some_and(|p| gone.contains(&p))).map(|l| l.id).collect();
-    let fixes = parent_fixes_at(s, cid, &ids, None, s.time_of(cid));
+    let fixes = parent_fixes_at(s, cid, &ids, None, time);
     if let Some(child) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
         return Err(bad(
             cmd,

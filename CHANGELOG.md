@@ -5,7 +5,7 @@
 - An adjustment layer can take a 3D cube or model as its track matte. Its effects did not show at all.
 - An export cut into several files has the same frames as one file. With fields or 3:2 pulldown the frames at each
   join could repeat.
-- After Trim Comp to Work Area the playhead stays on its picture, and the layers outside the work area are not
+- After Trim Comp to Work Area the playhead is inside the composition, and the layers outside the work area are not
   heard, or blended into the last frame, where the composition is nested in a longer one.
 - Nested markers follow an expression on Time Remap, and a nested composition that preserves its frame rate.
 - Slip Edit keeps a reversed layer on its source after a change of the composition's frame rate. A slip by zero
