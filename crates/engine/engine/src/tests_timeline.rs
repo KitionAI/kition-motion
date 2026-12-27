@@ -2137,11 +2137,12 @@ fn keyframes_do_not_let_a_mixed_cut_pass() {
         assert_eq!((keys(&s, remap), keys(&s, path), s.state.key_clipboard.len()), (left.0, left.1, uids.len()), "{uids:?}");
         s.execute("edit.undo", json!({})).unwrap();
     }
-    // The points of a mask selected before the keyframes.
+    // A mask selected before the keyframes: nothing of it is cut.
     s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
     let all: Vec<Value> = prop(&s, l, "timeRemap").keys.iter().map(|k| json!({"layer": l, "prop": remap, "time": k.time.0})).collect();
     s.execute("keyframe.select", json!({"keys": all, "selectProperties": true})).unwrap();
-    assert!(!s.state.selected_vertices.is_empty());
+    // They went with the mask, which the keyframes took out of the selection.
+    assert!(s.state.selected_vertices.is_empty());
     s.execute("edit.cut", json!({})).unwrap();
     assert_eq!((keys(&s, remap), keys(&s, path)), (0, 1));
 }

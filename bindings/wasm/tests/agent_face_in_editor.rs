@@ -293,7 +293,9 @@ fn every_time_an_agent_meets_is_declared_as_one() {
                     found.push(format!("{at} speaks of ticks"));
                 }
                 let number = matches!(members.get("type").and_then(Value::as_str), Some("integer" | "number"));
-                if number && (TIMES.contains(&name) || name.ends_with("Duration")) && members.get("unit") != Some(&json!("tick")) {
+                // In a comment, `at` is a point of the frame and `start` a character of the words.
+                let place = at.starts_with("comment.") && matches!(name, "at" | "start");
+                if number && !place && (TIMES.contains(&name) || name.ends_with("Duration")) && members.get("unit") != Some(&json!("tick")) {
                     found.push(format!("{at} is a time without its unit"));
                 }
                 for (key, inner) in members {
