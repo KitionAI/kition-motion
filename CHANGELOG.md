@@ -66,6 +66,8 @@
   Pasting also keeps the easing when either layer plays backwards or at a different speed.
 - `motion_check` no longer reports that a solid covers a caption when the caption ends before
   the solid's iris transition opens.
+- Exporting text as shapes to Lottie keeps the fill and stroke of each styled character
+  range. A multicolour title could come out entirely in the first letter's colour.
 
 ## 0.2.2026122601
 

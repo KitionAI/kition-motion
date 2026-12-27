@@ -2,9 +2,10 @@
 //! and text converted to glyph shapes.
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Justify, TextDoc, Value};
+use kition_motion_keyframe::{CharStyle, Justify, TextDoc, Value};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{Layer, Node, PropGroup};
+use kition_motion_text::CharGlyph;
 use serde_json::{Map, Value as Json, json};
 
 use crate::anim::{self, Ex, Im, export_prop, import_prop};
@@ -417,8 +418,8 @@ impl FirstGroup for PropGroup {
     }
 }
 
-/// Text converted to glyph shapes: one group with every glyph outline (at layer time 0's
-/// Source Text), a fill and a stroke, as Lottie shape items.
+/// Convert Source Text at layer time zero to Lottie shapes, keeping each run's paint
+/// with the outlines it applies to.
 pub(crate) fn glyph_shapes(ex: &mut Ex, layer: &Layer) -> Vec<Json> {
     let Some(tg) = layer.props.sub("text") else { return vec![] };
     let Some(st) = tg.get("sourceText") else { return vec![] };
@@ -427,20 +428,36 @@ pub(crate) fn glyph_shapes(ex: &mut Ex, layer: &Layer) -> Vec<Json> {
         ex.warn(format!("{}: text exported as static glyph shapes (Source Text keys and animators are baked at time 0)", layer.name));
     }
     let lay = kition_motion_text::layout_doc(&doc);
+    let base = doc.base_style();
+    // Later glyphs paint on top. Lottie puts the top group first. Keep runs contiguous
+    // in layout order, even when the same style appears again in bidirectional text.
+    let mut groups = Vec::new();
+    for glyphs in lay.glyphs.chunk_by(|a, b| a.run == b.run).rev() {
+        let style = lay.styles.get(glyphs[0].run).unwrap_or(&base);
+        groups.push(glyph_group(&layer.name, glyphs, style, doc.stroke_over_fill));
+    }
+    groups
+}
+
+fn glyph_group(name: &str, glyphs: &[CharGlyph], style: &CharStyle, stroke_over_fill: bool) -> Json {
     let mut items = vec![];
-    for g in &lay.glyphs {
+    for g in glyphs {
         let p = kurbo::Affine::translate((g.origin.x, g.origin.y)) * g.path.clone();
         for sp in kition_motion_path::from_kurbo(&p) {
             items.push(json!({"ty": "sh", "nm": g.ch.to_string(), "d": 1, "ks": {"a": 0, "k": shapes::shape_json(&sp)}}));
         }
     }
     let col = |c: [f32; 4]| json!({"a": 0, "k": [c[0] as f64, c[1] as f64, c[2] as f64, 1.0]});
-    let stroke = (doc.apply_stroke && doc.stroke_width > 0.0).then(
-        || json!({"ty": "st", "nm": "Stroke", "c": col(doc.stroke), "o": {"a": 0, "k": 100}, "w": {"a": 0, "k": doc.stroke_width}, "lc": 2, "lj": 2, "ml": 4}),
-    );
-    let fill = doc.apply_fill.then(|| json!({"ty": "fl", "nm": "Fill", "c": col(doc.fill), "o": {"a": 0, "k": 100}, "r": 1}));
+    let opacity = |c: [f32; 4]| json!({"a": 0, "k": 100.0 * c[3] as f64});
+    let stroke = (style.apply_stroke && style.stroke_width > 0.0).then(|| {
+        json!({
+            "ty": "st", "nm": "Stroke", "c": col(style.stroke), "o": opacity(style.stroke),
+            "w": {"a": 0, "k": style.stroke_width}, "lc": 2, "lj": 2, "ml": 4
+        })
+    });
+    let fill = style.apply_fill.then(|| json!({"ty": "fl", "nm": "Fill", "c": col(style.fill), "o": opacity(style.fill), "r": 1}));
     // Items above draw on top: stroke over fill puts the stroke first.
-    if doc.stroke_over_fill {
+    if stroke_over_fill {
         items.extend(stroke);
         items.extend(fill);
     } else {
@@ -449,5 +466,5 @@ pub(crate) fn glyph_shapes(ex: &mut Ex, layer: &Layer) -> Vec<Json> {
     }
     let n = items.len() + 1;
     items.push(json!({"ty": "tr", "a": {"a": 0, "k": [0, 0]}, "p": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}}));
-    vec![json!({"ty": "gr", "nm": layer.name, "np": n, "it": items})]
+    json!({"ty": "gr", "nm": name, "np": n, "it": items})
 }
