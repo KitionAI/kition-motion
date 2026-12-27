@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-preserved-nest-end
+feature: motion.comp.settings
+intent: >-
+  A composition whose duration ends between frames after a frame rate change
+  holds its last picture only until that end. A nested layer extended beyond
+  the end or remapped to it must be transparent, with or without Collapse
+  Transformations.
+layer: gate
+source: { kind: synthetic, from: crates/render/render/src/tests_nested.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: "tests_nested::preserved_end_" }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

@@ -66,6 +66,49 @@ fn a_comp_preserving_its_resolution_renders_full_size_and_lands_in_place() {
     }
 }
 
+// Changing only the frame rate leaves the original five-frame duration at 30 fps.
+// At 10 fps, the frame starting at 0.1 s must stop at 5/30 s, not at 0.2 s.
+fn check_preserved_end(collapse: bool) {
+    let (mut p, cid, iid) = nested(true, false);
+    let end = FrameRate::FPS_30.tick_of(5);
+    let inner = p.comp_mut(iid).unwrap();
+    inner.duration = end;
+    inner.work_area.1 = end;
+    p.comp_mut(cid).unwrap().layers[0].switches.collapse = collapse;
+
+    let last = render_frame(&p, cid, FrameRate::FPS_30.tick_of(4), 1.0);
+    assert!(last.get(14, 50)[3] > 0.99);
+    assert_eq!(last.data, render_frame(&p, cid, s(0.1), 1.0).data);
+    for t in [end, s(0.18)] {
+        let image = render_frame(&p, cid, t, 1.0);
+        assert!(image.data.iter().all(|px| px[3] == 0.0), "preserved frame leaked beyond the nested duration at {t:?}");
+    }
+}
+
+#[test]
+fn preserved_end_flattened() {
+    check_preserved_end(false);
+}
+
+#[test]
+fn preserved_end_collapsed() {
+    check_preserved_end(true);
+}
+
+#[test]
+fn preserved_end_remapped() {
+    let (mut p, cid, iid) = nested(true, false);
+    let end = FrameRate::FPS_30.tick_of(5);
+    let inner = p.comp_mut(iid).unwrap();
+    inner.duration = end;
+    inner.work_area.1 = end;
+    let mut remap = build::Ids(&mut p.next_id).prop("timeRemap", "Time Remap", Value::Time(end));
+    remap.keys = vec![Keyframe::new(Tick::ZERO, Value::Time(end)).hold()];
+    p.comp_mut(cid).unwrap().layers[0].props.children.push(kition_motion_project::Node::Prop(remap));
+    let image = render_frame(&p, cid, Tick::ZERO, 1.0);
+    assert!(image.data.iter().all(|px| px[3] == 0.0), "Time Remap revived the nested frame at its end");
+}
+
 #[test]
 fn a_nested_comp_shows_nothing_past_its_end() {
     for collapse in [false, true] {
