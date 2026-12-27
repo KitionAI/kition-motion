@@ -713,13 +713,14 @@ pub(crate) fn visible_p(p: &Value) -> Option<Vec<(LayerId, kition_motion_project
 /// Resolve a time in the addressed composition: explicit ticks, then a frame at its
 /// frame rate, then its own playhead. Invalid tick values are errors.
 pub(crate) fn time_p(s: &Session, p: &Value, cid: ItemId, cmd: &str) -> Result<Tick> {
-    if let Some(t) = tick_p(p, "time", cmd)? {
-        return Ok(t);
-    }
-    if let Some(frame) = p.get("frame").and_then(Value::as_i64) {
-        return Ok(s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate.tick_of(frame));
-    }
-    Ok(s.time_of(cid))
+    let rate = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
+    Ok(given_time_p(p, rate, cmd)?.unwrap_or_else(|| s.time_of(cid)))
+}
+
+/// The time given to a command that takes `time`, in a composition of this frame rate: ticks, or a
+/// `frame` ([`ALIASES`]). `None` when neither is.
+pub(crate) fn given_time_p(p: &Value, rate: kition_media_time::FrameRate, cmd: &str) -> Result<Option<Tick>> {
+    Ok(tick_p(p, "time", cmd)?.or_else(|| p.get("frame").and_then(Value::as_i64).map(|frame| rate.tick_of(frame))))
 }
 
 /// A time or duration param `k` (`kdm.Tick`): a whole number of ticks (254,016,000,000 a second)

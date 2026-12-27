@@ -254,7 +254,7 @@ fn layer_tree(s: &mut Session, p: &Value) -> Result<Value> {
     let idx = c.index_of(lid).unwrap_or(0);
     let l = c.layer(lid).ok_or(EngineError::NoComp)?;
     let depth = p.get("depth").and_then(Value::as_u64).unwrap_or(16) as usize;
-    let t = super::tick_p(p, "time", "layer.tree")?.unwrap_or_else(|| s.time());
+    let t = super::time_p(s, p, cid, "layer.tree")?;
     let mut o = layer_json(l, idx);
     o["time"] = json!(t.0);
     o["properties"] = group_json(&l.props, "", l, t, 0, depth);

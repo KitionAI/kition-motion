@@ -285,7 +285,7 @@ fn status(s: &mut Session, p: &Value) -> Result<Value> {
 fn points(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid, uid) = ct_p(s, p, "camera.points")?;
     let pl = placed(&s.project, cid, lid, uid).ok_or_else(|| bad("camera.points", "the camera is not solved yet"))?;
-    let t = super::tick_p(p, "time", "camera.points")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "camera.points")?;
     let k = pl.frame_at(t);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;

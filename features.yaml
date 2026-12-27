@@ -202,7 +202,7 @@ features:
     status: has
     commands: [layer.addMarker, marker.list]
     paths: [crates/engine/engine/src/commands/layer_menu.rs]
-    cases: [regressions/issue-layer-add-marker-reply, regressions/issue-layer-marker-target-playhead]
+    cases: [regressions/issue-layer-add-marker-reply, regressions/issue-layer-marker-target-playhead, regressions/issue-marker-at-a-frame]
     since: "2026-11-17"
   - id: motion.layer.basics
     title: Make solid, text, shape and null layers, rename, blend, parent and trim them; text edits keep CJK and emoji

@@ -294,7 +294,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Model => {
             return super::model3d::new_model(
                 s,
-                &serde_json::json!({"comp": cid.0, "source": item.0, "time": p.get("time"), "index": p.get("index"), "position": p.get("position")}),
+                &serde_json::json!({"comp": cid.0, "source": item.0, "time": p.get("time"), "frame": p.get("frame"), "index": p.get("index"), "position": p.get("position")}),
             );
         }
         ItemKind::Footage(f) => (LayerSource::Footage { item }, (f.width, f.height), Some(f.duration)),
@@ -306,7 +306,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let fr = comp.frame_rate;
     // Settings ▸ General ▸ Create Layers at Composition Start Time (off: at the current time).
     let default_start = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
-    let start = fr.snap_nearest(super::tick_p(p, "time", "layer.addItem")?.unwrap_or(default_start));
+    let start = fr.snap_nearest(super::given_time_p(p, fr, "layer.addItem")?.unwrap_or(default_start));
     let id = s.edit("Add Footage to Comp", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &it.name, src, size, dur);
         l.start_time = start;

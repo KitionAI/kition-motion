@@ -64,6 +64,35 @@ fn background_marker_dialog_stores_the_target_time_relative_to_the_layer() {
     assert_eq!(target.layers[0].markers[0].time.seconds(), 1.0);
 }
 
+/// A frame given instead of a time was dropped: the marker went to the playhead, over the one there.
+#[test]
+fn a_layer_marker_at_a_frame_leaves_the_one_at_the_playhead() {
+    let (mut s, comp, layer) = marker_viewers();
+    s.execute_checked("layer.addMarker", json!({"comp": comp, "layers": [layer], "comment": "Here"})).unwrap();
+    let added = s.execute_checked("layer.addMarker", json!({"comp": comp, "layers": [layer], "frame": 30, "comment": "There"})).unwrap();
+    assert_eq!(added["time"], ticks(1.0));
+    let markers = s.execute("marker.list", json!({"comp": comp, "layer": layer})).unwrap();
+    assert_eq!(markers.as_array().unwrap().len(), 2, "{markers}");
+    assert_eq!((&markers[0]["comment"], &markers[0]["time"]), (&json!("There"), &ticks(1.0)));
+    assert_eq!((&markers[1]["comment"], &markers[1]["time"]), (&json!("Here"), &ticks(2.0)));
+}
+
+#[test]
+fn a_marker_is_set_at_a_given_frame() {
+    let (mut s, comp, layer) = marker_viewers();
+    for owner in [json!({"comp": comp}), json!({"comp": comp, "layer": layer})] {
+        let with = |more: serde_json::Value| {
+            let mut params = owner.clone();
+            params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            params
+        };
+        s.execute_checked("marker.set", with(json!({"new": true, "frame": 30}))).unwrap();
+        assert_eq!(s.execute("marker.list", owner.clone()).unwrap()[0]["time"], ticks(1.0), "{owner}");
+        s.execute_checked("marker.set", with(json!({"index": 0, "frame": 45}))).unwrap();
+        assert_eq!(s.execute("marker.list", owner.clone()).unwrap()[0]["time"], ticks(1.5), "{owner}");
+    }
+}
+
 #[test]
 fn marker_convert_lock_protects_the_source() {
     let (mut s, layer) = setup();

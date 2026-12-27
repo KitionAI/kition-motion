@@ -172,7 +172,7 @@ fn locked(c: &Comp, o: Owner) -> bool {
 /// Apply the dialog fields in `p` to `m`. `time` (comp time) and `duration` are ticks.
 fn apply_fields(c: &Comp, o: Owner, m: &mut Marker, p: &Value, cmd: &str) -> Result<()> {
     let fr = c.frame_rate;
-    if let Some(t) = tick_p(p, "time", cmd)? {
+    if let Some(t) = super::given_time_p(p, fr, cmd)? {
         let ct = fr.snap_nearest(t.max(Tick::ZERO));
         m.time = to_marker_time(c, o, ct);
     }
