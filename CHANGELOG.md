@@ -10,6 +10,7 @@
   refused with the id it gave, `layer:5` or `comp:2`.
 - A project file changed by another program is read again with its comments: a reply saved there is there, and a thread
   deleted there is gone. The next save wrote the comments the project had before over them.
+- A comment's place takes its point in the one form every kit has, `{x, y}`.
 - An agent's reply to a comment thread, or its edit, move, resolve or delete of one, holds the thread while it is
   written, as a person's does. The engine said it needs nothing held.
 - A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project

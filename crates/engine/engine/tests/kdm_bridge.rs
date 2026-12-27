@@ -1257,7 +1257,7 @@ fn a_refused_write_keeps_the_documents_id_threads_and_entries() {
     s.execute("file.open", json!({"path": "Motion.kmotion"})).unwrap();
     let (red, green, comp) = (layer(&s, "Red"), layer(&s, "Green"), s.active_comp_id().unwrap().0);
     let caller = comments::Caller::at(&kdm_model::kition_kit::kdm::Origin::person("ann"), "2026-12-28T10:00:00Z");
-    for anchor in [json!({"ids": [red, green]}), json!({"page": comp, "point": [10, 20]})] {
+    for anchor in [json!({"ids": [red, green]}), json!({"page": comp, "point": {"x": 10, "y": 20}})] {
         let params = json!({"anchor": anchor, "body": "Look"});
         s.write_comments("ann", |model, tx| comments::write(model, tx, "comment.add", &params, &caller)).unwrap();
     }

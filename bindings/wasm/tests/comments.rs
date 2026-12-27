@@ -65,10 +65,13 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     assert_eq!(threads(&mut doc)[0]["at"], json!([110.0, 15.0]));
 
     // A point of the composition, the same layer named by its object id, replies, edits, resolve.
-    let point =
-        run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": [10, 20], "time": 0 }, "body": "Title here", "author": "ann" }));
+    let point = run(
+        &mut doc,
+        "comment.add",
+        json!({ "anchor": { "page": comp, "point": { "x": 10, "y": 20 }, "time": 0 }, "body": "Title here", "author": "ann" }),
+    );
     assert_eq!(threads(&mut doc)[1]["at"], json!([10.0, 20.0]));
-    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [5, 5] }, "body": "Corner", "author": "ann" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": { "x": 5, "y": 5 } }, "body": "Corner", "author": "ann" }));
     let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Yes", "author": "bob" }));
     run(&mut doc, "comment.edit", json!({ "id": first, "body": "Much too bright", "author": "ann" }));
     let refused = doc.execute("comment.edit", json!({ "id": reply["id"], "body": "No", "author": "ann" })).unwrap_err();
@@ -84,7 +87,7 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     run(
         &mut doc,
         "comment.move",
-        json!({ "id": point["id"], "anchor": { "page": comp, "point": [30, 30], "time": kition_media_time::Tick::from_seconds_f64(2.0).0 } }),
+        json!({ "id": point["id"], "anchor": { "page": comp, "point": { "x": 30, "y": 30 }, "time": kition_media_time::Tick::from_seconds_f64(2.0).0 } }),
     );
     assert_eq!(threads(&mut doc)[1]["time"], json!(508_032_000_000_i64));
     run(&mut doc, "comment.delete", json!({ "id": point["id"] }));
@@ -96,8 +99,10 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     for anchor in [
         json!({ "ids": [987_654] }),
         json!({ "page": comp }),
-        json!({ "page": comp, "point": [1, 2], "time": kition_media_time::Tick::from_seconds_f64(-1.0).0 }),
-        json!({ "page": "nowhere", "point": [0, 0] }),
+        json!({ "page": comp, "point": { "x": 1, "y": 2 }, "time": kition_media_time::Tick::from_seconds_f64(-1.0).0 }),
+        json!({ "page": "nowhere", "point": { "x": 0, "y": 0 } }),
+        json!({ "page": comp, "point": [10, 20], "time": 0 }),
+        json!({ "page": comp, "point": { "x": 10 }, "time": 0 }),
     ] {
         assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor}");
     }
@@ -205,7 +210,7 @@ fn the_file_keeps_the_threads_and_a_peer_gets_them() {
 fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
     let (mut doc, comp, _) = project();
     for x in [1, 2] {
-        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":comp,"point":[x,24],"time":0}}))?;
+        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":comp,"point": { "x": x, "y": 24 },"time":0}}))?;
     }
     let commands = doc.commands();
     for id in ["comment.goto", "comment.next", "comment.previous"] {
@@ -260,7 +265,7 @@ fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_
     let saved = doc.save(None).unwrap();
     doc.mark_saved();
     // A commenter's thread: written to the KDM state the host stores, never to the file.
-    run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": [10, 24], "time": 0 }, "body": "From the commenter" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": comp, "point": { "x": 10, "y": 24 }, "time": 0 }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
     let blobs = doc.blobs().unwrap();
 
@@ -272,7 +277,7 @@ fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_
     let mut other = MotionDocument::open("Review.kmotion", &saved).unwrap();
     let first = threads(&mut other)[0]["id"].clone();
     run(&mut other, "comment.delete", json!({ "id": first }));
-    run(&mut other, "comment.add", json!({ "anchor": { "page": comp, "point": [20, 24], "time": 0 }, "body": "Saved elsewhere" }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": comp, "point": { "x": 20, "y": 24 }, "time": 0 }, "body": "Saved elsewhere" }));
     let changed = other.save(None).unwrap();
     for mut reopened in [
         MotionDocument::open_with_kdm_state_keeping("Review.kmotion", &changed, &stored, &blobs, false).unwrap(),
@@ -409,7 +414,7 @@ fn a_composition_name_that_two_have_is_refused_with_their_ids() {
     let (mut doc, comp, _) = project();
     let other = run(&mut doc, "comp.new", json!({ "name": "Other", "width": 48, "height": 48 }))["comp"].as_u64().unwrap();
     run(&mut doc, "project.rename", json!({ "id": comp, "name": "Final" }));
-    let on = |page: Value| json!({ "anchor": { "page": page, "point": [1, 2], "time": 0 }, "body": "Here" });
+    let on = |page: Value| json!({ "anchor": { "page": page, "point": { "x": 1, "y": 2 }, "time": 0 }, "body": "Here" });
     run(&mut doc, "comment.add", on(json!("Final")));
     run(&mut doc, "project.rename", json!({ "id": other, "name": "final" }));
     for refused in [doc.execute("comment.add", on(json!("Final"))), doc.execute("comment.list", json!({ "comp": "Final" }))] {

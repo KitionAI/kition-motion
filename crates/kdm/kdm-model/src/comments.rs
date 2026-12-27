@@ -153,12 +153,8 @@ fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
 }
 
 fn point(value: &Value) -> Result<AnchorPoint> {
-    let (x, y) = match value {
-        Value::Array(items) if items.len() == 2 => (items.first().and_then(Value::as_f64), items.get(1).and_then(Value::as_f64)),
-        Value::Object(fields) => (fields.get("x").and_then(Value::as_f64), fields.get("y").and_then(Value::as_f64)),
-        _ => (None, None),
-    };
-    match (x, y) {
+    let member = |name: &str| value.get(name).and_then(Value::as_f64);
+    match (member("x"), member("y")) {
         (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok(AnchorPoint { x, y }),
         _ => Err(invalid("`anchor.point` must be {x, y} in composition pixels")),
     }
