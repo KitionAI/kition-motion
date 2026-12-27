@@ -6,7 +6,9 @@ intent: >-
   stays, alone and in a project edited live; a state of another branch from before it is
   refused, one made after it is gone to and its line undoes no further than their change. A way
   that is refused half way says how many of its steps were taken. In a project edited live every
-  state of another branch is refused, with the state its branch begins at.
+  state of another branch is refused, with the state its branch begins at. A step of a line that
+  a jump made is refused once others have changed the project, and stays in the history. Reading
+  a file again that holds the same leaves every state one to go to.
 layer: gate
 source:
   kind: probe
@@ -16,6 +18,14 @@ input: []
 steps:
   - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: a_history_jump_ }
   - cargo-test: { package: kition-motion-kit, test: live_editing, filter: live_editing_a_history_jump_keeps_what_others_typed }
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_step_of_a_jumped_line_is_refused_after_others_changed_the_project
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_reread_that_changed_nothing_leaves_the_history_as_it_is
 expected:
   - actual: out:exit
     compare: exit

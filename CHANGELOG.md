@@ -5,7 +5,8 @@
 - A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project
   item `item:3`. It gave their bare numbers.
 - A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of
-  the agent's cut the drag in two.
+  the agent's cut the drag in two. While the project is edited live that holds whatever the server has accepted of the
+  drag, and an Undo of it takes nothing of the step before it.
 - A project that was saved empty has nothing unsaved once an edit is undone, while it is edited live. It stayed marked
   as unsaved.
 - Collect Files into a folder that has files of the same names points the copy of the project at the names its own
@@ -15,7 +16,8 @@
 - Going to an earlier state in the history (`edit.history.goto`) keeps what others have changed since, as Undo does. A
   state of another branch from before their change is refused, for it would take the change back, and so is every other
   branch while the project is edited live; the refusal names the state the branch begins at. A way that is refused half
-  way says how many of its steps were taken.
+  way says how many of its steps were taken. Undo along a branch gone to is refused in the same way, and a file read
+  again that is the same as before leaves every state one to go to.
 - The items of the project are taken by a name only when one of them has it: `layer.addItem`, `project.rename`,
   `project.delete`, the proxies, Metadata and a comment's composition refuse a name that several have, with their ids.
   The first of them was taken.

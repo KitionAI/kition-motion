@@ -21,11 +21,13 @@
 //! when the two hold the same (so the session's states, and its saved state, stay the very ones
 //! it made), else the KDM state's (keeping a merged draft's or an imported file's changes made
 //! since). A step worth no KDM state steps (taken before the KDM state existed, after a reset, or on
-//! a line a history jump made) is replayed onto the KDM state as a change of its own when nothing
-//! was merged or imported since (its snapshot is then exactly right); otherwise the project stays
-//! what the KDM state holds, rather than drop those changes. A step the KDM state held and let go
-//! (it keeps a hundred) goes by its snapshot too, unless someone else changed the project after
-//! it: then it is refused, with the reason, and stays ([`Session::step_refused`]).
+//! a line a history jump made) is replayed onto the KDM state as a change of its own, and one the
+//! KDM state held and let go (it keeps a hundred) goes by its snapshot too, unless someone else
+//! changed the project after it: then it is refused, with the reason, and stays
+//! ([`Session::step_refused`]).
+//!
+//! **Edited live, the server's word bounds a step.** What it accepts at once is one undo step of the
+//! KDM state, which each entry's count follows ([`crate::History::accepted`]).
 //!
 //! **A host's changes are no one's step.** What a host writes (origin `system`) or an import brings
 //! ([`Session::records_steps`]) stays out of the history: the person's and the agents' steps, done
@@ -308,7 +310,7 @@ impl Session {
         if self.records_steps() {
             return;
         }
-        self.history.others_changed();
+        self.history.others_changed((!self.bridge.live).then_some(&self.bridge.synced));
         self.history.merge_key = None;
         self.open_or_close_kdm_group(false);
         self.bridge.clean = false;
@@ -404,12 +406,12 @@ impl Session {
         }
         self.flush_kdm();
         let kdm = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_kdm_state)?;
-        let before = kdm.version();
+        let (before, was) = (kdm.version(), self.project.clone());
         match kdm.import_changes(bytes) {
             Ok(damage) => {
                 if kdm.version() != before {
                     self.follow_kdm();
-                    self.history.others_changed();
+                    self.history.others_changed(Some(&was));
                 }
                 Ok(damage)
             }
@@ -417,7 +419,7 @@ impl Session {
                 if kdm.version() != before {
                     if kdm.view_loaded() {
                         self.follow_kdm();
-                        self.history.others_changed();
+                        self.history.others_changed(Some(&was));
                     } else {
                         self.detach_kdm();
                     }
@@ -438,20 +440,43 @@ impl Session {
         } else {
             None
         };
+        let list = match &request {
+            LiveRequest::Accept(_, bytes) | LiveRequest::Receive(_, bytes, _) => ChangeList::read(bytes),
+            _ => ChangeList::default(),
+        };
+        let accept = matches!(&request, LiveRequest::Accept(..));
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
+        let held = depths(kdm);
         let damage = request.through(|key| kdm.ordered_import(key), |e| kdm_model::kition_kit::session::KitError::new(e)).map_err(kdm_error)?;
         if start {
             self.bridge.live = true;
             self.history = Default::default();
             self.other_history = Default::default();
         }
-        let changed = receive && self.kdm().is_some_and(|kdm| kdm.version() != before);
-        if changed {
-            self.history.others_changed();
+        let (now, holds) = self.kdm().map_or((before.clone(), held), |kdm| (kdm.version(), depths(&kdm)));
+        let mut merge = self.history.merge_key.clone();
+        if receive && now != before {
+            self.history.others_changed(None);
+            let changes = list.changes.len() as u64;
+            let whole = change_number(&now).checked_sub(change_number(&before)) == Some(changes);
+            if !whole {
+                // Something of the gesture may be gone: what it does next is a step of its own.
+                merge = None;
+                self.open_or_close_kdm_group(false);
+            }
+            for (scope, history) in self.histories() {
+                let ((undo, redo), (undo_now, redo_now)) = (of_scope(held, scope), of_scope(holds, scope));
+                history.carried_over(if whole { Ok(changes) } else { Err((undo.saturating_sub(undo_now), redo_now < redo)) });
+            }
+        }
+        if accept {
+            let end = list.after.seq.saturating_add(list.changes.len() as u64);
+            for (scope, history) in self.histories() {
+                history.accepted(end, of_scope(held, scope).0);
+            }
         }
         if receive {
-            let merge = self.history.merge_key.clone();
             self.follow_kdm();
             self.history.merge_key = merge;
             if let Some((edit, old)) = anchor
@@ -483,30 +508,47 @@ impl Session {
     /// Entries worth as many steps as the KDM state holds. Their next steps are the same ones: what
     /// one of the two let go, or never had a label for, is the farthest.
     fn align_live_history(&mut self) {
-        let Some(kdm) = self.kdm() else { return };
+        let Some(held) = self.kdm().map(|kdm| depths(&kdm)) else { return };
+        let project = self.project.clone();
+        for (scope, history) in self.histories() {
+            let (undo, redo) = of_scope(held, scope);
+            history.hold(undo, redo, &project);
+        }
+    }
+
+    /// The history of each undo scope.
+    fn histories(&mut self) -> [(UndoScope, &mut crate::History); 2] {
         let other = if self.history_scope == UndoScope::Person { UndoScope::Agent } else { UndoScope::Person };
-        let depths = |scope| (kdm.kdm_state().undo_depth(scope), kdm.kdm_state().redo_depth(scope));
-        let ((u, r), (ou, or)) = (depths(self.history_scope), depths(other));
-        drop(kdm);
-        self.history.hold(u, r, &self.project);
-        self.other_history.hold(ou, or, &self.project);
+        [(self.history_scope, &mut self.history), (other, &mut self.other_history)]
     }
 
     pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
         self.flush_kdm();
         let mut owed = self.history.worth(undo);
         let Some(mut kdm) = self.kdm() else { return false };
-        let (mut stepped, mut made) = (false, 0u32);
+        let (mut taken, mut made, mut redone) = (0usize, 0u32, vec![]);
         while owed > 0 {
+            let before = change_number(&kdm.version());
             let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
             let Some(outcome) = step.ok().map(|(outcome, _)| outcome).filter(|outcome| outcome.steps() > 0) else { break };
-            stepped = true;
-            made = made.saturating_add(u32::from(outcome.is_done()));
+            taken = taken.saturating_add(outcome.steps());
+            if outcome.is_done() {
+                made = made.saturating_add(1);
+                redone.push((before + 1, change_number(&kdm.version())));
+            }
             owed = owed.saturating_sub(outcome.steps());
         }
         drop(kdm);
-        if !stepped {
+        if taken == 0 {
             return false;
+        }
+        self.histories().into_iter().for_each(|(_, history)| history.kdm.group_ended());
+        if undo {
+            self.history.kdm.took_back(taken);
+        } else {
+            for changes in redone {
+                self.history.kdm.waits(changes, false);
+            }
         }
         let project = self.project.clone();
         if undo {
@@ -526,13 +568,22 @@ impl Session {
         true
     }
 
-    /// Keeps the live identities and undo histories while importing a clean file reread.
+    /// Keeps the live identities and undo histories while importing a clean file reread. One that
+    /// holds what the project does changes nothing: every state of the history stays one to go to.
     pub fn reconcile_reread(&mut self, project: &Project) -> Result<()> {
         let mut project = project.clone();
         project.next_id = project.next_id.max(self.project.next_id);
-        self.ensure_kdm().ok_or_else(no_kdm_state)?.reread(&project).map_err(kdm_error)?;
+        let was = self.project.clone();
+        let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
+        let before = kdm.version();
+        kdm.reread(&project).map_err(kdm_error)?;
+        if kdm.version() == before {
+            kdm.adopt_view(&was);
+            return Ok(());
+        }
         self.follow_kdm();
-        self.history.others_changed();
+        let live = self.bridge.live;
+        self.history.others_changed((!live).then_some(&was));
         Ok(())
     }
 
@@ -749,6 +800,7 @@ impl Session {
     /// whatever is open.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
         self.bridge.grouped = open_new.then_some(self.history_scope);
+        self.histories().into_iter().for_each(|(_, history)| history.kdm.group_ended());
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else { return };
         if open_new {
             let _ = kdm.begin_undo_group();
@@ -766,9 +818,14 @@ impl Session {
             self.bridge.synced = after.clone();
             return 0;
         };
+        let (before, grouping) = (kdm.version(), kdm.group_open());
         match kdm.record(origin, after) {
             Ok(steps) => {
                 self.bridge.synced = after.clone();
+                let now = kdm.version();
+                if self.bridge.live && now != before && UndoScope::of(origin.kind).is_some() {
+                    return self.history.kdm.waits((change_number(&before) + 1, change_number(&now)), grouping);
+                }
                 steps
             }
             Err(_) => {
@@ -888,7 +945,7 @@ impl Session {
         // A change not replicated yet is the top step's: what the KDM state holds counts it.
         self.flush_kdm();
         let kdm = self.kdm()?;
-        let (what, line) = if undo { ("undo", &self.history.undo) } else { ("redo", &self.history.redo) };
+        let (what, done, line) = if undo { ("undo", "undone", &self.history.undo) } else { ("redo", "redone", &self.history.redo) };
         let (label, state) = line.last()?;
         let (steps, held) = if undo {
             (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
@@ -897,7 +954,7 @@ impl Session {
         };
         let lost = usize::try_from(steps).is_ok_and(|steps| steps > held);
         (lost && self.history.is_old(state)).then(|| {
-            format!("cannot {what} {label}: it is too many steps back to {what} by itself, and changes others have made since would be lost with it")
+            format!("cannot {what} {label}: it can't be {done} by itself any more, and changes others have made since would be lost with it")
         })
     }
 
@@ -988,14 +1045,19 @@ impl Session {
             let previous = self.project.clone();
             self.follow_kdm();
             // In another scope, or in none, it is someone else's change to this history.
+            let live = self.bridge.live;
             if !matches!(&result, Ok((Some(scope), _)) if *scope == self.history_scope) {
-                self.history.others_changed();
+                self.history.others_changed((!live).then_some(&previous));
             }
             if let Ok((Some(scope), _)) = &result {
                 let levels = self.prefs.general.undo_levels.max(1) as usize;
+                let changes = (change_number(&before) + 1, self.kdm().map_or(0, |kdm| change_number(&kdm.version())));
                 self.in_scope(Some(*scope), |session| {
                     session.history.record(label, previous.clone(), levels);
                     session.history.kdm.set_undo(&previous, 1);
+                    if live {
+                        session.history.kdm.waits(changes, false);
+                    }
                 });
             }
         } else if changed {
@@ -1018,6 +1080,41 @@ impl Session {
         self.history.merge_key = None;
         self.sanitize_state();
         self.bump();
+    }
+}
+
+/// The undo and the redo steps the KDM state holds: the person's, then the agents'.
+fn depths(kdm: &MotionSession) -> [(usize, usize); 2] {
+    [UndoScope::Person, UndoScope::Agent].map(|scope| (kdm.kdm_state().undo_depth(scope), kdm.kdm_state().redo_depth(scope)))
+}
+
+fn of_scope([person, agent]: [(usize, usize); 2], scope: UndoScope) -> (usize, usize) {
+    if scope == UndoScope::Person { person } else { agent }
+}
+
+/// The number of a version's last change ([`Version::encode`]: its last eight bytes).
+fn change_number(version: &Version) -> u64 {
+    version.encode().last_chunk().map_or(0, |number| u64::from_be_bytes(*number))
+}
+
+/// The changes a live submission holds: the version they follow, and how many they are.
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct ChangeList {
+    after: After,
+    changes: Vec<serde::de::IgnoredAny>,
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct After {
+    seq: u64,
+}
+
+impl ChangeList {
+    /// (Bytes that are no such list are refused by the KDM state.)
+    fn read(bytes: &[u8]) -> Self {
+        serde_json::from_slice(bytes).unwrap_or_default()
     }
 }
 
