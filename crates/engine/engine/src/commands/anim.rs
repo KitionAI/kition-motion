@@ -62,6 +62,7 @@ fn copy(s: &mut Session, _: &Value) -> Result<Value> {
         clip.push(KeyClip { layer: lid, path, keys });
     }
     let n: usize = clip.iter().map(|c| c.keys.len()).sum();
+    super::edit::clear_clipboards(s);
     s.state.key_clipboard = clip;
     s.state.clip_is_keys = true;
     Ok(json!(n))
@@ -100,6 +101,7 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
         targets = clip.iter().map(|c| c.layer).collect();
         targets.dedup();
     }
+    let unlocked = super::unlocked(s, cid, targets.clone(), "keyframe.paste")?;
     let explicit = ["prop", "path"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()));
     // Keys copied from several layers, pasted onto as many layers: the first copied layer's keys
     // go to the first target and so on (else every target gets every copied property).
@@ -109,7 +111,8 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
     // (layer, prop uid, clip index)
     let mut plan: Vec<(LayerId, Uid, usize)> = vec![];
     for (ti, lid) in targets.iter().enumerate() {
-        let Some(l) = comp.layer(*lid) else { continue };
+        // A locked layer keeps its place among the targets and gets nothing.
+        let Some(l) = comp.layer(*lid).filter(|l| unlocked.contains(&l.id)) else { continue };
         for (ci, c) in clip.iter().enumerate() {
             if paired && sources.get(ti) != Some(&c.layer) {
                 continue;

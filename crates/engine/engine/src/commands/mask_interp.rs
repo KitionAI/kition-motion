@@ -292,6 +292,7 @@ fn extract_face(s: &mut Session, p: &Value) -> Result<Value> {
             .collect();
         clip.push(crate::KeyClip { layer: lid, path, keys });
     }
+    super::edit::clear_clipboards(s);
     s.state.key_clipboard = clip;
     s.state.clip_is_keys = true;
     // The same data as text (tab-separated, one row per frame) for other applications.

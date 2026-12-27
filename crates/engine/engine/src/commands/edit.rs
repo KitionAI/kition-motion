@@ -285,7 +285,7 @@ fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
     Ok(json!(ids.len()))
 }
 
-fn clear_clipboards(s: &mut Session) {
+pub(super) fn clear_clipboards(s: &mut Session) {
     s.state.clipboard.clear();
     s.state.key_clipboard.clear();
     s.state.effect_clipboard.clear();
@@ -308,9 +308,6 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Keyframes selected → copy keys (pasted at the CTI).
     if !s.state.selected_keys.is_empty() && p.get("layers").is_none() {
-        s.state.link_clipboard = None;
-        s.state.effect_clipboard.clear();
-        s.state.contents_clipboard.clear();
         return s.execute("keyframe.copy", json!({}));
     }
     // Effects selected (Effect Controls / timeline) → copy the effects.
@@ -407,49 +404,45 @@ fn clipboard_prop_mut<'a>(group: &'a mut PropGroup, path: &str) -> Option<&'a mu
 }
 
 /// Paste copied property values (and keyframes, at the CTI) onto the same properties of the
-/// selected layers, as one undo step.
+/// selected layers, as one undo step; keyframes with nowhere to go refuse the values too.
 fn paste_properties(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+    let ids = paste_targets(s, cid)?;
+    let values = s.state.value_clipboard.clone();
+    let keys = s.state.clip_is_keys && !s.state.key_clipboard.is_empty();
+    let t = s.time();
+    s.one_step("Paste", |s| {
+        let n = s.edit("Paste", None, |proj, _| {
+            let mut n = 0;
+            for lid in &ids {
+                let l = super::layer_mut(proj, cid, *lid)?;
+                let lt = l.layer_time(t);
+                for (path, v) in &values {
+                    if let Some(pr) = clipboard_prop_mut(&mut l.props, path)
+                        && let Some(v) = pr.value.coerce_json(&v.to_json())
+                    {
+                        pr.set_value_at(lt, v);
+                        n += 1;
+                    }
+                }
+            }
+            Ok(n)
+        })?;
+        let mut r = json!({"values": n});
+        if keys {
+            r["keys"] = s.execute("keyframe.paste", p.clone())?;
+        }
+        Ok(r)
+    })
+}
+
+/// The selected layers Paste writes to: locked ones are left alone.
+fn paste_targets(s: &Session, cid: ItemId) -> Result<Vec<LayerId>> {
     let ids = s.state.selected_layers.clone();
     if ids.is_empty() {
         return Err(EngineError::Other("select a layer to paste into".into()));
     }
-    let values = s.state.value_clipboard.clone();
-    let keys = s.state.clip_is_keys && !s.state.key_clipboard.is_empty();
-    let t = s.time();
-    // The values and the keys are one step: the keys' paste merges into the values' step.
-    let merge = "edit.paste.properties";
-    s.history.merge_key = None;
-    let n = s.edit("Paste", keys.then_some(merge), |proj, _| {
-        let mut n = 0;
-        for lid in &ids {
-            let l = super::layer_mut(proj, cid, *lid)?;
-            if l.switches.locked {
-                continue;
-            }
-            let lt = l.layer_time(t);
-            for (path, v) in &values {
-                if let Some(pr) = clipboard_prop_mut(&mut l.props, path)
-                    && let Some(v) = pr.value.coerce_json(&v.to_json())
-                {
-                    pr.set_value_at(lt, v);
-                    n += 1;
-                }
-            }
-        }
-        Ok(n)
-    })?;
-    let mut r = json!({"values": n});
-    if keys {
-        let mut kp = p.clone();
-        if let Some(o) = kp.as_object_mut() {
-            o.insert("merge".into(), json!(merge));
-        }
-        let pasted = s.execute("keyframe.paste", kp);
-        s.history.merge_key = None;
-        r["keys"] = pasted?;
-    }
-    Ok(r)
+    super::unlocked(s, cid, ids, "edit.paste")
 }
 
 /// The expression accessor for a property, e.g. `comp("Main").layer("Solid").transform("Position")`.
@@ -544,10 +537,7 @@ fn copy_expression_only(s: &mut Session, _: &Value) -> Result<Value> {
 /// Paste links or expressions onto matching properties of the selected layers.
 fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
-    let ids = s.state.selected_layers.clone();
-    if ids.is_empty() {
-        return Err(EngineError::Other("select a layer to paste into".into()));
-    }
+    let ids = paste_targets(s, cid)?;
     let pairs: Vec<(String, Expression)> = match clip {
         LinkClip::Links { links, .. } => links.into_iter().map(|(p, e)| (p, Expression { text: e, enabled: true })).collect(),
         LinkClip::Expressions(v) => v,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pasting property values together with keyframes either adds both or changes nothing. Paste leaves locked layers
+  alone, and adds only what was copied last.
 - comp.settings answers an agent with the settings it was given, and with all of them for a duration. Writing back
   the duration read after a change of the frame rate leaves the composition as it is.
 - The design check for covered text takes a mask's opacity and soft edge into account, and no longer misses text
