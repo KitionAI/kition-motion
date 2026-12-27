@@ -642,11 +642,34 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     done
 }
 
+/// Refuses to cut Time Remap, the points of a mask or shape or puppet pins with anything else: Clear takes
+/// one of these kinds and Copy another, or both, so what is taken would not all be copied. Keyframes are
+/// cut whatever they are of, and a point selected before them stays: with them it counts by its path,
+/// which is selected with its own.
+fn refuse_mixed(s: &Session) -> Result<()> {
+    let remap = !super::layer_time::selected_time_remap(s).is_empty();
+    let pins = !super::puppet::selected_pins(s).is_empty();
+    let others = !super::effect::selected_effects(s).is_empty() || !super::prop_groups::selected_to_copy(s).is_empty();
+    let mixed = if s.state.selected_keys.is_empty() {
+        [remap, !loose_points(s).is_empty(), pins, others].iter().filter(|kind| **kind).count() > 1
+    } else {
+        (remap || paths_of_points(s).is_some_and(|paths| !paths.is_empty())) && (pins || others)
+    };
+    if mixed {
+        return Err(bad(
+            "edit.cut",
+            "Time Remap, the points of a mask or shape and puppet pins can't be cut with anything else; select one of them alone",
+        ));
+    }
+    Ok(())
+}
+
 fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("layers").is_none() {
         refuse_locked(s, "edit.cut")?;
     }
     if !s.state.selected_keys.is_empty() && p.get("layers").is_none() {
+        refuse_mixed(s)?;
         s.execute("keyframe.copy", json!({}))?;
         return s.execute("keyframe.delete", json!({}));
     }
@@ -660,15 +683,7 @@ fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
         let remaps: Vec<(LayerId, Uid)> = super::layer_time::selected_time_remap(s).into_iter().filter_map(remap).collect();
         taken.extend(&remaps);
         refuse_fixed(s, "edit.cut", "cut", "cut", &taken)?;
-        // Clear takes one of these kinds and Copy another, or both: what is taken would not all be copied.
-        let alone = [!remaps.is_empty(), !loose_points(s).is_empty(), !super::puppet::selected_pins(s).is_empty()];
-        let others = !super::effect::selected_effects(s).is_empty() || !super::prop_groups::selected_to_copy(s).is_empty();
-        if alone.iter().filter(|kind| **kind).count() + usize::from(others) > 1 && alone.contains(&true) {
-            return Err(bad(
-                "edit.cut",
-                "Time Remap, the points of a mask or shape and puppet pins can't be cut with anything else; select one of them alone",
-            ));
-        }
+        refuse_mixed(s)?;
         if paths.is_none() {
             return Err(bad(
                 "edit.cut",

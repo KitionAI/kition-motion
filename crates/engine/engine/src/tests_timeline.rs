@@ -2103,6 +2103,49 @@ fn cut_refuses_what_the_clipboard_would_not_hold() {
     refused(&mut s, "puppet pins can't be cut with anything else");
 }
 
+/// Time Remap and a mask's path are refused with something else also when they have keyframes, which
+/// selecting them selects: Cut took the keyframes and left the rest. Keyframes alone are cut, and the
+/// points of a mask that was selected before them stay.
+#[test]
+fn keyframes_do_not_let_a_mixed_cut_pass() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = precomp_setup();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+    let effect = s.active_comp().unwrap().layer(LayerId(l)).unwrap().effects().unwrap().groups().next().unwrap().uid;
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "rectangle"})).unwrap()["mask"].as_u64().unwrap();
+    let path = s.active_comp().unwrap().layer(LayerId(l)).unwrap().props.find_group(mask).unwrap().get("path").unwrap().uid;
+    s.execute("prop.addKey", json!({"layer": l, "prop": path, "time": 0})).unwrap();
+    let remap = prop(&s, l, "timeRemap").uid;
+    let project = s.project.clone();
+    for (first, second) in [(remap, effect), (effect, remap), (remap, mask), (path, effect)] {
+        s.execute("prop.select", json!({"layer": l, "prop": first})).unwrap();
+        s.execute("prop.select", json!({"layer": l, "prop": second, "add": true})).unwrap();
+        assert!(!s.state.selected_keys.is_empty(), "{first} {second}");
+        let why = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+        assert!(why.contains("can't be cut with anything else"), "{first} {second}: {why}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project), "{first} {second}: nothing is taken");
+        assert!(s.state.key_clipboard.is_empty() && s.state.effect_clipboard.is_empty(), "{first} {second}");
+    }
+    // The keyframes alone, of each and of both.
+    let keys = |s: &Session, uid| s.active_comp().unwrap().layer(LayerId(l)).unwrap().props.find(uid).unwrap().keys.len();
+    for (uids, left) in [(vec![remap], (0, 1)), (vec![path], (2, 0)), (vec![remap, path], (0, 0))] {
+        for (n, uid) in uids.iter().enumerate() {
+            s.execute("prop.select", json!({"layer": l, "prop": uid, "add": n > 0})).unwrap();
+        }
+        s.execute("edit.cut", json!({})).unwrap();
+        assert_eq!((keys(&s, remap), keys(&s, path), s.state.key_clipboard.len()), (left.0, left.1, uids.len()), "{uids:?}");
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    // The points of a mask selected before the keyframes.
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    let all: Vec<Value> = prop(&s, l, "timeRemap").keys.iter().map(|k| json!({"layer": l, "prop": remap, "time": k.time.0})).collect();
+    s.execute("keyframe.select", json!({"keys": all, "selectProperties": true})).unwrap();
+    assert!(!s.state.selected_vertices.is_empty());
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((keys(&s, remap), keys(&s, path)), (0, 1));
+}
+
 /// What Delete takes from its layer and Copy has no clipboard for is refused by Cut: it copied the
 /// whole layer.
 #[test]

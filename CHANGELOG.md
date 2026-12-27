@@ -43,6 +43,8 @@
   copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker, a puppet pin and
   points selected by themselves, which it did the same with, and a refused Cut leaves the clipboard as it was. So it is
   where the clipboard would not hold all that is taken: puppet pins with an effect, the shapes of masks on two layers.
+- Cut of Time Remap or of a mask's path with an effect or a mask is refused also when it has keyframes. The keyframes
+  went and the rest stayed.
 - A property of a layer that is no longer selected (after Duplicate or Select Next Layer) is not what Copy and Cut
   take, and one selected with others on another layer leaves the first layer selected. Cut copied the property and took
   the layer.
