@@ -406,3 +406,27 @@ fn remapped_nested_markers_use_the_first_backward_crossing() {
     let expected = [(0, ticks(0.9)), (1, ticks(0.5)), (2, ticks(0.2))];
     assert_eq!(nested_beats(&mut s, layer), expected, "the backward pass put every beat at the In point");
 }
+
+#[test]
+fn nested_marker_frame_bounds_skip_the_frame_before_in() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "inPoint": ticks(0.5)})).unwrap();
+    s.execute("time.set", json!({"time": ticks(1.5)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": {"numerator": 30000, "denominator": 1001}})).unwrap();
+    // Frame 14 starts before the cut. Frame 15 is the first to show the frozen beat.
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.5005))], "a frame before In took the frozen marker");
+}
+
+#[test]
+fn nested_marker_frame_bounds_include_the_last_partial_frame() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "outPoint": ticks(1.6)})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let expected = [(0, ticks(0.5)), (1, ticks(1.5))];
+    assert_eq!(nested_beats(&mut s, layer), expected, "the last partial frame lost its marker");
+    // An exact cut at the marker still excludes it.
+    s.execute("layer.timing", json!({"layers": [layer], "outPoint": ticks(1.5)})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(0, ticks(0.5))]);
+}
