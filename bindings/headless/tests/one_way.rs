@@ -1069,9 +1069,9 @@ async fn a_comment_is_on_what_the_tools_answered() {
         (json!({ "ids": ["L0"] }), "layer:"),
         (json!({ "ids": [comp] }), "layer:"),
         (json!({ "ids": ["layer:99999"] }), "layer:99999"),
-        (json!({ "page": ids.comp, "point": [1, 1] }), "comp:"),
-        (json!({ "page": "Main", "point": [1, 1] }), "comp:"),
-        (json!({ "page": "comp:99999", "point": [1, 1] }), "comp:99999"),
+        (json!({ "page": ids.comp, "point": { "x": 1, "y": 1 } }), "comp:"),
+        (json!({ "page": "Main", "point": { "x": 1, "y": 1 } }), "comp:"),
+        (json!({ "page": "comp:99999", "point": { "x": 1, "y": 1 } }), "comp:99999"),
     ] {
         let step = json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Nowhere" } });
         let error = f.refused("run", json!({ "steps": [step] })).await.to_string();
