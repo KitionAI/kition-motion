@@ -31,6 +31,7 @@ Themes, layouts and every other parameter that takes one of a fixed list of valu
 
 | Parameter | Values | Commands |
 |---|---|---|
+| `bitDepth` | `8`, `16`, `32` | `comp.settings` |
 | `blend` | `normal`, `dissolve`, `dancingDissolve`, `darken`, `multiply`, `colorBurn`, `classicColorBurn`, `linearBurn`, `darkerColor`, `add`, `lighten`, `screen`, `colorDodge`, `classicColorDodge`, `linearDodge`, `lighterColor`, `overlay`, `softLight`, `hardLight`, `linearLight`, `vividLight`, `pinLight`, `hardMix`, `difference`, `classicDifference`, `exclusion`, `subtract`, `divide`, `hue`, `saturation`, `color`, `luminosity`, `stencilAlpha`, `stencilLuma`, `silhouetteAlpha`, `silhouetteLuma`, `alphaAdd`, `luminescentPremultiplied` | `layer.add`, `layer.set` |
 | `by` | `words`, `characters`, `lines` | `layer.applyTextPreset` |
 | `component` | `hook`, `title`, `list`, `stat`, `quote`, `cta`, `outro`, `burst`, `panels` | `video.scene` |
@@ -59,9 +60,12 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ### File > Import
 
-- `file.import` (writes): Import one workspace file with `path` or a batch with `paths`. Returns the new items' `ids`.
+- `file.import` (writes): Import one workspace file with `path` or a batch with `paths`. One picture of a numbered run of pictures of one size brings the whole run as one item, played at `frameRate`; pictures of different sizes stay pictures. Returns the new items' `ids`, and in `sequences` the runs: each item's `id`, its `first` and `last` file and their `count`.
+  - `frameRate` value, How fast a run of numbered pictures plays, frames a second as a fraction, `{"numerator": 24, "denominator": 1}` (30 when left out: give the composition's `frameRate` to show each picture for one frame)
   - `path` string, One workspace file. Omit paths.
   - `paths` string[], A batch of workspace files. Omit path.
+  - `preserveRgb` boolean, true keeps the values as the file holds them (an EXR's linear light) instead of converting them for the screen
+  - `sequence` boolean, Numbered pictures (`shot_0001.png`, `shot_0002.png`, …): true (also when `frameRate` is given) brings one named picture's whole run as one item, false brings the pictures one by one; left out, a run comes as one item when its pictures are of one size
 
 ### Edit
 
@@ -83,6 +87,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `width` integer, Pixels (1920 when left out)
 - `comp.settings` (writes): Changes a composition's settings: the members given, read as motion_inspect reads them.
   - `background` object, Its background colour (opaque): a kdm.Color, `{"rgb": "#RRGGBB"}` or `{"rgbFloat": [r, g, b]}`, with `alpha` 0 to 1 where the value has one
+  - `bitDepth` integer, one of `8` | `16` | `32`, Bits a channel the frames are composited in, for the whole project: every composition has the same. 32 keeps light brighter than white, as EXR pictures hold it; 8 (a new project's) and 16 cut it to white
   - `duration` number, seconds, Its length (10 when left out), in seconds
   - `frameRate` value, Frames a second as a fraction, `{"numerator": 30, "denominator": 1}` (whole numbers); 29.97 is `{"numerator": 30000, "denominator": 1001}`
   - `height` integer, Pixels (1080 when left out)
@@ -110,7 +115,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `comp` value, The composition: its id, `"comp:<n>"`
   - `duration` number, seconds, The total length, seconds
   - `replace` boolean
-  - `scenes` json[]
+  - `scenes` object[], its times in seconds, The scenes in order, `[{component, text, subtitle?, items?, accent?, from?, cue?, duration?}]`, `duration` in seconds
   - `start` number, seconds, Where it starts, seconds
   - `tag` string
   - `theme` string, one of `midnight` | `paper` | `signal` | `anime` | `warm`
@@ -191,7 +196,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` value, required, The layer: its id, `"layer:<n>"`
   - `keys` object[], its times in seconds, Its whole list of keyframes, replacing the ones it has ([] makes it unanimated, keeping the value of its first key)
   - `property` string, required, The property's path as motion_inspect and prop.get read it: `transform/opacity`, `transform/position`, `effects/#1/blurriness` (#1 the layer's first effect), `masks/#1/path`
-  - `value` value, Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{"rgb": "#RRGGBB"}`, a word for a choice, true or false; ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`
+  - `value` value, Its value when it is not animated: a number, [x, y] or [x, y, z], a kdm.Color `{"rgb": "#RRGGBB"}`, a word for a choice, true or false, a layer `"layer:<n>"` (null: none), a path `{vertices: [[x, y], …], inTangents?, outTangents?, closed}` (without tangents its lines are straight); ratios (opacity, scale) 1 is 100 %. Refused on an animated property: give `keys`
 - `marker.set` (writes): Changes a marker: the members given, as motion_inspect reads it.
   - `chapter` string, A chapter name a movie export writes
   - `comment` string, Its text
@@ -204,7 +209,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `start` number, seconds, When it is, in seconds of the composition (it snaps to its frames)
   - `url` string, A web link a movie export writes
 - `effect.apply` (writes): Adds an effect at the end of a layer's effects; answers its `id` and its settings' property paths. effect.list gives each effect's `kind` and settings.
-  - `effect` object, required, The effect: `{"kind": "gaussianBlur", "blurriness": 8}`, its kind one word as effect.list's `kind`, its settings by their ids beside it (unset settings keep their defaults)
+  - `effect` object, required, The effect: `{"kind": "gaussianBlur", "blurriness": 8}`, its kind one word as effect.list's `kind`, its settings by their ids beside it, each as prop.set takes it: a setting of kind `layer` a layer of the same composition, `"layer:<n>"` (unset settings keep their defaults)
   - `id` value, required, The layer: its id, `"layer:<n>"`
 - `effect.list` (reads): Lists the effects effect.apply takes: each `kind`, name and settings (id, kind, default, options).
   - `filter` string, Only effects whose kind or name holds this
@@ -348,36 +353,30 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `keys` object[], its times in seconds, Instead of `to`: the elevation's whole key list, `[{time, value}]` as prop.set's `keys` (time in seconds of the composition, value an elevation in pixels, 0 or more); `ease` shapes every step
   - `start` number, seconds, When it starts rising, seconds
   - `to` number, elevation reached `frames` after `start`
-- `comment.list` (reads): Lists the comment threads: each with its anchor (layers or a point of a composition, at a time), its comments, and where it is now (comp, layer, time in ticks, at); `orphaned` when its place is gone.
-  - `author` string
-  - `comp` string
-  - `resolved` boolean
-- `comment.add` (writes): Starts a comment thread: `anchor` is {ids: ["layer:<n>", …], page?, point?, time?, label?} on layers of one composition, {page: "comp:<n>", point: {x, y}, time?, label?} at a point of one, or {page: "comp:<n>", time, label?} on a moment of one; `time` is composition time, ticks (254016000000 a second). Not an undo step.
-  - `anchor` json
-  - `body` string
-  - `mentions` json
-  - `name` string
-- `comment.reply` (writes): Adds a comment to thread `id`; `mentions` names the people its text mentions, as comment.edit takes them. Not an undo step.
-  - `body` string
-  - `id` string
-  - `mentions` json
-  - `name` string
-- `comment.edit` (writes): Changes the text of comment `comment` of thread `id`; only its author may. `mentions` ({person, name, start, length} in UTF-16 units of `body`) replace its mentions; none when left out. Not an undo step.
-  - `body` string
-  - `comment` string
-  - `id` string
-  - `mentions` json
-- `comment.resolve` (writes): Marks thread `id` resolved (or open again with resolved: false). Not an undo step.
-  - `id` string
-  - `resolved` boolean
-- `comment.move` (writes): Anchors thread `id` somewhere else (`anchor` as comment.add takes it). One who may only comment moves only a thread whose every comment is theirs. Not an undo step.
-  - `anchor` json
-  - `author` string
-  - `id` string
-- `comment.delete` (writes): Deletes thread `id`, or one comment of it (`comment`). One who may edit deletes any; one who may only comment only their own comments, and a thread only when its every comment is theirs. Not an undo step.
-  - `author` string
-  - `comment` string
-  - `id` string
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each says where it is now (`comp`, the first of its `layer`s still there, its `time`, and `at`, its place in the picture while its composition is the one shown), or is `orphaned` when its place is gone.
+  - `author` string, Only threads with a comment by this principal
+  - `comp` string, Only the threads of this composition
+  - `resolved` boolean, Only resolved threads (true) or only open ones (false)
+- `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`. Not an undo step.
+  - `anchor` object, its times in seconds, required, Where the thread is: { ids: ["layer:<n>", ...], page?, point?, time?, label? } on layers of one composition, { page: "comp:<n>", point: { x, y }, time?, label? } at a point of one, or { page: "comp:<n>", time, label? } on a moment of one. A thread on layers follows the first of them.
+  - `body` string, required, The comment's text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`. Not an undo step.
+  - `body` string, required, The reply's text
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it. Not an undo step.
+  - `body` string, required, The comment's new text
+  - `id` string, required, The comment's id, `comment:…` as comment.list gives it
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`. Not an undo step.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own. Not an undo step.
+  - `anchor` object, its times in seconds, required, Where the thread is: { ids: ["layer:<n>", ...], page?, point?, time?, label? } on layers of one composition, { page: "comp:<n>", point: { x, y }, time?, label? } at a point of one, or { page: "comp:<n>", time, label? } on a moment of one. A thread on layers follows the first of them.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own. Not an undo step.
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
 - `layer.add` (writes): Adds a layer to `comp`, on top or directly above `before`; answers its `id`. The members after `parent` belong to one kind each (their description names it): solid color/width/height, text text/position or frame/character members, shape shape/frame/fill/stroke/strokeWidth, item item, light light.
   - `before` value, The layer it goes directly above (on top of every layer when left out): its id, `"layer:<n>"`
   - `blend` string, one of `normal` | `dissolve` | `dancingDissolve` | `darken` | `multiply` | `colorBurn` | `classicColorBurn` | `linearBurn` | `darkerColor` | `add` | `lighten` | `screen` | `colorDodge` | `classicColorDodge` | `linearDodge` | `lighterColor` | `overlay` | `softLight` | `hardLight` | `linearLight` | `vividLight` | `pinLight` | `hardMix` | `difference` | `classicDifference` | `exclusion` | `subtract` | `divide` | `hue` | `saturation` | `color` | `luminosity` | `stencilAlpha` | `stencilLuma` | `silhouetteAlpha` | `silhouetteLuma` | `alphaAdd` | `luminescentPremultiplied`, How the layer combines with the layers below (`normal`, `multiply`, `screen`, `add`, …)
