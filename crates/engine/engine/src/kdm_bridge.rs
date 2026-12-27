@@ -161,9 +161,9 @@ impl Session {
 
     /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo (a project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history what no one else changed it after; the next request for the KDM state makes a fresh one of the same document: its id
-    /// and comment threads stay, its objects have new ids and its changes start anew, so a host
-    /// stores its full [`Session::snapshot`] again. Hosts watch this.
+    /// history what no one else changed it after; the next request for the KDM state makes a fresh one
+    /// of the same document: its id and comment threads stay, its objects have new ids and its changes
+    /// start anew, so a host stores its full [`Session::snapshot`] again. Hosts watch this.
     pub fn kdm_resets(&self) -> u64 {
         self.bridge.resets
     }

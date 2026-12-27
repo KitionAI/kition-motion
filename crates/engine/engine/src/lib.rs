@@ -458,7 +458,7 @@ pub struct Session {
     pub saved_project: Option<Arc<Project>>,
     /// The comment threads changed since the project was opened or saved: the file keeps them, so there
     /// is something to save although the project itself may be the saved one.
-    pub(crate) comments_unsaved: bool,
+    pub comments_unsaved: bool,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
