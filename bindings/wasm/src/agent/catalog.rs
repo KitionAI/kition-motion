@@ -738,9 +738,12 @@ pub fn output(command: &str) -> Option<Value> {
         "items": { "type": "object", "properties": { "time": seconds("When"), "value": {}, "easing": {}, "inTangent": {}, "outTangent": {} } }
     });
     match command {
-        "comp.settings" => Some(json!({ "type": "object", "properties": {
-            "width": {}, "height": {}, "duration": duration("The composition's length"), "frameRate": frame_rate()
-        } })),
+        "comp.settings" => Some(
+            json!({ "type": "object", "description": "The given ones of these settings, as they are now; all of them with a duration", "properties": {
+            "width": { "description": "Pixels" }, "height": { "description": "Pixels" },
+            "duration": duration("The composition's length, in whole frames"), "frameRate": frame_rate()
+        } }),
+        ),
         "prop.set" => Some(json!({ "type": "object", "properties": { "keys": keys } })),
         "prop.get" => Some(
             json!({ "type": "object", "properties": { "id": {}, "property": {}, "name": {}, "kind": {}, "value": {}, "keys": keys, "expression": {} } }),

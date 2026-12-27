@@ -112,10 +112,13 @@ fn apply_settings(c: &mut Comp, p: &Value, cmd: &str) -> Result<()> {
     if p.get("renderer").is_some() {
         c.renderer = super::model3d::renderer_p(p, cmd)?;
     }
+    let old_rate = c.frame_rate;
     if let Some(r) = rate_p(p) {
         c.frame_rate = r;
     }
-    if let Some(d) = duration {
+    // The duration it has, written back at the same rate, stays as it is even where an earlier change
+    // of the frame rate left it between two frames.
+    if let Some(d) = duration.filter(|d| *d != c.duration || c.frame_rate != old_rate) {
         let old = c.duration;
         // Whole frames, at least one.
         c.duration = c.frame_rate.snap_nearest(d).max(c.frame_rate.frame_duration());

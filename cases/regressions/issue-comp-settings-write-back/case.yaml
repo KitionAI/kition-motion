@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-comp-settings-write-back
+feature: motion.agent.one-way
+intent: >-
+  comp.settings answers only settings its call holds: the given ones, and all of them with a
+  duration. The duration that motion_inspect reads after a new frame rate, written back, changes
+  nothing.
+layer: gate
+tags: [headless]
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: one_way, filter: comp_settings_answers_only_ }
+  - cargo-test: { package: kition-motion, test: one_way, filter: a_duration_read_after_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

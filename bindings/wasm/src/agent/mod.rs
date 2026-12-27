@@ -184,13 +184,16 @@ fn answer(session: &Session, plan_answer: &Answer, results: &[Value]) -> Value {
             Some(n) => json!({ "id": ids::typed(*kind, n) }),
             None => json!({}),
         },
-        Answer::CompSettings(cid) => {
-            // Keep the editor's dimensions and snapped duration, but avoid rounding the rate to a float.
-            let mut settings = first;
-            if let Some(comp) = project.comp(*cid) {
-                settings["frameRate"] = time::frame_rate(comp.frame_rate);
-            }
-            settings
+        Answer::CompSettings(cid, answered) => {
+            let Some(comp) = project.comp(*cid) else { return json!({}) };
+            let one = |name: &str| match name {
+                "width" => json!(comp.width),
+                "height" => json!(comp.height),
+                "duration" => json!(comp.duration.0),
+                // As a fraction: the editor's answer rounds it to a float.
+                _ => time::frame_rate(comp.frame_rate),
+            };
+            Value::Object(answered.iter().map(|name| ((*name).to_owned(), one(name))).collect())
         }
         Answer::Precomposed => json!({
             "id": first.get("comp").and_then(Value::as_u64).map(|n| ids::typed(Kind::Comp, n)),
@@ -393,6 +396,13 @@ impl crate::MotionDocument {
             // A call the kit will refuse rests on nothing; the refusal comes when it runs.
             Err(_) => return Ok(Some(Under::default())),
         };
+        // An answer holds what it tells: the next call may write it back.
+        let answered = match &plan {
+            Plan::Steps { answer: Answer::CompSettings(comp, names), .. } if !names.is_empty() => {
+                Some(kition_kit::Premise::on(ids::typed(Kind::Comp, comp.0)).fields(names.iter().map(|name| format!("comp.attrs.{name}"))))
+            }
+            _ => None,
+        };
         let steps: Vec<(String, Value)> = match plan {
             // A marker step's premises are the agent's, by the marker's id ([`marker_under`]).
             Plan::Steps { steps, .. } => steps
@@ -423,6 +433,7 @@ impl crate::MotionDocument {
             }
         }
         let mut under = typed_under(&self.session.project, all.unwrap_or_default());
+        under.premises.extend(answered);
         marker_under(&self.session.project, command, params, &mut under);
         hold_named(&self.session.project, params, &mut under);
         Ok(Some(under))

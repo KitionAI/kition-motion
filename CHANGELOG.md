@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- comp.settings answers an agent with the settings it was given, and with all of them for a duration. Writing back
+  the duration read after a change of the frame rate leaves the composition as it is.
 - The design check for covered text takes a mask's opacity and soft edge into account, and no longer misses text
   covered by a glow or fill that reaches past the layer's mask.
 - Lift and Extract Work Area remove a parent or track matte as Clear does: its children stay in place, and both

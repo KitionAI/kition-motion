@@ -32,8 +32,8 @@ pub enum Answer {
     Recipe(&'static str),
     /// The first step's answer's `key`, as a typed id of `kind`.
     Made(&'static str, Kind),
-    /// Composition settings, with the targeted composition's exact frame rate.
-    CompSettings(ItemId),
+    /// The settings of a composition the call answers for ([`settings_answered`]), the frame rate exact.
+    CompSettings(ItemId, Vec<&'static str>),
     /// `layer.precompose`: the new composition and its layer.
     Precomposed,
     /// `edit.duplicate`: the copies.
@@ -993,6 +993,14 @@ fn comp_members(m: &Map<String, Value>, params: &mut Map<String, Value>) -> Resu
     Ok(())
 }
 
+/// The settings `comp.settings` answers when `given` are written: those, and with a duration all of
+/// them, for it is cut to whole frames. The call holds every one it answers
+/// ([`crate::MotionDocument::agent_under`]), so a frame rate given alone does not answer the
+/// duration, which another writer may have changed.
+fn settings_answered(given: &Map<String, Value>) -> Vec<&'static str> {
+    ["width", "height", "frameRate", "duration"].into_iter().filter(|name| given.contains_key(*name) || given.contains_key("duration")).collect()
+}
+
 /// The editor's commands that do `command` with the agent's `params`, checked: every refusal says
 /// the member, what it got and the one form.
 pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, String> {
@@ -1027,7 +1035,7 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
             // The composition's own members, unless only the project's depth is given.
             let answer = if engine.len() > 1 || depth.is_none() {
                 steps.push(step("comp.settings", Value::Object(engine)));
-                Answer::CompSettings(cid)
+                Answer::CompSettings(cid, settings_answered(&given))
             } else {
                 Answer::Done
             };
