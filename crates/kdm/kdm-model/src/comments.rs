@@ -78,8 +78,8 @@ impl Anchors for MotionAnchors {
             "additionalProperties": false,
             "description": format!("Where the thread is: {FORM}. A thread on layers follows the first of them."),
             "properties": {
-                "ids": { "type": "array", "items": { "type": "string" }, "description": "The layers, one or more of one composition: `layer:<n>`" },
-                "page": { "type": "string", "description": "The composition, `comp:<n>`; filled in from the layers" },
+                "ids": { "type": "array", "items": { "type": "json", "description": "`layer:<n>`" }, "description": "The layers, one or more of one composition: `layer:<n>`" },
+                "page": { "type": "json", "description": "The composition, `comp:<n>`; filled in from the layers" },
                 "point": { "type": "object", "additionalProperties": false, "description": "A point of the composition in its pixels; with `ids`, from the top-left corner of the first layer's box", "properties": {
                     "x": { "type": "number", "unit": "px", "required": true },
                     "y": { "type": "number", "unit": "px", "required": true }

@@ -96,6 +96,7 @@ impl MotionDocument {
     /// Imports stored changes that follow the KDM state's version, in order. Answers what went
     /// stale on screen: always a full repaint (the engine tracks no finer damage on its KDM state).
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
+        let threads = self.threads()?;
         let damage = if let Some(request) = kition_kit::kdm::live_port::LiveRequest::from_import(bytes) {
             let editing = self.session.state.text_edit.is_some();
             let damage = self.session.import_live(request).map_err(|e| e.to_string())?;
@@ -106,6 +107,9 @@ impl MotionDocument {
         } else {
             self.session.import_changes(bytes).map_err(|error| error.to_string())?
         };
+        // The file keeps the threads: with another's comment it has something to save, whatever becomes
+        // of the project.
+        self.comments_unsaved |= self.threads()? != threads;
         self.lend_footage();
         Ok(if damage == Damage::None { Damage::None } else { Damage::Full })
     }

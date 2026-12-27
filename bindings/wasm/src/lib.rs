@@ -339,10 +339,12 @@ pub struct MotionDocument {
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
-    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]) by a
-    /// host that writes later, with the project saved before it, until a save is marked or another
-    /// project takes this one's place: the file may hold it, whatever is undone meanwhile.
-    writing: RefCell<Option<(u64, Option<Arc<kition_motion_project::Project>>)>>,
+    /// What a host that writes later took to be written ([`KitDocument::save`]) since a save was last
+    /// marked, in order: the revision of unsaved content with the project saved before it, or `None`
+    /// where nothing was unsaved. The file may hold any of it, whatever is undone meanwhile, but for the
+    /// last when the host says that it did not reach the file; none of it once another project takes
+    /// this one's place.
+    writing: RefCell<Vec<Option<(u64, Option<Arc<kition_motion_project::Project>>)>>>,
     /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
     /// goes on: a page's does. The headless host writes and marks a save within one call, so there
     /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
@@ -535,7 +537,7 @@ impl MotionDocument {
             shape_layer_name: None,
             comments_unsaved: false,
             comments_written: 0,
-            writing: RefCell::new(None),
+            writing: RefCell::default(),
             writes_later: cfg!(target_arch = "wasm32"),
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
@@ -1787,7 +1789,7 @@ impl KitDocument for MotionDocument {
         let undone_while_saved = |(taken, saved): &(u64, Option<Arc<kition_motion_project::Project>>)| {
             *taken != self.session.revision && saved.as_ref().map(Arc::as_ptr) == self.session.saved_project.as_ref().map(Arc::as_ptr)
         };
-        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().as_ref().is_some_and(undone_while_saved)
+        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().iter().flatten().any(undone_while_saved)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -2113,8 +2115,9 @@ impl KitDocument for MotionDocument {
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
         let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
         // Only now: a save that failed here wrote nothing.
-        if self.writes_later && self.session.is_dirty() {
-            *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
+        if self.writes_later {
+            let unsaved = self.session.is_dirty().then(|| (self.session.revision, self.session.saved_project.clone()));
+            self.writing.borrow_mut().push(unsaved);
         }
         Ok(bytes)
     }
@@ -2152,12 +2155,12 @@ impl KitDocument for MotionDocument {
     /// The file does not hold what [`KitDocument::save`] gave: undone back to the last save, the project
     /// has nothing unsaved.
     fn save_dropped(&mut self) {
-        *self.writing.get_mut() = None;
+        self.writing.get_mut().pop();
     }
 
     fn mark_saved(&mut self) {
         self.comments_unsaved = false;
-        *self.writing.get_mut() = None;
+        self.writing.get_mut().clear();
         self.session.mark_saved();
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());

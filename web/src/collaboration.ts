@@ -426,7 +426,10 @@ async function commentEdit<T>(host: HostConnection, execute: KitEngine['execute'
   if (!scope) return edit()
   let result: T | undefined
   const outcome = await withObjectLease(host, scope, async () => { result = await edit() }, { permission: 'comment' })
-  if (!outcome.granted) throw new KitRpcError(-32000, outcome.reason === 'unavailable' ? UNREACHABLE : 'Someone else is changing this comment thread')
+  // The person was told who holds the thread: the frame says no more, keeps no count of the comment and tells nobody it mentions.
+  if (!outcome.granted) {
+    throw new KitRpcError(-32000, outcome.reason === 'unavailable' ? UNREACHABLE : 'Someone else is changing this comment thread', { reason: outcome.reason === 'read-only' ? 'read-only' : 'cancelled' })
+  }
   return result as T
 }
 

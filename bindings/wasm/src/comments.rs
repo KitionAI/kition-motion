@@ -52,14 +52,19 @@ pub fn is_comment(command: &str) -> bool {
 }
 
 impl MotionDocument {
+    /// The project's comment threads, as `comment.list` gives them to the editor without `at`.
+    pub(crate) fn threads(&mut self) -> Result<Value, String> {
+        self.session.ensure_kdm();
+        match self.session.kdm() {
+            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &json!({})),
+            None => Ok(json!({ "threads": [] })),
+        }
+    }
+
     /// Navigation needs only the stored anchors and their current orphan status. The
     /// screen positions added by `placed` depend on the composition the editor shows.
     pub(crate) fn visit_comment(&mut self, command: &str, params: &Value) -> Result<Value, String> {
-        self.session.ensure_kdm();
-        let listed = match self.session.kdm() {
-            Some(kdm) => kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &json!({}))?,
-            None => json!({ "threads": [] }),
-        };
+        let listed = self.threads()?;
         kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string())
     }
 
@@ -73,7 +78,11 @@ impl MotionDocument {
             };
             return Ok(self.placed(listed));
         }
-        let caller = Caller::serving(origin, self.comment_role, self.comment_name.as_deref());
+        // Only the page's own person names themselves (`author`), and only they and an agent take the
+        // name of the person served: another person's command is written as who its origin says.
+        let local = *origin == kition_motion_engine::kdm_bridge::local_person();
+        let served = self.comment_name.as_deref().filter(|_| local || origin.kind == kition_kit::kdm::OriginKind::Agent);
+        let caller = Caller { person: local, ..Caller::serving(origin, self.comment_role, served) };
         let written = self.session.write_comments(&caller.principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // The file keeps the threads: it has something to save now.
         self.comments_unsaved = true;

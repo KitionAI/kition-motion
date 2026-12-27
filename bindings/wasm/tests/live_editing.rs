@@ -162,6 +162,27 @@ fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
     assert!(doc.dirty(), "edited again");
 }
 
+/// Another's comment is something to save, whatever becomes of the project: the file keeps the threads, and an
+/// edit undone after it came left the project "saved" without it.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn anothers_comment_is_unsaved_whatever_is_undone() {
+    let mut history = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut history, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+    let comp = run(&mut history, "comp.info", json!({}))["id"].clone();
+    let (mut ann, mut bob) = (checkpoint(&mut history, 0), checkpoint(&mut history, 0));
+    start(&mut history, 0);
+    ann.mark_saved();
+    run(&mut ann, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.5}));
+    run(&mut bob, "comment.add", json!({"anchor":{"page":comp.to_string(),"time":0},"body":"Slower"}));
+    submit(&mut history, &mut bob, &mut [&mut ann], 1);
+    assert!(ann.undo().unwrap().0);
+    assert!(ann.dirty(), "the file does not hold the comment");
+    ann.save(None).unwrap();
+    ann.mark_saved();
+    assert!(!ann.dirty());
+}
+
 /// A saved project without a single item is a saved one as well: it was taken for one that no file
 /// holds. One that no file holds is unsaved whatever is undone, with items or without.
 // regressions/issue-saved-empty-project
@@ -212,6 +233,10 @@ fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
         assert!(doc.undo().unwrap().0);
         assert_ne!(doc.revision(), taken, "the save is not marked");
         assert!(doc.dirty(), "live {live}: the file holds the undone edit");
+        // A second save that does not reach the file leaves there what the first one wrote.
+        doc.save(None).unwrap();
+        doc.save_dropped();
+        assert!(doc.dirty(), "live {live}: the file still holds the undone edit");
         // The next save writes the project as it is.
         doc.save(None).unwrap();
         doc.mark_saved();

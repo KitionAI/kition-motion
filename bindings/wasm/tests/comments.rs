@@ -157,6 +157,26 @@ fn a_comment_is_written_as_its_caller() {
     assert_eq!(threads(&mut doc).len(), 1);
 }
 
+/// Only the page's own person names themselves: another person writes as who their origin says, and a comment
+/// is not theirs because they gave its author, or because they are served under the same name.
+#[test]
+fn another_person_is_who_their_origin_says() {
+    use kition_kit::comments::CommentMembers;
+    let (mut doc, _, layer) = project();
+    doc.set_comment_name("Ann");
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Ann's", "author": "user:ann", "name": "Ann" }));
+    let shown = threads(&mut doc)[0].clone();
+    let comment = &shown["comments"][0]["id"];
+    let bob = Origin::person("user:bob");
+    let forged = doc.execute_as("comment.edit", json!({ "id": comment, "body": "Bob's", "author": "user:ann" }), &bob).unwrap_err();
+    assert!(forged.contains("author"), "{forged}");
+    assert!(doc.execute_as("comment.edit", json!({ "id": comment, "body": "Bob's" }), &bob).is_err());
+    doc.execute_as("comment.reply", json!({ "id": shown["id"], "body": "And mine" }), &bob).unwrap();
+    let comments = threads(&mut doc)[0]["comments"].clone();
+    assert_eq!((&comments[0]["body"], &comments[0]["author"]), (&json!("Ann's"), &json!("user:ann")));
+    assert_eq!((&comments[1]["author"], comments[1].get("name")), (&json!("user:bob"), None));
+}
+
 /// A `.kmotion` keeps the threads; saving clears the unsaved mark; a peer gets them with the
 /// changes.
 #[test]

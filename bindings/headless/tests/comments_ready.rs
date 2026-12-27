@@ -32,15 +32,21 @@ fn kit() -> Headless<MotionDocument> {
     Headless::<MotionDocument>::with_kdm_state_port(info).with_comment_members().with_file_identity(FileIdentity::Embedded(Arc::new(MotionFiles)))
 }
 
+/// The number the editor names `id` by.
+fn number(id: &str) -> &str {
+    id.split_once(':').unwrap().1
+}
+
 fn places() -> CommentPlaces {
     CommentPlaces {
         // The composition is filled in from the layer.
         anchor: CommentPlace {
+            editor: Some(json!({ "ids": [number(LAYER)], "label": "The band" })),
             listed: json!({ "ids": [LAYER], "page": COMP, "label": "The band" }),
             ..CommentPlace::new(json!({ "ids": [LAYER], "label": "The band" }))
         },
         elsewhere: CommentPlace {
-            editor: Some(json!({ "page": COMP, "time": TICKS, "label": "A beat" })),
+            editor: Some(json!({ "page": number(COMP), "time": TICKS, "label": "A beat" })),
             ..CommentPlace::new(json!({ "page": COMP, "time": 1.5, "label": "A beat" }))
         },
         orphan: Orphan::After(vec![("edit.delete".to_owned(), json!({ "ids": [LAYER] }))]),
@@ -51,7 +57,7 @@ fn places() -> CommentPlaces {
 /// with nothing selected.
 fn select(doc: &mut MotionDocument, anchor: &Value) -> Result<(), String> {
     let layers: Vec<u64> =
-        (anchor["ids"].as_array().into_iter().flatten()).filter_map(|id| id.as_str()?.strip_prefix("layer:")?.parse().ok()).collect();
+        (anchor["ids"].as_array().into_iter().flatten()).filter_map(|id| id.as_str()?.trim_start_matches("layer:").parse().ok()).collect();
     doc.execute("layer.select", json!({ "layers": layers }))?;
     if let Some(time) = anchor["time"].as_i64() {
         doc.execute("time.set", json!({ "time": time }))?;
