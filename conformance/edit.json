@@ -1,4 +1,19 @@
 {
+  "other": [
+    {
+      "command": "layer.add",
+      "params": {
+        "color": {
+          "rgb": "#0000ff"
+        },
+        "comp": "comp:1",
+        "height": 80,
+        "kind": "solid",
+        "name": "Blue",
+        "width": 80
+      }
+    }
+  ],
   "steps": [
     {
       "command": "layer.add",
