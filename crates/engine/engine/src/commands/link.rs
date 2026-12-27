@@ -20,7 +20,9 @@ fn split_keys(keys: &[Keyframe], spatial: bool, d: usize) -> Vec<Keyframe> {
             let mut s = Keyframe::new(k.time, KV::Scalar(k.value.components().get(d).copied().unwrap_or(0.0)));
             s.in_interp = k.in_interp;
             s.out_interp = k.out_interp;
-            s.auto_bezier = k.auto_bezier;
+            // An automatic key takes its speed from its neighbours, whatever is stored: from one axis
+            // of a path that is not the speed along it, and across a held jump it is the jump's.
+            s.auto_bezier = k.auto_bezier && !spatial;
             s.continuous = k.continuous;
             s.roving = false;
             // Project the speed on this side only. A difference across the key would

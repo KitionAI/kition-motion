@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate Dimensions keeps the movement of automatic keyframes next to a Hold. The layer could still leave its path
+  sideways.
 - Reversing keyframes, or pasting them into a reversed layer, no longer freezes the movement into a Hold keyframe.
   Speeds pasted between two reversed layers keep their direction.
 - Pasting property values together with keyframes either adds both or changes nothing. Paste leaves locked layers

@@ -670,6 +670,56 @@ fn separate_dimensions_velocity_after_a_hold() {
     assert_eq!(x.keys[1].out_ease[0].speed, 0.0);
 }
 
+/// The same move with automatic easing: an axis would take its speed from the keys around it, and
+/// the held jump is between them.
+#[test]
+fn separate_dimensions_of_automatic_keys_after_a_hold() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([0, 0])), (1.0, json!([200, 50])), (2.0, json!([200, 150]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial": "linear", "interpolation": "autoBezier"})).unwrap();
+    let uid = prop(&s, layer, path).uid;
+    s.execute("keyframe.select", json!({"keys": [{"layer": layer, "prop": uid, "time": 0}]})).unwrap();
+    s.execute("keyframe.interpolation", json!({"out": "hold"})).unwrap();
+    let original = prop(&s, layer, path);
+    assert!(original.keys[1].auto_bezier);
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    for seconds in [0.5, 1.25, 1.5, 1.75] {
+        let expected = original.value_at(at(seconds)).as_vec3();
+        for (d, axis) in ["transform/positionX", "transform/positionY"].into_iter().enumerate() {
+            let value = prop(&s, layer, axis).value_at(at(seconds)).as_f64();
+            assert!((value - expected[d]).abs() < 1e-6, "{axis} at {seconds} s is {value}, not {}", expected[d]);
+        }
+    }
+}
+
+/// A straight path whose first two control points are both on the key still leaves it.
+#[test]
+fn separate_dimensions_where_a_path_starts_with_no_handle() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([0, 50])), (1.0, json!([100, 50]))]);
+    select_prop_keys(&mut s, layer, path);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": 100, "inSpeed": 100, "outInfluence": third, "inInfluence": third})).unwrap();
+    s.execute("keyframe.interpolation", json!({"spatial": "linear"})).unwrap();
+    s.edit("Tangent", None, |project, state| {
+        let comp = project.comp_mut(state.active_comp.unwrap()).unwrap();
+        let position = comp.layer_mut(kition_motion_project::LayerId(layer)).unwrap().props.prop_mut(path).unwrap();
+        position.keys[1].spatial_in = [-100.0, 0.0, 0.0];
+        Ok(())
+    })
+    .unwrap();
+    let original = prop(&s, layer, path);
+    assert!((original.value_at(at(0.5)).as_vec3()[0] - 50.0).abs() < 1e-6);
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    let x = prop(&s, layer, "transform/positionX").value_at(at(0.5)).as_f64();
+    assert!((x - 50.0).abs() < 1e-6, "{x}");
+}
+
 #[test]
 fn separate_dimensions_velocity_on_a_diagonal() {
     use kition_media_time::Tick;
