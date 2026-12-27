@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-adjustment-track-matte
+feature: motion.layer.create
+intent: >-
+  An adjustment layer inverts a red background only where its footprint and track
+  matte allow it. Check the hidden matte's position, opacity and out point for
+  both an alpha matte and an inverted luma matte.
+layer: gate
+source: { kind: synthetic, from: crates/render/render/src/tests.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: adjustment_track_matte_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

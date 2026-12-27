@@ -4,7 +4,7 @@
 //! bottom-to-top over visible layers → **source** (solid, footage, text, shapes, precomp) →
 //! **masks** → **effects** → **transform** (2D affine or 3D projective through the active camera,
 //! with motion blur sub-samples) → **track matte** → **blend** with the layer's mode and opacity.
-//! Adjustment layers run their effects on everything below, limited by their own bounds/masks.
+//! Adjustment layers run their effects on everything below, limited by their bounds, masks and track mattes.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -1859,13 +1859,24 @@ impl<'a> Renderer<'a> {
         opacity: f32,
         matte_img: Option<Image>,
     ) {
-        let matte = layer.track_matte.and_then(|tm| ctx.comp.layer(tm.layer).filter(|m| m.id != layer.id).map(|m| (m, tm.kind)));
-        let preserve = layer.preserve_transparency;
-        if let Some((m, kind)) = matte {
+        self.apply_track_matte(ctx, layer, &mut iso, matte_img);
+        if layer.preserve_transparency {
+            iso.data.par_iter_mut().zip(canvas.data.par_iter()).for_each(|(p, q)| {
+                for c in p.iter_mut() {
+                    *c *= q[3];
+                }
+            });
+        }
+        canvas.blend_from(&iso, layer.blend_mode, opacity, layer.id.0 as u32);
+    }
+
+    /// Limit a placed layer or adjustment footprint using the matte in composition space.
+    fn apply_track_matte(&self, ctx: &EvalCtx, layer: &Layer, iso: &mut Image, matte_img: Option<Image>) {
+        if let Some((m, kind)) = self.track_matte(ctx, layer) {
             let mimg = match matte_img {
-                Some(i) if i.width == canvas.width && i.height == canvas.height => i,
+                Some(i) if i.width == iso.width && i.height == iso.height => i,
                 _ => {
-                    let mut mimg = Image::new(canvas.width, canvas.height);
+                    let mut mimg = Image::new(iso.width, iso.height);
                     if m.is_active_at(ctx.time)
                         && let Some(mb) = self.layer_buf(ctx, m)
                     {
@@ -1888,14 +1899,6 @@ impl<'a> Renderer<'a> {
                 }
             });
         }
-        if preserve {
-            iso.data.par_iter_mut().zip(canvas.data.par_iter()).for_each(|(p, q)| {
-                for c in p.iter_mut() {
-                    *c *= q[3];
-                }
-            });
-        }
-        canvas.blend_from(&iso, layer.blend_mode, opacity, layer.id.0 as u32);
     }
 
     /// Adjustment layer: effects applied to the comp below, limited to the layer's footprint.
@@ -1904,6 +1907,7 @@ impl<'a> Renderer<'a> {
         let _ = masks::apply(ctx, layer, &mut foot, self.mask_blur(ctx, layer));
         let mut matte = Image::new(canvas.width, canvas.height);
         self.place(ctx, layer, &foot, &mut matte, BlendMode::Normal, 1.0);
+        self.apply_track_matte(ctx, layer, &mut matte, None);
         let o = self.roi_offset().map(|(x, y, _, _)| [-x, -y]).unwrap_or([0.0; 2]);
         let mut below = Buf { img: canvas.clone(), offset: o, scale: self.opts.scale };
         // Effects run in the working space, not the linear blending space.

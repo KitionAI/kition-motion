@@ -36,6 +36,8 @@
 - Pre-composing keeps the place of layers that are parted from their parent. It is refused, with the layers' names, when
   it would part a layer from its track matte, or when the parent turns or skews a layer whose separate Position
   dimensions have keys at different times, for its movement would be lost.
+- An adjustment layer's track matte now limits where its effects change the picture underneath. The whole adjustment
+  area used to change even outside the matte.
 - A layer that gets a parent with non-square pixels, or loses one, keeps its place and its width.
 - Duplicating a composition in the Project panel keeps its Controls connected to the copied layers, including linked
   properties and media slots. Nested compositions keep their instance overrides when copying the composition or
