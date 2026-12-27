@@ -760,7 +760,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes a camera layer: `name`, `type` (one- or two-node), `preset` or `zoom`/`focalLength`/`angleOfView`, depth of field (`dof`, `focusDistance`, `aperture`/`fStop`, `blurLevel`), `position` and point of interest `poi`, keyed at the current time."
         }
         "layer.centerOrigin" => {
-            "Moves the `origin` (the point rotation and scale pivot around) of `layers` (default selected) to the centre of their visible content and compensates position, so nothing moves on screen; rotation and scale then pivot around the content's centre."
+            "Moves the `origin` (the point rotation and scale pivot around) of `layers` (default selected) to the centre of their content at the current time, and position with it, so that each layer looks the same at every time it shows. A keyframed anchor point and position move as a whole: every key by the same distance, none added. Where that cannot be, nothing changes and the refusal names the layer and the property: scale, rotation or orientation that changes over time, an expression on them, on the anchor point or on position, or Auto-Orient."
         }
         "layer.channels" => {
             "Returns the layers and channels of a multi-layer OpenEXR footage `layer` and what each EXR layer maps to red, green, blue and alpha; these are the names EXtractoR's channel parameters take. Empty for other layers."

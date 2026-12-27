@@ -2,10 +2,13 @@
 //! layers, markers, track matte shortcuts, open/reveal, and Keyframe Assistant ▸ Sequence Layers.
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Keyframe, ShapePath, Value as KV};
+use kition_motion_geom::{Mat4, Vec3, vec3};
+use kition_motion_keyframe::{Interp, Keyframe, ShapePath, Value as KV, side_ease};
 use kition_motion_project::{
-    FrameBlend, GroupKind, ItemId, LayerId, LayerSource, Marker, MaskMode, MatteKind, Node, Quality, Sampling, TrackMatte, Uid,
+    AutoOrient, FrameBlend, GroupKind, ItemId, Layer, LayerId, LayerSource, Marker, MaskMode, MatteKind, Node, Property, Quality, Sampling,
+    TrackMatte, Uid,
 };
+use kition_motion_render::EvalCtx;
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, comp_id, frontend, has_comp, has_layers, layer_mut, layer_p, layers_p, merge_p, str_p};
@@ -235,58 +238,154 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// A distance no picture shows (pixels).
+const NOTHING: f64 = 1e-9;
+/// What Position is with Separate Dimensions.
+const POSITION_AXES: [&str; 3] = ["positionX", "positionY", "positionZ"];
+
+/// What Center Anchor Point adds to every value of a layer's Anchor Point and Position, keyframed or
+/// not: the keyframes keep their times, easing and motion paths.
+struct Centering {
+    layer: LayerId,
+    origin: [f64; 3],
+    position: [f64; 3],
+}
+
+/// Whether dimension `d` of a keyframed value stays the same from layer time `from` to `to`, both
+/// included. Not for motion paths.
+fn stands_still(pr: &Property, d: usize, [from, to]: [Tick; 2]) -> bool {
+    let of = |v: &KV| v.components().get(d).copied().unwrap_or(0.0);
+    let value = of(&pr.value_at(from));
+    let level = |i: usize, out: bool| side_ease(&pr.keys, i, d, false, out).is_none_or(|e| e.speed * e.influence == 0.0);
+    pr.keys.windows(2).enumerate().all(|(i, pair)| {
+        let [a, b] = pair else { return true };
+        if a.time >= to || b.time <= from {
+            return true;
+        }
+        let held = a.out_interp == Interp::Hold;
+        let ends_there = of(&b.value) == value || held && b.time > to;
+        of(&a.value) == value && ends_there && (held || level(i, true) && level(i + 1, false))
+    })
+}
+
+/// How to put `l`'s anchor point at `center` (layer pixels) at the context's time with the layer
+/// where it was at every time it shows (`None`: it is there already).
+///
+/// The anchor point moves by one distance at all times, and Position by that distance as the
+/// parent sees it: through the layer's scale, rotations and orientation. One change of Position
+/// makes up for it only while those stay the same. What they do outside the layer's in and out
+/// points matters to its children and its motion blur alone. `Err`: why it cannot be done, and
+/// what to do first.
+fn centering(ctx: &EvalCtx, l: &Layer, center: [f64; 2]) -> std::result::Result<Option<Centering>, String> {
+    let Some(tr) = l.transform() else { return Ok(None) };
+    let anchor = ctx.v3(l, tr, "origin", [0.0; 3]);
+    let by = [center[0] - anchor[0], center[1] - anchor[1]];
+    if by.iter().all(|d| d.abs() < NOTHING) {
+        return Ok(None);
+    }
+    let moves = |why: String| format!("the picture cannot stay in place while the anchor point moves: {why}");
+    let written = |pr: &Property| {
+        if pr.has_expression() {
+            let how = "Turn it off (layer.expressions) or convert it to keyframes (prop.convertExpressionToKeyframes) first";
+            return Err(moves(format!("{} has an expression. {how}", pr.name)));
+        }
+        Ok(())
+    };
+    let child = ctx.comp.layers.iter().find(|other| other.parent == Some(l.id));
+    let shown = if child.is_some() || l.switches.motion_blur {
+        [Tick::MIN, Tick::MAX]
+    } else {
+        let [a, b] = [l.in_point, l.out_point - Tick(1)].map(|t| l.layer_time(t));
+        [a.min(b), a.max(b)]
+    };
+    let still = |m: &str, dims: &[usize], default: f64| -> std::result::Result<[f64; 3], String> {
+        let Some(pr) = tr.get(m) else { return Ok([default; 3]) };
+        written(pr)?;
+        if dims.iter().any(|d| !stands_still(pr, *d, shown)) {
+            return Err(moves(format!(
+                "{} changes over time. Remove its keyframes first, or let the picture move and set the anchor point alone (layer.setTransform)",
+                pr.name
+            )));
+        }
+        Ok(pr.value_at(shown[0]).as_vec3())
+    };
+    tr.get("origin").map_or(Ok(()), written)?;
+
+    // The way from the old anchor point to the new one, taken out into the parent's space.
+    let par = ctx.par_ratio(l);
+    let dims: Vec<usize> = (0..2).filter(|d| by[*d].abs() >= NOTHING).collect();
+    let scale = still("scale", &dims, 1.0)?;
+    let mut way = vec3(by[0] * par * scale[0], by[1] * scale[1], 0.0);
+    let turns: [(&str, fn(f64) -> Mat4); 3] = [("rotationX", Mat4::rotate_x), ("rotationY", Mat4::rotate_y), ("rotation", Mat4::rotate_z)];
+    for (axis, (m, turn)) in turns.into_iter().enumerate() {
+        // A turn about the way itself leaves it as it is, and a 2D layer has only Rotation.
+        let across = [way.y.hypot(way.z), way.x.hypot(way.z), way.x.hypot(way.y)][axis];
+        if across >= NOTHING && (axis == 2 || l.is_3d()) {
+            way = turn(still(m, &[0], 0.0)?[0]).apply_vec(way);
+        }
+    }
+    if way.length() >= NOTHING {
+        let path = ["position"].into_iter().chain(POSITION_AXES).any(|m| tr.get(m).is_some_and(|pr| pr.keys.len() > 1 || pr.has_expression()));
+        if l.auto_orient == AutoOrient::AlongPath && path || l.auto_orient == AutoOrient::TowardsCamera && l.is_3d() {
+            return Err(moves("Auto-Orient turns the layer. Turn it off (layer.autoOrient) first".into()));
+        }
+        if l.is_3d() {
+            way = Mat4::orientation(Vec3::from(still("orientation", &[0, 1, 2], 0.0)?)).apply_vec(way);
+        }
+    }
+    // Children are placed without the stretch of their parent's own pixels.
+    if let Some(child) = child.filter(|_| par != 1.0 && by[0].abs() >= NOTHING) {
+        return Err(format!(
+            "its pixels are not square, so “{}”, which is parented to it, would move. Unparent “{}” (layer.setParent) first",
+            child.name, child.name
+        ));
+    }
+    let position = [way.x, way.y, way.z];
+    let separated = tr.get("positionX").is_some();
+    let changed = POSITION_AXES.into_iter().zip(position).filter(|(_, d)| d.abs() >= NOTHING);
+    for pr in changed.filter_map(|(m, _)| tr.get(if separated { m } else { "position" })) {
+        written(pr)?;
+    }
+    Ok(Some(Centering { layer: l.id, origin: [by[0], by[1], 0.0], position }))
+}
+
 fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = super::unlocked(s, cid, ids, "layer.centerOrigin")?;
-    let t = s.time_of(cid);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, t);
-    let mut centers = vec![];
-    for lid in &ids {
-        let Some(l) = comp.layer(*lid) else { continue };
-        if let Some([x0, y0, x1, y1]) = kition_motion_render::content_bounds(&ctx, l) {
-            centers.push((*lid, [(x0 + x1) / 2.0, (y0 + y1) / 2.0]));
-        }
+    let ctx = EvalCtx { expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()), ..EvalCtx::new(&s.project, cid, comp, s.time_of(cid)) };
+    let (mut layers, mut changes) = (0, vec![]);
+    // Every layer is looked at before any is changed: one that would move refuses them all.
+    for l in comp.layers.iter().filter(|l| ids.contains(&l.id)) {
+        let Some([x0, y0, x1, y1]) = kition_motion_render::content_bounds(&ctx, l) else { continue };
+        layers += 1;
+        let center = [(x0 + x1) / 2.0, (y0 + y1) / 2.0];
+        changes.extend(centering(&ctx, l, center).map_err(|why| bad("layer.centerOrigin", format!("“{}”: {why}", l.name)))?);
     }
     s.edit("Center Anchor Point", None, |proj, _| {
-        for (lid, c) in &centers {
-            let l = layer_mut(proj, cid, *lid)?;
-            let lt = l.layer_time(t);
-            let Some(tr) = l.transform_mut() else { continue };
-            let get = |tr: &kition_motion_project::PropGroup, m: &str, d: [f64; 3]| tr.get(m).map(|p| p.value_at(lt).as_vec3()).unwrap_or(d);
-            let anchor = get(tr, "origin", [0.0; 3]);
-            let scale = get(tr, "scale", [1.0; 3]);
-            let rot = tr.get("rotation").map(|p| p.value_at(lt).as_f64()).unwrap_or(0.0).to_radians();
-            let (dx, dy) = ((c[0] - anchor[0]) * scale[0], (c[1] - anchor[1]) * scale[1]);
-            let (sn, cs) = rot.sin_cos();
-            let shift = [dx * cs - dy * sn, dx * sn + dy * cs];
-            if let Some(a) = tr.get_mut("origin") {
-                a.set_value_at(lt, KV::Vec3([c[0], c[1], anchor[2]]));
-            }
-            // Shift every key so the layer stays put over its whole animation (X and Y Position
-            // when the dimensions are separated).
-            let offset = |pr: &mut kition_motion_project::Property, f: &dyn Fn(&KV) -> KV| {
-                pr.value = f(&pr.value);
-                for k in &mut pr.keys {
-                    k.value = f(&k.value);
+        for c in &changes {
+            let Some(tr) = layer_mut(proj, cid, c.layer)?.transform_mut() else { continue };
+            let separated = tr.get("positionX").is_some();
+            let mut add = |m: &str, by: [f64; 3]| {
+                let Some(pr) = tr.get_mut(m) else { return };
+                for v in std::iter::once(&mut pr.value).chain(pr.keys.iter_mut().map(|k| &mut k.value)) {
+                    let [x, y, z] = v.as_vec3();
+                    *v = match v {
+                        KV::Scalar(_) => KV::Scalar(x + by[0]),
+                        _ => KV::Vec3([x + by[0], y + by[1], z + by[2]]),
+                    };
                 }
             };
-            if tr.get("positionX").is_some() {
-                for (m, d) in [("positionX", shift[0]), ("positionY", shift[1])] {
-                    if let Some(pr) = tr.get_mut(m) {
-                        offset(pr, &|v| KV::Scalar(v.as_f64() + d));
-                    }
-                }
-            } else if let Some(pr) = tr.get_mut("position") {
-                offset(pr, &|v| {
-                    let c = v.as_vec3();
-                    KV::Vec3([c[0] + shift[0], c[1] + shift[1], c[2]])
-                });
+            add("origin", c.origin);
+            if separated {
+                POSITION_AXES.into_iter().zip(c.position).for_each(|(m, d)| add(m, [d, 0.0, 0.0]));
+            } else {
+                add("position", c.position);
             }
         }
         Ok(())
     })?;
-    Ok(json!({"layers": centers.len()}))
+    Ok(json!({"layers": layers}))
 }
 
 // ---------------------------------------------------------------- masks

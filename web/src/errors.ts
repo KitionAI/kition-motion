@@ -12,6 +12,8 @@ const KNOWN: ReadonlyArray<readonly [RegExp, string]> = [
   [/can't have masks/i, 'error.noMasks'],
   // Layer ▸ Layer Styles on a camera, light, null or adjustment layer (layer.style.*).
   [/no layer that takes layer styles/i, 'error.noStyles'],
+  // Layer ▸ Transform ▸ Center Anchor Point in Layer Content (Cmd/Ctrl+Alt+Home) on a layer it would move (layer.centerOrigin).
+  [/cannot stay in place while the anchor point moves/i, 'error.centerOrigin'],
   [/\block(ed)?\b/i, 'error.locked'],
   [/no (layers? )?(is |are )?selected|nothing (is )?selected|no selection|select (a|one|the|some)? ?(layer|layers)\b|needs? (a )?selected layer/i, 'error.select'],
   [/no effect (has been )?applied/i, 'error.noLastEffect'],
