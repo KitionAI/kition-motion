@@ -781,8 +781,27 @@ pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Op
     parent_fixes_at(s, cid, ids, parent, s.time())
 }
 
+/// Check only children left behind when the layers in `gone` disappear. A Project
+/// deletion can affect several compositions, each parked at its own time.
+pub(super) fn orphan_fixes(s: &Session, cid: ItemId, gone: &[LayerId], cmd: &str) -> Result<Vec<ParentFix>> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    let ids: Vec<_> = comp.layers.iter().filter(|l| !gone.contains(&l.id) && l.parent.is_some_and(|p| gone.contains(&p))).map(|l| l.id).collect();
+    let fixes = parent_fixes_at(s, cid, &ids, None, s.time_of(cid));
+    if let Some(child) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) {
+        return Err(bad(
+            cmd,
+            format!(
+                "Removing the parent of `{}` would lose movement because its separate Position dimensions have keys at different times. \
+                 Give the dimensions keys at the same times or turn Separate Dimensions off first.",
+                child.name
+            ),
+        ));
+    }
+    Ok(fixes)
+}
+
 /// [`parent_fixes`] evaluated at comp time `time`.
-pub(super) fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
+fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
     let Some(comp) = s.project.comp(cid) else { return vec![] };
     let ectx =
         kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };

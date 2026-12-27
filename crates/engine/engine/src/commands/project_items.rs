@@ -183,9 +183,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         if gone.is_empty() {
             continue;
         }
-        let orphans: Vec<_> =
-            comp.layers.iter().filter(|l| !gone.contains(&l.id) && l.parent.is_some_and(|p| gone.contains(&p))).map(|l| l.id).collect();
-        let fixes = super::layer::parent_fixes_at(s, cid, &orphans, None, s.time_of(cid));
+        let fixes = super::layer::orphan_fixes(s, cid, &gone, c)?;
         removals.push((cid, gone, fixes));
     }
     s.edit("Delete Items", None, |proj, st| {

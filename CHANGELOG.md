@@ -3,7 +3,9 @@
 ## Unreleased
 
 - Deleting a parent layer's source in the Project panel keeps its children in place, just as deleting the layer in the
-  Timeline does. The children used to jump to their parent-relative coordinates.
+  Timeline does. The children used to jump to their parent-relative coordinates. When a rotated or skewed
+  parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and
+  name the child. A refused layer cut leaves the clipboard alone.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
