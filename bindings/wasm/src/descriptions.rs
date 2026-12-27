@@ -1181,7 +1181,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes settings: `key` and `value` (e.g. general.undoLevels), or several at once as `values` {key: value}. Saved to the preferences; scripts can't change scripting permissions. Affects the app, not the project file."
         }
         "project.delete" => {
-            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel."
+            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel. A layer whose parent goes stays in place; refused when it has no place without that parent (a parent scaled to zero)."
         }
         "project.deleteWithoutConfirmation" => {
             "Editor window only: deletes the selected project items without the confirmation dialog. Headless sessions accept it and change nothing; check project.usage first."

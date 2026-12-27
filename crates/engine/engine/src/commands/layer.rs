@@ -627,7 +627,8 @@ impl ParentFix {
     /// moves into it (of several, their sum). `Err`: why no keys give the same movement.
     fn dimensions(&self, tr: &PropGroup) -> std::result::Result<Vec<Property>, &'static str> {
         let axes = ["positionX", "positionY", "positionZ"].map(|name| tr.get(name));
-        let place = |t: Tick| self.moved(axes.map(|pr| pr.map_or(0.0, |pr| pr.value_at(t).as_f64())));
+        let place = |t: Tick| axes.map(|pr| pr.map_or(0.0, |pr| pr.value_at(t).as_f64()));
+        let base = self.moved(axes.map(|pr| pr.map_or(0.0, |pr| pr.value.as_f64())));
         let into = |to: usize, from: usize| match &self.position_3d {
             Some(m) => m.0[to][from],
             None if to < 2 && from < 2 => self.m.0[to][from],
@@ -638,35 +639,37 @@ impl ParentFix {
         for (to, own) in axes.iter().enumerate() {
             let Some(own) = own else { continue };
             // A dimension that stands still only shifts the others.
-            let moving: Vec<(f64, &[Keyframe])> = axes
+            let moving: Vec<(usize, &[Keyframe])> = axes
                 .iter()
                 .enumerate()
-                .filter_map(|(from, pr)| Some((into(to, from), (*pr)?.keys.as_slice())))
-                .filter(|(share, keys)| share.abs() > most * 1e-9 && kition_motion_keyframe::scalar_changes(keys))
+                .filter_map(|(from, pr)| Some((from, (*pr)?.keys.as_slice())))
+                .filter(|(from, keys)| into(to, *from).abs() > most * 1e-9 && kition_motion_keyframe::scalar_changes(keys))
                 .collect();
             let times = |keys: &[Keyframe]| keys.iter().map(|key| key.time).collect::<Vec<_>>();
             if moving.iter().any(|(_, keys)| times(keys) != times(&own.keys)) {
                 return Err("have keys at different times");
             }
             let mut pr = (*own).clone();
-            if moving.is_empty() {
-                for key in &mut pr.keys {
-                    key.roving = false;
-                    for ease in key.in_ease.iter_mut().chain(&mut key.out_ease) {
-                        ease.speed = 0.0;
-                    }
+            if moving.iter().all(|(from, _)| *from == to) {
+                // No other one moves into it: its keys stay the keys they are, with what is set on
+                // them that moves nothing (the speed of a single key), in the new space's measure.
+                for ease in pr.keys.iter_mut().flat_map(|key| key.in_ease.iter_mut().chain(&mut key.out_ease)) {
+                    ease.speed *= into(to, to);
                 }
             } else {
-                let mut keys = kition_motion_keyframe::scalar_sum(&moving).ok_or("are eased in different ways")?;
+                let curves: Vec<_> = moving.iter().map(|(from, keys)| (into(to, *from), *keys)).collect();
+                let mut keys = kition_motion_keyframe::scalar_sum(&curves).ok_or("are eased in different ways")?;
                 for (key, own) in keys.iter_mut().zip(&pr.keys) {
                     key.label = own.label;
                 }
                 pr.keys = keys;
             }
             // (Without keys nothing moves into it, so any time will do.)
-            pr.value = KV::Scalar(place(Tick::ZERO)[to]);
-            for key in &mut pr.keys {
-                key.value = KV::Scalar(place(key.time)[to]);
+            pr.value = KV::Scalar(if own.keys.is_empty() { self.moved(place(Tick::ZERO))[to] } else { base[to] });
+            for (key, was) in pr.keys.iter_mut().zip(&own.keys) {
+                let mut at = place(key.time);
+                at[to] = was.value.as_f64();
+                key.value = KV::Scalar(self.moved(at)[to]);
             }
             out.push(pr);
         }
@@ -866,7 +869,9 @@ pub(crate) fn parent_fixes(
             let m = new_inv.ok_or_else(|| flat(l, "new"))? * old_m;
             let (ro, sxo, syo) = decompose(&old_m);
             let scale = [if sxn.abs() > 1e-12 { sxo / sxn } else { 1.0 }, if syn.abs() > 1e-12 { syo / syn } else { 1.0 }];
-            let mut fix = ParentFix { layer: l.id, m, rotation: ro - rn, turn: 1.0, scale, position_3d: None, pose_3d: None };
+            // Between two mirrored spaces the turn is the other way round, as in a mirror.
+            let rotation = if new_m.determinant() < 0.0 { rn - ro } else { ro - rn };
+            let mut fix = ParentFix { layer: l.id, m, rotation, turn: 1.0, scale, position_3d: None, pose_3d: None };
             if m.determinant() < 0.0 {
                 let (turned, sx, sy) = decompose(&m);
                 (fix.rotation, fix.turn, fix.scale) = (turned, -1.0, [sx, sy]);
@@ -993,7 +998,7 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
     // in the new parent's space (Position, Rotation, Scale), unless `compensate: false`.
     let compensate = b_p(p, "compensate").unwrap_or(true);
     let raw = ", or pass `compensate: false`, which keeps every value and key as it is and lets the layer move";
-    let fixes = if compensate { parent_fixes(s, cid, &ids, parent, s.time(), ("layer.setParent", raw))? } else { vec![] };
+    let fixes = if compensate { parent_fixes(s, cid, &ids, parent, s.time_of(cid), ("layer.setParent", raw))? } else { vec![] };
     s.edit("Parent", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for l in comp.layers.iter_mut().filter(|l| ids.contains(&l.id)) {

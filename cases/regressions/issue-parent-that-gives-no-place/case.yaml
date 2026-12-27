@@ -2,10 +2,11 @@ format: 1
 id: regressions/issue-parent-that-gives-no-place
 feature: motion.layer.basics
 intent: >-
-  A parent scaled to zero at the current time gives a layer no place: getting it, leaving it and deleting it are
-  refused with the layer's name before anything changes, for every key of the layer's Position became the same
-  place. A mirrored parent turns a layer the other way, so the layer's Rotation is written mirrored and it keeps
-  its angle at every time.
+  A parent scaled to zero at the current time gives a layer no place: getting it, leaving it and
+  deleting it are refused with the layer's name before anything changes, for every key of the
+  layer's Position became the same place. A mirrored parent turns a layer the other way, so the
+  layer's Rotation is written mirrored and it keeps its angle at every time, between two
+  mirrored parents too.
 layer: gate
 source:
   kind: probe
@@ -15,6 +16,7 @@ input: []
 steps:
   - cargo-test: { package: kition-motion-engine, filter: a_parent_scaled_to_zero_is_refused_before_anything_changes }
   - cargo-test: { package: kition-motion-engine, filter: a_turned_layer_keeps_its_angle_under_a_mirrored_parent }
+  - cargo-test: { package: kition-motion-engine, filter: a_turned_layer_keeps_its_angle_between_two_mirrored_parents }
 expected:
   - actual: out:exit
     compare: exit

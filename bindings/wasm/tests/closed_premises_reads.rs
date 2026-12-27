@@ -359,6 +359,24 @@ fn deleting_a_source_holds_its_users() {
     ignores(&delete, ids[1], OPACITY, "project.delete");
 }
 
+/// Deleting the item of a layer that is a parent moves the layer under it, to keep it in place: it
+/// holds that one and the layers above the parent whole, and no other.
+#[test]
+fn deleting_the_source_of_a_parent_holds_what_keeps_its_children_in_place() {
+    let (mut doc, _, ids) = two_solids();
+    let mut solid = || doc.execute("layer.newSolid", json!({"color":{"rgb":"#445566"}})).unwrap()["layer"].clone();
+    let (child, other) = (solid(), solid());
+    for (layer, parent) in [(&child, ids[0]), (&json!(ids[0]), ids[1])] {
+        doc.execute("layer.setParent", json!({"layers":[layer],"parent":parent})).unwrap();
+    }
+    let item = source_of(&doc, ids[0]);
+    let delete = under(&doc, "project.delete", json!({"ids":[item]}));
+    for layer in [child.as_u64().unwrap(), ids[1]] {
+        assert_eq!(fields(&delete, layer, "project.delete"), None, "{delete:?}");
+    }
+    ignores(&delete, other.as_u64().unwrap(), OPACITY, "project.delete");
+}
+
 /// sdk_project_replacement.rs `replacing_a_project_is_refused_to_an_agent_naming_the_kept_way`:
 /// a new project holds the settings it discards, and leaves no items.
 #[test]

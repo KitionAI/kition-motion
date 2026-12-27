@@ -6,7 +6,8 @@ intent: >-
   the parent turns or skews it and its separated Position dimensions have keys at different
   times, as pre-composing is. With keys at the same times the layer moves as before between them
   too, whatever their easing, or is refused when no keys can say that movement; a dimension that
-  stands still is no reason to refuse. The refusal names a way out that keeps every key.
+  stands still is no reason to refuse. The refusal names a way out that keeps every key. A
+  dimension the parent leaves alone keeps its keys as they are, with their speeds and roving.
 layer: gate
 source:
   kind: probe
@@ -18,6 +19,7 @@ steps:
   - cargo-test: { package: kition-motion-engine, filter: a_separated_movement_is_the_same_between_the_keys }
   - cargo-test: { package: kition-motion-engine, filter: a_still_separated_dimension_is_no_reason_to_refuse }
   - cargo-test: { package: kition-motion-keyframe, filter: scalar_sum_is_the_sum_between_the_keys }
+  - cargo-test: { package: kition-motion-engine, filter: a_separated_dimension_a_parent_leaves_alone_keeps_its_keys }
 expected:
   - actual: out:exit
     compare: exit

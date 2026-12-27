@@ -525,6 +525,103 @@ fn a_turned_layer_keeps_its_angle_under_a_mirrored_parent() {
     }
 }
 
+/// From one mirrored parent to another the turn goes the other way round too: the layer turned away by
+/// twice the angle between them.
+#[test]
+fn a_turned_layer_keeps_its_angle_between_two_mirrored_parents() {
+    let (mut s, parent, child) = parent_and_child();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 80, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    for (layer, turn) in [(parent, 0), (other, 90)] {
+        for (path, value) in [("rotation", json!(turn)), ("scale", json!([1, -1]))] {
+            s.execute("prop.set", json!({"layer": layer, "path": format!("transform/{path}"), "value": value})).unwrap();
+        }
+    }
+    s.execute("prop.set", json!({"layer": child, "path": "transform/rotation", "value": 30})).unwrap();
+    let before = [corners_at(&s, child, 0.0)];
+    for to in [json!(parent), json!(other), json!(parent), json!(null)] {
+        s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+        assert!(near(&before, &[corners_at(&s, child, 0.0)]), "{to}");
+    }
+}
+
+/// A parent that changes nothing on an axis leaves the keys of that separate dimension as they are: the
+/// speed of a dimension's one key, which moves nothing yet, went, and so did a roving key's roving.
+#[test]
+fn a_separated_dimension_a_parent_leaves_alone_keeps_its_keys() {
+    use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV};
+    use kition_motion_project::LayerId;
+    let (mut s, parent, child) = parent_and_child();
+    let anchor = crate::tests_timeline::prop(&s, parent, "transform/origin").value.components();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let comp = s.active_comp_id().unwrap();
+    let key = |time: f64, value: f64| Keyframe::new(kition_media_time::Tick::from_seconds_f64(time), KV::Scalar(value));
+    let fast = Keyframe { out_interp: Interp::Bezier, out_ease: vec![Ease { speed: 40.0, influence: 0.5 }], ..key(0.0, 20.0) };
+    let still = [key(0.0, 30.0), Keyframe { roving: true, ..key(0.5, 30.0) }, key(1.0, 30.0)];
+    for (name, keys) in [("positionX", vec![fast]), ("positionY", still.to_vec())] {
+        let layer = std::sync::Arc::make_mut(&mut s.project).comp_mut(comp).unwrap().layer_mut(LayerId(child)).unwrap();
+        let dimension = layer.props.prop_mut(&format!("transform/{name}")).unwrap();
+        (dimension.keys, dimension.value) = (keys, KV::Scalar(7.0));
+    }
+    let read = |s: &crate::Session| ["positionX", "positionY"].map(|name| crate::tests_timeline::prop(s, child, &format!("transform/{name}")));
+    let was = read(&s);
+    // One that stands where the composition does, and one that is moved away.
+    for at in [[anchor[0], anchor[1]], [anchor[0] + 64.0, anchor[1] - 32.0]] {
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": at})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+        let under = read(&s);
+        assert_eq!((under[0].keys[0].out_ease[0].speed, under[1].keys[1].roving), (40.0, true), "{at:?}");
+        s.execute("layer.setParent", json!({"layers": [child], "parent": null})).unwrap();
+        assert_eq!(read(&s), was, "{at:?}");
+    }
+}
+
+/// A layer given another parent, or parted from one that is deleted, in a composition that is not the
+/// open one stays where that composition's own time shows it: it was placed by the time of the open one.
+#[test]
+fn another_parent_is_measured_at_the_time_of_its_own_composition() {
+    let (mut s, parent, child) = parent_and_child();
+    for (time, value) in [(0.0, [0, 0]), (1.0, [200, 100])] {
+        s.execute("prop.addKey", json!({"layer": parent, "path": "transform/position", "time": ticks(time), "value": value})).unwrap();
+    }
+    s.execute("time.set", json!({"time": ticks(1.0)})).unwrap();
+    let comp = s.active_comp_id().unwrap();
+    let other = s.execute("comp.new", json!({"name": "Open", "width": 64, "height": 64, "duration": ticks(4.0)})).unwrap()["comp"].clone();
+    let shown = |s: &mut crate::Session| {
+        s.execute("comp.open", json!({"comp": comp.0})).unwrap();
+        let corners = corners_at(s, child, 1.0);
+        s.execute("comp.open", json!({"comp": other})).unwrap();
+        s.execute("time.set", json!({"time": 0})).unwrap();
+        [corners]
+    };
+    let before = shown(&mut s);
+    s.execute("layer.setParent", json!({"comp": comp.0, "layers": [child], "parent": parent})).unwrap();
+    assert!(near(&before, &shown(&mut s)), "under the parent");
+    s.execute("edit.delete", json!({"comp": comp.0, "layers": [parent]})).unwrap();
+    assert!(near(&before, &shown(&mut s)), "without it again");
+}
+
+/// Deleting the item of a layer that is a parent keeps the layers under it in place, as deleting that
+/// layer does: they jumped. One it has no place for is refused before anything goes.
+#[test]
+fn deleting_the_item_of_a_parent_keeps_its_children_in_place() {
+    let (mut s, parent, child) = parent_and_child();
+    for (path, value) in [("rotation", json!(30)), ("scale", json!([0.5, 0.5]))] {
+        s.execute("prop.set", json!({"layer": parent, "path": format!("transform/{path}"), "value": value})).unwrap();
+    }
+    let item = s.active_comp().unwrap().layer(kition_motion_project::LayerId(parent)).unwrap().source.item().unwrap();
+    let before = [corners_at(&s, child, 0.0)];
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("project.delete", json!({"ids": [item.0]})).unwrap();
+    assert!(s.active_comp().unwrap().layers.iter().all(|layer| layer.id.0 == child && layer.parent.is_none()));
+    assert!(near(&before, &[corners_at(&s, child, 0.0)]));
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [0, 1]})).unwrap();
+    let project = s.project.clone();
+    let why = s.execute("project.delete", json!({"ids": [item.0]})).unwrap_err().to_string();
+    assert!(why.contains("`Runner`") && why.contains("scaled to zero") && why.contains("compensate: false"), "{why}");
+    assert!(std::sync::Arc::ptr_eq(&s.project, &project));
+}
+
 /// A motion path bends where it did when its layer gets a turned and scaled parent, and when it
 /// loses it. Its tangents kept the direction and length they had, so the layer left its way between
 /// two keys.

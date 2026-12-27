@@ -242,7 +242,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let orphans: Vec<LayerId> =
         comp.layers.iter().filter(|l| !ids.contains(&l.id) && l.parent.is_some_and(|p| ids.contains(&p))).map(|l| l.id).collect();
     let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`), or delete it too";
-    let fixes = super::layer::parent_fixes(s, cid, &orphans, None, s.time(), ("edit.delete", instead))?;
+    let fixes = super::layer::parent_fixes(s, cid, &orphans, None, s.time_of(cid), ("edit.delete", instead))?;
     s.edit("Clear", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         comp.layers.retain(|l| !ids.contains(&l.id));

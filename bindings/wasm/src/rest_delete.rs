@@ -1,7 +1,8 @@
-//! Item deletion consumes erased content and the references it clears throughout the project.
+//! Item deletion consumes erased content and the references it clears throughout the project, and
+//! what keeps a layer in place whose parent goes.
 use kition_kit::{Premise, Under, Within};
 use kition_motion_engine::Session;
-use kition_motion_project::ItemId;
+use kition_motion_project::{ItemId, LayerId};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
@@ -87,11 +88,20 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Result<
         }
         if let Some(comp) = item.as_comp() {
             answer.premises.push(fields(json!(item.id.0), &["~layerMembers"]));
+            let users: Vec<LayerId> =
+                comp.layers.iter().filter(|layer| layer.source.item().is_some_and(|id| doomed.contains(&id))).map(|layer| layer.id).collect();
+            let going: HashSet<LayerId> = users.iter().copied().collect();
+            let mut seen = HashSet::new();
             for layer in &comp.layers {
-                if doomed.contains(&item.id) || layer.source.item().is_some_and(|id| doomed.contains(&id)) {
+                if doomed.contains(&item.id) || going.contains(&layer.id) {
                     answer.premises.push(Premise::on(json!(layer.id.0)));
-                } else {
-                    answer.premises.push(fields(json!(layer.id.0), &["attrs.source", "sourceItem", "parent", "matte", "matteLayer"]));
+                    continue;
+                }
+                answer.premises.push(fields(json!(layer.id.0), &["attrs.source", "sourceItem", "parent", "matte", "matteLayer"]));
+                // One whose parent goes is moved to stay in place, by what is above that parent too.
+                if let Some(parent) = layer.parent.filter(|parent| !raw && going.contains(parent)) {
+                    answer.premises.push(Premise::on(json!(layer.id.0)).positions(Vec::<String>::new()));
+                    crate::rest_inputs::ancestors(comp, parent, &users, &mut seen, &mut answer);
                 }
             }
         }

@@ -1,7 +1,7 @@
 //! Project panel item edits: select, rename, move into / out of folders, label and comment.
 //! Every edit is undoable.
 
-use kition_motion_project::{ItemId, Project};
+use kition_motion_project::{ItemId, LayerId, Project};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, str_p};
@@ -170,12 +170,22 @@ fn usage(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Delete project items (folders with their contents). Layers that use a deleted item and Render
-/// Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel.
+/// Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel. A layer whose parent
+/// goes stays where it is, as with `edit.delete`.
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "project.delete";
     let ids = items_p(s, p, c)?;
     let doomed = doomed_items(&s.project, &ids);
     let n = doomed.len();
+    let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`)";
+    let mut fixes = std::collections::HashMap::new();
+    for (cid, comp) in s.project.comps().filter(|(cid, _)| !doomed.contains(cid)) {
+        let goes = |id: LayerId| comp.layer(id).and_then(|l| l.source.item()).is_some_and(|item| doomed.contains(&item));
+        let orphans: Vec<LayerId> = comp.layers.iter().filter(|l| !goes(l.id) && l.parent.is_some_and(goes)).map(|l| l.id).collect();
+        if !orphans.is_empty() {
+            fixes.insert(*cid, super::layer::parent_fixes(s, *cid, &orphans, None, s.time_of(*cid), (c, instead))?);
+        }
+    }
     s.edit("Delete Items", None, |proj, st| {
         for id in &doomed {
             proj.items.remove(id);
@@ -187,12 +197,14 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
             if let Some(comp) = proj.comp_mut(cid) {
-                let gone: Vec<kition_motion_project::LayerId> =
-                    comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
+                let gone: Vec<LayerId> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
                 comp.layers.retain(|l| !gone.contains(&l.id));
                 for l in &mut comp.layers {
                     if l.parent.is_some_and(|x| gone.contains(&x)) {
                         l.parent = None;
+                        if let Some(fix) = fixes.get(&cid).and_then(|fixes| fixes.iter().find(|fix| fix.layer == l.id)) {
+                            fix.apply(l);
+                        }
                     }
                     if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
                         l.track_matte = None;
