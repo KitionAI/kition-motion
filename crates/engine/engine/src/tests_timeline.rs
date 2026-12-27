@@ -306,6 +306,105 @@ fn convert_expression_to_keyframes_needs_an_expression_turned_on() {
 }
 
 #[test]
+fn reversed_key_velocity_mirrors_the_curve_in_place_and_on_paste() {
+    use kition_media_time::Tick;
+
+    let (mut s, l) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, l, path, &[(0.0, json!(0)), (1.0, json!(100))]);
+    select_prop_keys(&mut s, l, path);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": 90, "inSpeed": 0, "outInfluence": third, "inInfluence": third})).unwrap();
+    let original = prop(&s, l, path);
+    let sample = |p: &Property, t| p.value_at(Tick::from_seconds_f64(t)).as_f64();
+    assert!((sample(&original, 0.5) - 61.25).abs() < 1e-6);
+    let check = |s: &Session, start: f64| {
+        let reversed = prop(s, l, path);
+        for t in [0.25, 0.5, 0.75] {
+            let want = sample(&original, 1.0 - t);
+            let got = sample(&reversed, start + t);
+            assert!((got - want).abs() < 1e-6, "reversed rotation at {start} + {t} s was {got}, expected {want}");
+        }
+    };
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let clipboard = s.state.key_clipboard.clone();
+    s.execute("keyframe.timeReverse", json!({})).unwrap();
+    check(&s, 0.0);
+    s.execute("keyframe.timeReverse", json!({})).unwrap();
+    assert_eq!(prop(&s, l, path).keys, original.keys);
+    s.execute("edit.pasteReversedKeyframes", json!({"layers": [l], "path": path, "time": Tick::from_seconds_f64(2.0).0})).unwrap();
+    check(&s, 2.0);
+    assert_eq!(s.state.key_clipboard, clipboard);
+}
+
+#[test]
+fn reversed_key_velocity_distinguishes_scale_from_motion_path_speed() {
+    for (path, spatial) in [("transform/scale", false), ("transform/position", true)] {
+        let (mut s, l) = setup();
+        animate(&mut s, l, path, &[(0.0, json!([1, 1])), (1.0, json!([2, 0.5]))]);
+        select_prop_keys(&mut s, l, path);
+        s.execute("keyframe.velocity", json!({"outSpeed": [0.9, -0.2], "inSpeed": 0})).unwrap();
+        s.execute("keyframe.timeReverse", json!({})).unwrap();
+        let p = prop(&s, l, path);
+        let incoming = &p.keys[1].in_ease;
+        assert_eq!(incoming[0].speed, if spatial { 0.9 } else { -0.9 });
+        if !spatial {
+            assert_eq!(incoming[1].speed, 0.2);
+        }
+    }
+}
+
+fn check_pasted_rotation(from: f64, to: f64) {
+    use kition_media_time::Tick;
+    use kition_motion_project::LayerId;
+
+    let (mut s, src) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, src, path, &[(0.0, json!(0)), (1.0, json!(100))]);
+    select_prop_keys(&mut s, src, path);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": 90, "inSpeed": 0, "outInfluence": third, "inInfluence": third})).unwrap();
+    let dst = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    for (layer, stretch) in [(src, from), (dst, to)] {
+        if stretch.abs() != 1.0 {
+            s.execute("layer.timeStretch", json!({"layers": [layer], "stretch": stretch.abs()})).unwrap();
+        }
+        if stretch < 0.0 {
+            s.execute("layer.timeReverse", json!({"layers": [layer]})).unwrap();
+        }
+    }
+    select_prop_keys(&mut s, src, path);
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let original = prop(&s, src, path);
+    for (cmd, reversed) in [("edit.paste", false), ("edit.pasteReversedKeyframes", true)] {
+        s.execute(cmd, json!({"layers": [dst], "path": path, "time": 0})).unwrap();
+        let layer = s.active_comp().unwrap().layer(LayerId(dst)).unwrap();
+        let pasted = prop(&s, dst, path);
+        // The midpoint alone cannot distinguish these handles when playback changes direction.
+        for t in [0.25, 0.75] {
+            let source_t = if (from < 0.0) != reversed { 1.0 - t } else { t };
+            let want = original.value_at(Tick::from_seconds_f64(source_t)).as_f64();
+            let got = pasted.value_at(layer.layer_time(Tick::from_seconds_f64(t * from.abs()))).as_f64();
+            assert!((got - want).abs() < 1e-6, "{cmd} changed rotation from stretch {from} to {to} at fraction {t}: {got} vs {want}");
+        }
+    }
+}
+
+#[test]
+fn pasted_rotation_velocity_on_reversed_layers() {
+    check_pasted_rotation(1.0, -1.0);
+    check_pasted_rotation(-1.0, 1.0);
+    check_pasted_rotation(-1.0, -1.0);
+}
+
+#[test]
+fn pasted_rotation_velocity_at_different_stretches() {
+    check_pasted_rotation(1.0, 2.0);
+    check_pasted_rotation(2.0, 1.0);
+    check_pasted_rotation(-0.5, -2.0);
+}
+
+#[test]
 fn time_reverse_keyframes() {
     let (mut s, l) = setup();
     animate(&mut s, l, "transform/opacity", &[(0.0, json!(0)), (1.0, json!(0.3)), (3.0, json!(1))]);

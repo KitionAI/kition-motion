@@ -250,7 +250,7 @@ pub struct KeyClip {
     pub layer: LayerId,
     /// Match-id path relative to the layer (`transform/position`), portable between layers.
     pub path: String,
-    /// Keys with times relative to the earliest copied key (layer time).
+    /// Times relative to the earliest copied key and velocities, both in composition time.
     pub keys: Vec<kition_motion_keyframe::Keyframe>,
 }
 
