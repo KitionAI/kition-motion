@@ -757,7 +757,12 @@ impl Session {
         }
         let labeling = self.labeling_new_layers;
         self.labeling_new_layers = labeling || (id.starts_with("layer.new") && self.new_layer_labels.is_some());
+        let (layers, masks, revision) = (self.state.selected_layers.clone(), self.selected_masks(), self.revision);
         let r = self.replicated(id, |s| (spec.run)(s, &params));
+        self.leave_layers(&layers);
+        if self.revision != revision {
+            self.leave_masks(&masks);
+        }
         self.labeling_new_layers = labeling;
         let r = r?;
         self.learn_observe(id, &params);
@@ -768,6 +773,45 @@ impl Session {
             }
         }
         Ok(r)
+    }
+
+    /// What was selected of a layer goes when a command leaves that layer out of the selection
+    /// (Duplicate and Paste select the copies, Select Next Layer the next one): a property selected
+    /// keeps its layer selected with it. Left behind, it was what Copy took while Cut and Clear took
+    /// the layer selected instead. `before`: the layers selected when the command began.
+    fn leave_layers(&mut self, before: &[LayerId]) {
+        let st = &mut self.state;
+        let left: Vec<LayerId> = before.iter().copied().filter(|layer| !st.selected_layers.contains(layer)).collect();
+        if !left.is_empty() {
+            st.selected_props.retain(|(layer, _)| !left.contains(layer));
+            st.selected_keys.retain(|key| !left.contains(&key.layer));
+            st.selected_vertices.retain(|vertex| !left.contains(&vertex.layer));
+        }
+    }
+
+    /// The masks and shape paths selected (themselves, or their Path), each with its selected points.
+    fn selected_masks(&self) -> Vec<((LayerId, Uid), Vec<VertexRef>)> {
+        let st = &self.state;
+        let Some(comp) = self.active_comp().filter(|_| !st.selected_vertices.is_empty()) else { return vec![] };
+        let of = |(layer, prop): (LayerId, Uid)| {
+            let (mask, _) = commands::path_points(comp.layer(layer)?, prop, Tick::ZERO)?;
+            Some(((layer, prop), st.selected_vertices.iter().copied().filter(|point| (point.layer, point.mask) == (layer, mask)).collect()))
+        };
+        st.selected_props.iter().copied().filter_map(of).collect()
+    }
+
+    /// An edit that selects something else (what it pasted or applied) deselects the mask that was
+    /// selected, and its points with it: left behind, Clear took them and not what is selected.
+    /// `before`: [`Session::selected_masks`] when the command began; points it selected anew stay.
+    fn leave_masks(&mut self, before: &[((LayerId, Uid), Vec<VertexRef>)]) {
+        let st = &mut self.state;
+        for (_, points) in before {
+            let of = |point: &VertexRef| points.first().is_some_and(|first| (point.layer, point.mask) == (first.layer, first.mask));
+            let held = before.iter().any(|(selected, same)| same == points && st.selected_props.contains(selected));
+            if !held && st.selected_vertices.iter().filter(|point| of(point)).eq(points) {
+                st.selected_vertices.retain(|point| !of(point));
+            }
+        }
     }
 
     /// Runs `run` as command `id` runs: only the outermost command is replicated (a command that

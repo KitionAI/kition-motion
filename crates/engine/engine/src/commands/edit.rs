@@ -5,8 +5,8 @@ use kition_motion_color::Label;
 use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte, Uid};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
-use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
+use super::{CommandSpec, bad, comp_id, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
+use crate::{EngineError, KeyRef, LinkClip, Result, Session, VertexRef, cmd};
 
 fn can_undo(s: &Session) -> std::result::Result<(), String> {
     if s.history.undo.is_empty() && s.other_history.undo.is_empty() { Err("nothing to undo".into()) } else { Ok(()) }
@@ -186,9 +186,10 @@ fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
 }
 
 /// Refuses `cmd` (Cut, Clear) with a property selected that stays with its layer: it would take the
-/// layer, which is selected for that property only. `done`: what it does to a thing (`cut`).
-fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str) -> Result<()> {
-    match fixed_selected(s).iter().find(|(layer, ..)| s.state.selected_layers.contains(layer)) {
+/// layer, which is selected for that property only. `done`: what it does to a thing (`cut`); `but`:
+/// the properties it does take.
+fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str, but: &[(LayerId, Uid)]) -> Result<()> {
+    match fixed_selected(s).iter().find(|(layer, uid, _)| s.state.selected_layers.contains(layer) && !but.contains(&(*layer, *uid))) {
         Some((_, _, name)) => Err(bad(cmd, format!("{name} stays with its layer and can't be {done}; to {verb} the layer, select it by its name"))),
         None => Ok(()),
     }
@@ -211,12 +212,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         return s.execute("keyframe.delete", json!({}));
     }
     // (Points selected with their mask, which selecting a mask does: the mask goes, below.)
-    let comp = s.active_comp();
-    let loose = s.state.selected_vertices.iter().any(|v| {
-        !s.state.selected_props.contains(&(v.layer, v.mask))
-            && comp.and_then(|c| c.layer(v.layer)).is_some_and(|l| l.props.find_group(v.mask).is_some())
-    });
-    if loose && p.get("layers").is_none() {
+    if p.get("layers").is_none() && loose_points(s).next().is_some() {
         return s.execute("mask.deleteVertices", json!({}));
     }
     // Puppet pins selected → delete the pins (not their layer).
@@ -237,7 +233,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(n) = super::styles::remove_selected(s)? {
             return Ok(n);
         }
-        refuse_fixed(s, "edit.delete", "delete", "deleted")?;
+        refuse_fixed(s, "edit.delete", "delete", "deleted", &[])?;
     }
     let (cid, ids) = layers_p(s, p)?;
     let ids = super::unlocked(s, cid, ids, "edit.delete")?;
@@ -267,6 +263,30 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(())
     })?;
     Ok(json!(ids.len()))
+}
+
+/// The points that are selected by themselves and not with the mask or shape they are of: Clear takes
+/// those points.
+fn loose_points(s: &Session) -> impl Iterator<Item = &VertexRef> {
+    let comp = s.active_comp();
+    s.state.selected_vertices.iter().filter(move |v| {
+        !s.state.selected_props.contains(&(v.layer, v.mask))
+            && comp.and_then(|c| c.layer(v.layer)).is_some_and(|l| l.props.find_group(v.mask).is_some())
+    })
+}
+
+/// The paths of the loose points, which Cut copies whole: each is selected (its Mask Path) with all
+/// its points. `None` when one is not, or only some of its points are.
+fn paths_of_points(s: &Session) -> Option<Vec<(LayerId, Uid)>> {
+    let comp = s.active_comp();
+    let whole = |v: &VertexRef| {
+        let layer = comp?.layer(v.layer)?;
+        let path = layer.props.find_group(v.mask)?.get("path")?.uid;
+        let (mask, points) = super::path_points(layer, path, layer.layer_time(s.time()))?;
+        let selected = s.state.selected_vertices.iter().filter(|v| (v.layer, v.mask) == (layer.id, mask)).count();
+        (selected == points && s.state.selected_props.contains(&(layer.id, path))).then_some((layer.id, path))
+    };
+    loose_points(s).map(whole).collect()
 }
 
 fn clear_clipboards(s: &mut Session) {
@@ -327,6 +347,10 @@ fn copy_properties(s: &mut Session) -> Result<Option<Value>> {
     let Some(comp) = s.active_comp() else { return Ok(None) };
     let mut leaves = vec![];
     for (lid, uid) in &s.state.selected_props {
+        // One of a layer that is not selected counts for none of Copy, Cut and Clear ([`refuse_fixed`]).
+        if !s.state.selected_layers.is_empty() && !s.state.selected_layers.contains(lid) {
+            continue;
+        }
         let Some(l) = comp.layer(*lid) else { continue };
         if l.props.find(*uid).is_some() {
             leaves.push((*lid, *uid));
@@ -533,24 +557,48 @@ fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
     Ok(json!({"expressions": n}))
 }
 
+/// Copy, and then Clear of the same. One that is refused leaves the clipboard as it was.
 fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     if s.state.text_edit.is_some() && p.get("layers").is_none() {
         return super::text_edit::cut(s);
     }
+    let was = s.state.clone();
+    let done = cut_selected(s, p);
+    if done.is_err() {
+        let st = &mut s.state;
+        (st.clipboard, st.key_clipboard, st.effect_clipboard) = (was.clipboard, was.key_clipboard, was.effect_clipboard);
+        (st.contents_clipboard, st.link_clipboard, st.value_clipboard) = (was.contents_clipboard, was.link_clipboard, was.value_clipboard);
+        st.clip_is_keys = was.clip_is_keys;
+    }
+    done
+}
+
+fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
     if !s.state.selected_keys.is_empty() && p.get("layers").is_none() {
         s.execute("keyframe.copy", json!({}))?;
         return s.execute("keyframe.delete", json!({}));
     }
     // A property that stays with its layer can't be cut: Cut would copy it and take something
-    // else. (Time Remap goes with its switch, a mask's points with their path.)
-    if p.get("layers").is_none() && s.state.selected_vertices.is_empty() && super::layer_time::selected_time_remap(s).is_empty() {
-        refuse_fixed(s, "edit.cut", "cut", "cut")?;
+    // else. (Time Remap goes with its switch, a mask's points with their path; points alone go
+    // without having been copied.)
+    if p.get("layers").is_none() {
+        let paths = paths_of_points(s);
+        let mut taken = paths.clone().unwrap_or_default();
+        let remap = |l: LayerId| s.active_comp().and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| (l, pr.uid));
+        taken.extend(super::layer_time::selected_time_remap(s).into_iter().filter_map(remap));
+        refuse_fixed(s, "edit.cut", "cut", "cut", &taken)?;
+        if paths.is_none() {
+            return Err(bad(
+                "edit.cut",
+                "points can't be cut, only deleted; to cut the mask or shape they are of, select it by its name, and to cut the layer, deselect them",
+            ));
+        }
     }
     // Shape items or masks selected → copied, then removed from their layers (Paste moves them).
     if p.get("layers").is_none() && super::effect::selected_effects(s).is_empty() {
         let items = super::prop_groups::selected_to_copy(s);
         if !items.is_empty() {
-            refuse_fixed(s, "edit.cut", "cut", "cut")?;
+            refuse_fixed(s, "edit.cut", "cut", "cut", &[])?;
             copy(s, p)?;
             return super::prop_groups::cut_contents(s, &items);
         }
@@ -560,7 +608,12 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
         }
     }
     copy(s, p)?;
-    delete(s, p)
+    let done = delete(s, p)?;
+    // A locked layer selected with others stays, so Paste must not make a second one of it.
+    if let Some(comp) = comp_id(s, p).ok().and_then(|cid| s.project.comp(cid)) {
+        s.state.clipboard.retain(|cut| comp.layer(cut.id).is_none());
+    }
+    Ok(done)
 }
 
 fn paste(s: &mut Session, p: &Value) -> Result<Value> {
@@ -582,7 +635,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     if !s.state.contents_clipboard.is_empty() {
         return super::prop_groups::paste_contents(s, p);
     }
-    let cid = super::comp_id(s, p)?;
+    let cid = comp_id(s, p)?;
     let clip = s.state.clipboard.clone();
     let new = s.edit("Paste", None, |proj, st| {
         let mut next = proj.next_id;
@@ -698,7 +751,7 @@ fn paste_reversed(s: &mut Session, p: &Value) -> Result<Value> {
 /// Lift (leave a gap) or extract (close the gap) the work area from the selected layers (all
 /// unlocked layers when none are selected).
 fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
-    let cid = super::comp_id(s, p)?;
+    let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let (a, b) = comp.work_area;
     let ids: Vec<LayerId> = match layers_p(s, p)?.1 {

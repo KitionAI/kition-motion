@@ -17,8 +17,11 @@
   `project.delete`, the proxies, Metadata and a comment's composition refuse a name that several have, with their ids.
   The first of them was taken.
 - Copy and Cut with a mask selected take the mask, and Paste puts it onto the selected layers. The whole layer was
-  copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker and a puppet pin,
-  which it did the same with.
+  copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker, a puppet pin and
+  points selected by themselves, which it did the same with, and a refused Cut leaves the clipboard as it was.
+- A property of a layer that is no longer selected (after Duplicate or Select Next Layer) is not what Copy and Cut
+  take, and one selected with others on another layer leaves the first layer selected. Cut copied the property and took
+  the layer.
 - Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went.
 - Giving a layer a turned parent, taking it away or deleting it is refused, with the layer's name, when the layer's
   separate Position dimensions have keys at different times, for its movement would be lost. The layer stood still, or

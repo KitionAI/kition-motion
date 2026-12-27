@@ -6,7 +6,7 @@ use kition_motion_project::{GroupKind, ItemId, Layer, LayerId, LayerSource, Node
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, has_layers, layer_mut, layer_p, layers_p, str_p};
-use crate::{EngineError, Result, Session, cmd};
+use crate::{EditorState, EngineError, Result, Session, cmd};
 
 /// Groups that can be renamed, removed, duplicated and reordered: instances in indexed lists.
 pub(crate) fn is_instance(g: &PropGroup) -> bool {
@@ -176,6 +176,14 @@ pub(crate) fn cut_contents(s: &mut Session, items: &[(LayerId, Uid)]) -> Result<
     Ok(json!({"contents": items.len()}))
 }
 
+/// Selects the shape items or masks an edit made, and no key or point selected before, which Clear
+/// would take instead of them.
+fn select_only(st: &mut EditorState, made: &[(LayerId, Uid)]) {
+    st.selected_props = made.to_vec();
+    st.selected_keys.clear();
+    st.selected_vertices.clear();
+}
+
 /// Edit ▸ Paste with shape items on the clipboard: copies go into each selected shape layer's
 /// Contents, above its topmost selected item (in that item's group), else on top. Masks go after
 /// those of each selected layer. Names stay unique in their group ("Rectangle 2"…), and the copies
@@ -221,7 +229,7 @@ pub(crate) fn paste_contents(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         proj.next_id = next + 1;
-        st.selected_props = out.clone();
+        select_only(st, &out);
         Ok(out)
     })?;
     Ok(json!({"contents": pasted.iter().map(|(_, u)| *u).collect::<Vec<_>>()}))
@@ -245,7 +253,7 @@ pub(crate) fn duplicate_contents(s: &mut Session, items: &[(LayerId, Uid)]) -> R
             parent.children.insert(i, Node::Group(g));
         }
         proj.next_id = next + 1;
-        st.selected_props = out.clone();
+        select_only(st, &out);
         Ok(out)
     })?;
     Ok(json!({"contents": copies.iter().map(|(_, u)| *u).collect::<Vec<_>>()}))

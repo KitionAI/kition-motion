@@ -6,7 +6,7 @@ use kition_motion_keyframe::{Interp, Value as KV};
 use kition_motion_project::Property;
 use serde_json::{Value, json};
 
-use crate::Session;
+use crate::{Session, VertexRef};
 
 /// A 4 s, 30 fps comp with one solid; returns (session, layer id).
 pub(crate) fn setup() -> (Session, u64) {
@@ -1064,6 +1064,125 @@ fn a_layer_selected_by_its_name_is_cut() {
     }
 }
 
+/// A property that was selected goes from the selection with its layer (Duplicate selects the copies,
+/// Select Next Layer the next one): Cut copied the property left over and took the layer selected
+/// instead, which Paste could not bring back.
+#[test]
+fn cut_copies_what_it_takes_after_the_selection_moved_on() {
+    use kition_motion_project::LayerId;
+    let layers = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    for moves_on in [
+        json!([["edit.duplicate", {}]]),
+        json!([["layer.selectNext", {}]]),
+        json!([["layer.select", {"layers": ["other"], "toggle": true}], ["layer.select", {"layers": ["L"], "toggle": true}]]),
+    ] {
+        let (mut s, other) = setup();
+        let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+        for step in moves_on.as_array().unwrap() {
+            let mut p = step[1].clone();
+            if let Some(named) = p.get("layers") {
+                p["layers"] = json!([if named[0] == "L" { l } else { other }]);
+            }
+            s.execute(step[0].as_str().unwrap(), p).unwrap();
+        }
+        let selected = s.state.selected_layers.clone();
+        assert!(selected.len() == 1 && selected[0] != LayerId(l) && s.state.selected_props.is_empty(), "{moves_on}");
+        let was = layers(&s);
+        s.execute("edit.cut", json!({})).unwrap();
+        assert_eq!(layers(&s), was.iter().copied().filter(|id| *id != selected[0].0).collect::<Vec<_>>(), "{moves_on}");
+        assert_eq!(s.state.clipboard.iter().map(|l| l.id).collect::<Vec<_>>(), selected, "{moves_on}");
+        s.execute("edit.paste", json!({})).unwrap();
+        assert_eq!(layers(&s).len(), was.len(), "{moves_on}: Paste brings back what Cut took");
+    }
+    // One left over in the state itself (a host may write it) counts for neither.
+    let (mut s, other) = setup();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.state.selected_props = vec![(LayerId(l), prop(&s, l, "transform/opacity").uid)];
+    s.state.selected_layers = vec![LayerId(other)];
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((layers(&s), s.state.clipboard.len(), s.state.value_clipboard.len()), (vec![l], 1, 0));
+    // Nor beside a mask of the layer that is selected: the mask is what is copied and taken.
+    s.execute("edit.undo", json!({})).unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": other, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.state.selected_props = vec![(LayerId(l), prop(&s, l, "transform/opacity").uid), (LayerId(other), mask)];
+    s.state.selected_layers = vec![LayerId(other)];
+    s.state.selected_vertices.clear();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((s.state.contents_clipboard.len(), s.state.value_clipboard.len()), (1, 0));
+    assert_eq!(s.active_comp().unwrap().layer(LayerId(other)).unwrap().masks().unwrap().groups().count(), 0);
+}
+
+/// Properties selected on two layers keep both layers selected, so Copy takes both and Clear refuses
+/// by the name of the first.
+#[test]
+fn a_property_added_on_another_layer_keeps_the_first() {
+    let (mut s, a) = setup();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": "transform/opacity"})).unwrap();
+    s.execute("prop.select", json!({"layer": b, "path": "transform/rotation", "add": true})).unwrap();
+    assert_eq!(s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(), [a, b]);
+    assert_eq!(s.state.selected_props.len(), 2);
+    s.execute("edit.copy", json!({})).unwrap();
+    assert_eq!(s.state.value_clipboard.iter().map(|(path, _)| path.as_str()).collect::<Vec<_>>(), ["transform/opacity", "transform/rotation"]);
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains("Opacity"), "{e}");
+}
+
+/// Points selected by themselves are deleted by Clear and held by no clipboard: Cut copied their
+/// whole layer. With their Mask Path selected Cut takes the path, whose shape Copy takes too.
+#[test]
+fn points_are_not_cut_as_their_layer() {
+    let (mut s, l) = setup();
+    let id = kition_motion_project::LayerId(l);
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "rectangle"})).unwrap()["mask"].as_u64().unwrap();
+    let of = |s: &Session| s.active_comp().unwrap().layer(id).unwrap().props.find_group(mask).unwrap().get("path").unwrap().clone();
+    let points = |s: &Session| match of(s).value {
+        KV::Path(path) => path.vertices.len(),
+        other => panic!("{other:?}"),
+    };
+    let path = of(&s).uid;
+    s.execute("edit.deselectAll", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.state.selected_vertices = vec![VertexRef { layer: id, mask, index: 0 }];
+    let steps = s.history.undo.len();
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains("points") && s.state.clipboard.is_empty(), "{e}");
+    // The path is selected with one of its points deselected again: Copy would take all of it.
+    s.execute("prop.select", json!({"layer": l, "prop": path})).unwrap();
+    s.state.selected_vertices.pop();
+    assert!(s.execute("edit.cut", json!({})).is_err());
+    assert_eq!((points(&s), s.history.undo.len()), (4, steps));
+    s.execute("prop.select", json!({"layer": l, "prop": path})).unwrap();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((points(&s), s.state.value_clipboard.len(), s.state.clipboard.len()), (0, 1, 0));
+}
+
+/// A Cut that is refused after it copied leaves the clipboard as it was.
+#[test]
+fn a_refused_cut_leaves_the_clipboard() {
+    let (mut s, l) = setup();
+    let id = kition_motion_project::LayerId(l);
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+    let e = s.execute("edit.cut", json!({"layers": [l]})).unwrap_err().to_string();
+    assert!(e.contains("lock"), "{e}");
+    assert_eq!((s.state.contents_clipboard.len(), s.state.clipboard.len()), (1, 0));
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": false})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let comp = s.active_comp().unwrap();
+    assert_eq!((comp.layers.len(), comp.layer(id).unwrap().masks().unwrap().groups().count()), (1, 2), "the mask copied before");
+    // A locked layer selected with others stays, so it isn't on the clipboard either.
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+    s.execute("edit.cut", json!({"layers": [l, other]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.id).collect::<Vec<_>>(), [id]);
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), [other]);
+}
+
 /// Cut with a mask selected copied its whole layer and took the mask, so Paste made a second layer.
 /// It copies the mask, and Paste puts it onto the selected layers.
 #[test]
@@ -1094,6 +1213,12 @@ fn a_mask_is_cut_and_pasted_and_not_its_layer() {
     s.execute("edit.copy", json!({})).unwrap();
     s.execute("edit.paste", json!({})).unwrap();
     assert_eq!((masks(&s, l).len(), s.active_comp().unwrap().layers.len()), (2, 2));
+    // Clear takes the copy, which is what is selected, and no point of the mask that was.
+    let copied = path(&masks(&s, l)[0]);
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(masks(&s, l).iter().map(|g| (g.uid, path(g))).collect::<Vec<_>>(), [(mask, copied)]);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(masks(&s, l).len(), 2);
     // A mask cut together with a property that stays would go without having been copied.
     s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
     s.execute("prop.select", json!({"layer": l, "path": "transform/opacity", "add": true})).unwrap();

@@ -55,7 +55,7 @@ mod promo_light;
 mod promo_moves;
 pub(crate) mod promo_text;
 mod prop;
-pub(crate) use prop::key_refs;
+pub(crate) use prop::{key_refs, path_points};
 pub mod controls;
 mod transforms;
 mod video;

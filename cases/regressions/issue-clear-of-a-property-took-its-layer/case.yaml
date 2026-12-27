@@ -2,9 +2,12 @@ format: 1
 id: regressions/issue-clear-of-a-property-took-its-layer
 feature: motion.edit.history
 intent: >-
-  Clear with a property selected that stays with its layer (Opacity, the whole Transform) is refused by the name
-  of the property, as Cut is, and the layer stays. A layer selected by its own name goes, and so does a new
-  layer made while a property of another was selected.
+  Clear with a property selected that stays with its layer (Opacity, the whole Transform) is
+  refused by the name of the property, as Cut is, and the layer stays. A layer selected by its
+  own name goes, and so does a new layer made while a property of another was selected. A
+  property of a layer that a command left out of the selection (Duplicate, Select Next Layer)
+  counts for neither Cut nor Clear, and Cut's copy of the layers is what it took. Properties
+  selected on two layers keep both layers selected.
 layer: gate
 source:
   kind: probe
@@ -14,6 +17,8 @@ input: []
 steps:
   - cargo-test: { package: kition-motion-engine, filter: clear_with_a_property_selected_leaves_its_layer }
   - cargo-test: { package: kition-motion-engine, filter: delete_removes_selected_groups_not_their_layer }
+  - cargo-test: { package: kition-motion-engine, filter: cut_copies_what_it_takes_after_the_selection_moved_on }
+  - cargo-test: { package: kition-motion-engine, filter: a_property_added_on_another_layer_keeps_the_first }
 expected:
   - actual: out:exit
     compare: exit

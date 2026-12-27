@@ -741,7 +741,10 @@ fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
         s.state.selected_vertices.clear();
     }
     if !s.state.selected_layers.contains(&lid) {
-        s.state.selected_layers = vec![lid];
+        if !add {
+            s.state.selected_layers.clear();
+        }
+        s.state.selected_layers.push(lid);
     }
     s.state.selected_props.push((lid, uid));
     // Selecting a mask (or its Mask Path, or a shape's Path) selects all its points, so the
@@ -784,7 +787,7 @@ fn deselect_prop(s: &mut Session, params: &Value) -> Result<Value> {
 
 /// The mask or shape Path item that `uid` (the group, or its Path property) is, with its number
 /// of points at layer time `lt`.
-fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
+pub(crate) fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
     let owner = match l.props.find_group(uid) {
         Some(g) => g,
         None => l.props.parent_of(uid).filter(|g| g.get("path").is_some_and(|p| p.uid == uid))?,
