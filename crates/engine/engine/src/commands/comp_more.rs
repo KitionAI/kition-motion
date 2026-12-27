@@ -82,7 +82,7 @@ fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
     use kition_motion_project::render_queue::{RenderQueueItem, TimeSpan};
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "comp.saveFrameAs")?;
     let mut it = RenderQueueItem::new(0, cid);
     it.settings = s.project.render_presets.default_render_settings(PresetSlot::Still);
     it.settings.time_span = TimeSpan::Custom { start: t, end: t + comp.frame_duration() };
@@ -109,7 +109,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("comp.saveFrameAs", "missing `path` (.png)"))?.to_string();
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "comp.saveFrameAs")?;
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     let bg = comp.background;
     let side = |n: u32| (f64::from(n) * scale).round() as u32;

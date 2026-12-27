@@ -251,8 +251,10 @@ pub struct KeyClip {
     pub layer: LayerId,
     /// Match-id path relative to the layer (`transform/position`), portable between layers.
     pub path: String,
-    /// Times relative to the earliest copied key and velocities, both in composition time.
+    /// Times relative to the earliest copied key, in composition time.
     pub keys: Vec<kition_motion_keyframe::Keyframe>,
+    /// The stretch of the layer they were copied from, whose clock their velocities are in.
+    pub stretch: f64,
 }
 
 /// What is selected in the active composition, as it was when a command began.
@@ -1087,14 +1089,20 @@ impl Session {
         self.state.selected_keys = followed;
     }
 
-    /// Drop selections that no longer exist; after an undo or redo, the keyframe selection first
-    /// follows the keys the step moved ([`Session::follow_selected_keys`]).
+    /// Drop selections that no longer exist, and bring a playhead past the end of its composition to
+    /// the last frame; after an undo or redo, the keyframe selection first follows the keys the step
+    /// moved ([`Session::follow_selected_keys`]).
     pub fn sanitize_state(&mut self) {
         if let Some(before) = self.keys_moved_from.take() {
             self.follow_selected_keys(&before);
         }
         let p = self.project.clone();
         self.state.open_comps.retain(|c| p.comp(*c).is_some());
+        for (id, time) in &mut self.state.times {
+            if let Some(comp) = p.comp(*id) {
+                *time = (*time).min((comp.duration - comp.frame_duration()).max(Tick::ZERO));
+            }
+        }
         if self.state.active_comp.is_some_and(|c| p.comp(c).is_none()) {
             self.state.active_comp = self.state.open_comps.first().copied();
         }

@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-paste-all-or-nothing
+feature: motion.edit.history
+intent: >-
+  Paste adds copied values and keyframes as one step or not at all, adds what was copied last alone,
+  and leaves locked layers as they are.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_refused_paste_of_keys_ }
+  - cargo-test: { package: kition-motion-engine, filter: copying_an_effect_replaces_ }
+  - cargo-test: { package: kition-motion-engine, filter: paste_leaves_locked_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

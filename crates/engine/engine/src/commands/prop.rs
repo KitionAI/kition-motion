@@ -424,7 +424,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
 /// them (agent runs: agents read an effect's group to find its parameters).
 fn get(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, lid) = layer_p(s, p, "prop.get")?;
-    let t = super::tick_p(p, "time", "prop.get")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "prop.get")?;
     let l = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     if find_prop(&l.props, str_p(p, "path").unwrap_or_default()).is_none()
         && let Some((g, path)) = group_ref(l, p)

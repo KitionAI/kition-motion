@@ -64,6 +64,35 @@ fn background_marker_dialog_stores_the_target_time_relative_to_the_layer() {
     assert_eq!(target.layers[0].markers[0].time.seconds(), 1.0);
 }
 
+/// A frame given instead of a time was dropped: the marker went to the playhead, over the one there.
+#[test]
+fn a_layer_marker_at_a_frame_leaves_the_one_at_the_playhead() {
+    let (mut s, comp, layer) = marker_viewers();
+    s.execute_checked("layer.addMarker", json!({"comp": comp, "layers": [layer], "comment": "Here"})).unwrap();
+    let added = s.execute_checked("layer.addMarker", json!({"comp": comp, "layers": [layer], "frame": 30, "comment": "There"})).unwrap();
+    assert_eq!(added["time"], ticks(1.0));
+    let markers = s.execute("marker.list", json!({"comp": comp, "layer": layer})).unwrap();
+    assert_eq!(markers.as_array().unwrap().len(), 2, "{markers}");
+    assert_eq!((&markers[0]["comment"], &markers[0]["time"]), (&json!("There"), &ticks(1.0)));
+    assert_eq!((&markers[1]["comment"], &markers[1]["time"]), (&json!("Here"), &ticks(2.0)));
+}
+
+#[test]
+fn a_marker_is_set_at_a_given_frame() {
+    let (mut s, comp, layer) = marker_viewers();
+    for owner in [json!({"comp": comp}), json!({"comp": comp, "layer": layer})] {
+        let with = |more: serde_json::Value| {
+            let mut params = owner.clone();
+            params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            params
+        };
+        s.execute_checked("marker.set", with(json!({"new": true, "frame": 30}))).unwrap();
+        assert_eq!(s.execute("marker.list", owner.clone()).unwrap()[0]["time"], ticks(1.0), "{owner}");
+        s.execute_checked("marker.set", with(json!({"index": 0, "frame": 45}))).unwrap();
+        assert_eq!(s.execute("marker.list", owner.clone()).unwrap()[0]["time"], ticks(1.5), "{owner}");
+    }
+}
+
 #[test]
 fn marker_convert_lock_protects_the_source() {
     let (mut s, layer) = setup();
@@ -837,6 +866,28 @@ fn remapped_nested_markers_follow_a_freeze() {
     s.execute("time.set", json!({"time": ticks(1.5)})).unwrap();
     s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
     assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the frozen layer showed an earlier marker");
+}
+
+/// A nested composition that keeps its frame rate shows its frame before the frozen time: the
+/// marker is at that frame, and not at the time between two of them.
+#[test]
+fn remapped_nested_markers_follow_a_preserved_frame_rate() {
+    let (mut s, layer) = precomp_with_beats();
+    let beats = s.project.items.iter().find(|(_, item)| item.name == "Beats").map(|(id, _)| id.0).unwrap();
+    s.execute("comp.settings", json!({"comp": beats, "preserveFrameRate": true})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 20})).unwrap();
+    s.execute("time.set", json!({"time": ticks(1.55)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))]);
+}
+
+#[test]
+fn remapped_nested_markers_follow_an_expression() {
+    let (mut s, layer) = precomp_with_beats();
+    s.expr = Some(std::sync::Arc::new(crate::tests_timeline::TestExpressions));
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    s.execute("prop.setExpression", json!({"layer": layer, "path": "timeRemap", "expression": "still"})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the expression stands at 1.5 s");
 }
 
 #[test]

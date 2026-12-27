@@ -342,6 +342,42 @@ fn render_queue_uses_default_folder_bit_depth_names_and_segments() {
     assert_eq!(segs.iter().map(|(_, p)| PathBuf::from(p)).collect::<Vec<_>>(), [PathBuf::from("/o/Main_001.mp4"), PathBuf::from("/o/Main_002.mp4")]);
 }
 
+/// Cut into files, an export samples the composition as it does in one piece: the fields of one
+/// running cadence, held at the end of the range alone.
+#[test]
+fn segments_sample_the_composition_as_one_export_does() {
+    use kition_media_time::{FrameRate, Tick};
+    use kition_motion_project::render_queue::{FieldRender, OutputFormat, Pulldown, RenderQueueItem, TimeSpan};
+    let mut s = session();
+    solid(&mut s, "#ff0000");
+    let comp = s.active_comp().unwrap().clone();
+    let mut item = RenderQueueItem::new(1, s.active_comp_id().unwrap());
+    item.output.format = OutputFormat::PngSequence;
+    s.prefs.export.segment_sequences = true;
+    let thirtieth = |n: i64| FrameRate::FPS_30.tick_of(n);
+    for (files, end, rate, field_render, pulldown) in [
+        (1, thirtieth(30), FrameRate::new(10, 1), FieldRender::UpperFirst, Pulldown::Sswww),
+        (3, thirtieth(30), FrameRate::FPS_29_97, FieldRender::LowerFirst, Pulldown::Wwssw),
+        (1, thirtieth(4), FrameRate::new(10, 1), FieldRender::UpperFirst, Pulldown::Off),
+        (4, thirtieth(31), FrameRate::FPS_24, FieldRender::Off, Pulldown::Off),
+    ] {
+        s.prefs.export.segment_sequence_files = files;
+        item.settings.time_span = TimeSpan::Custom { start: Tick::ZERO, end };
+        item.settings.frame_rate = Some(rate);
+        (item.settings.field_render, item.settings.pulldown) = (field_render, pulldown);
+        let whole: Vec<_> = (0..item.settings.frame_count(&comp)).map(|i| item.settings.sample(&comp, i)).collect();
+        let segments = s.segments(&item, "/o/Main.png");
+        assert!(segments.len() > 1);
+        let cut: Vec<_> =
+            segments.iter().flat_map(|(m, _)| (0..m.settings.frame_count(&comp)).map(|i| m.settings.sample(&comp, i)).collect::<Vec<_>>()).collect();
+        assert_eq!(cut, whole, "{pulldown:?} in files of {files}");
+        // The files share the range between them, up to its end.
+        let spans: Vec<_> = segments.iter().map(|(m, _)| m.settings.span(&comp)).collect();
+        assert!(spans.windows(2).all(|pair| pair[0].1 == pair[1].0), "{spans:?}");
+        assert_eq!((spans[0].0, spans[spans.len() - 1].1), (Tick::ZERO, end));
+    }
+}
+
 #[test]
 fn every_wired_setting_is_live_and_display_only_ones_are_documented() {
     let todo = crate::prefs::todo_keys();

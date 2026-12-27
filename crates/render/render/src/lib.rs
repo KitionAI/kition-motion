@@ -1168,7 +1168,12 @@ impl<'a> Renderer<'a> {
                     let (i, w) = frame_position(lt, nc.frame_rate);
                     if w > 1e-6 {
                         let a = sub.comp_frame(*item, nc.frame_rate.tick_of(i));
-                        let b = sub.comp_frame(*item, nc.frame_rate.tick_of(i + 1));
+                        let next = nc.frame_rate.tick_of(i + 1);
+                        // The last frame has no next one: what lies past the end is not shown.
+                        if !nc.covers(next) {
+                            return Some(Buf { img: a, offset: [0.0; 2], scale: bs });
+                        }
+                        let b = sub.comp_frame(*item, next);
                         return Some(Buf { img: blend_frames(mode, &a, &b, w as f32), offset: [0.0; 2], scale: bs });
                     }
                 }
@@ -1907,7 +1912,9 @@ impl<'a> Renderer<'a> {
         let _ = masks::apply(ctx, layer, &mut foot, self.mask_blur(ctx, layer));
         let mut matte = Image::new(canvas.width, canvas.height);
         self.place(ctx, layer, &foot, &mut matte, BlendMode::Normal, 1.0);
-        self.apply_track_matte(ctx, layer, &mut matte, None);
+        let size = (canvas.width, canvas.height);
+        let matte_3d = if three_d::adv::active(self, ctx) { three_d::adv::matte_image(self, ctx, layer, size) } else { None };
+        self.apply_track_matte(ctx, layer, &mut matte, matte_3d);
         let o = self.roi_offset().map(|(x, y, _, _)| [-x, -y]).unwrap_or([0.0; 2]);
         let mut below = Buf { img: canvas.clone(), offset: o, scale: self.opts.scale };
         // Effects run in the working space, not the linear blending space.
@@ -2279,17 +2286,17 @@ pub fn content_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer) -> Op
 /// than `alpha` opaque, and of a text layer the bounds of the characters whose paint is at least
 /// that.
 pub fn seen_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer, alpha: f64) -> Option<[f64; 4]> {
-    if ctx.opacity(layer) < alpha {
+    let opacity = ctx.opacity(layer);
+    if opacity < alpha {
         return None;
     }
-    let bounds = match &layer.source {
+    let [x0, y0, x1, y1] = match &layer.source {
         LayerSource::Text => kition_motion_path::bounds(&text::seen_paths(ctx, layer, alpha as f32)).map(|r| [r.x0, r.y0, r.x1, r.y1]),
         _ => content_bounds(ctx, layer),
     }?;
-    let Some(mask) = masks::clip_bounds(ctx, layer) else { return Some(bounds) };
-    let [x0, y0, x1, y1] = bounds;
-    let seen = kurbo::Rect::new(x0, y0, x1, y1).intersect(mask);
-    (seen.width() > 0.0 && seen.height() > 0.0).then_some([seen.x0, seen.y0, seen.x1, seen.y1])
+    // What the layer's opacity leaves of the mask's has to be seen.
+    let alpha = if opacity > 0.0 { alpha / opacity } else { alpha };
+    masks::seen_through(ctx, layer, kurbo::Rect::new(x0, y0, x1, y1), alpha).map(|r| [r.x0, r.y0, r.x1, r.y1])
 }
 
 /// A mask/shape path as a kurbo path (for drawing overlays).

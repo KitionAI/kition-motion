@@ -357,15 +357,30 @@ impl Session {
         }
     }
 
-    /// Fold the undo steps recorded since the project was `snap` into one step called `name`
-    /// (commands built from several commands).
-    pub fn collapse_undo(&mut self, name: &str, snap: &Arc<kition_motion_project::Project>) {
-        let h = &mut self.history;
-        let Some(start) = h.undo.iter().rposition(|(_, p)| Arc::ptr_eq(p, snap)) else { return };
-        let first = h.undo[start].1.clone();
-        h.undo.truncate(start);
-        h.undo.push((name.to_string(), first));
-        h.merge_key = None;
+    /// Runs `run`, a command built from several edits and commands, as one undo step called `name`.
+    /// When it fails, the project, the history and the selection are as they were before it.
+    pub(crate) fn one_step<T>(&mut self, name: &str, run: impl FnOnce(&mut Session) -> crate::Result<T>) -> crate::Result<T> {
+        let (project, history, state) = (self.project.clone(), self.history.clone(), self.state.clone());
+        let done = run(self);
+        if Arc::ptr_eq(&self.project, &project) {
+            if done.is_err() {
+                self.state = state;
+            }
+            return done;
+        }
+        // The steps `run` recorded go either way: there can be more of them than Undo keeps, and the
+        // first, which the one step starts from, would be gone.
+        self.history = history;
+        if done.is_err() {
+            self.project = project;
+            self.state = state;
+            self.sanitize_state();
+            self.bump();
+        } else if self.records_steps() {
+            let levels = self.prefs.general.undo_levels.max(1) as usize;
+            self.history.record(name, project, levels);
+        }
+        done
     }
 
     /// Cancel and drop every task (new/open project).

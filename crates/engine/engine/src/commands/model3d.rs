@@ -150,7 +150,7 @@ pub(crate) fn new_model(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let name = str_p(p, "name").unwrap_or(&it.name).to_string();
     let fr = comp.frame_rate;
-    let start = fr.snap_nearest(super::tick_p(p, "time", "layer.newModel")?.unwrap_or(Tick::ZERO));
+    let start = fr.snap_nearest(super::given_time_p(p, fr, "layer.newModel")?.unwrap_or(Tick::ZERO));
     let index = index_p(p, "layer.newModel")?;
     let position = position_p(p, "layer.newModel")?;
     let (id, switched) = s.edit("New 3D Model Layer", None, |proj, st| {

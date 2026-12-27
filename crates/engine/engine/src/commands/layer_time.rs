@@ -158,7 +158,7 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let cti = s.time_of(cid);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let (fd, cdur) = (comp.frame_duration(), comp.duration);
+    let (rate, cdur) = (comp.frame_rate, comp.duration);
     if !comp.layers.iter().filter(|l| ids.contains(&l.id)).any(remappable) {
         return Err(bad("layer.freezeFrame", "freezing needs a footage or composition layer"));
     }
@@ -171,57 +171,59 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
         expr: s.expr.as_deref(),
         footage: Some(s.footage.as_ref()),
     };
-    let now: Vec<(kition_motion_project::LayerId, Tick)> = comp
-        .layers
-        .iter()
-        .filter(|l| ids.contains(&l.id) && remappable(l))
-        .map(|l| {
-            let at = if last { ectx.at(l.out_point - fd) } else { ectx };
-            (l.id, at.source_time(l))
-        })
-        .collect();
+    let mut now: Vec<(LayerId, Tick, Tick, Option<Vec<Keyframe>>)> = Vec::new();
+    for l in comp.layers.iter().filter(|l| ids.contains(&l.id) && remappable(l)) {
+        // The last frame starts before the out point. A frame rate change can leave part of it.
+        let at = if last { rate.snap(l.out_point - Tick(1)).max(l.in_point) } else { cti };
+        // An expression would go on past the frozen frame: what it shows up to there becomes keys.
+        let played = (last && l.props.get("timeRemap").is_some_and(|pr| pr.has_expression())).then(|| {
+            let first = rate.frame_at(l.in_point);
+            let mut frames: Vec<Tick> = (first..rate.frame_at(at)).map(|f| rate.tick_of(f).max(l.in_point)).collect();
+            frames.push(at);
+            let mut keys: Vec<Keyframe> = frames.into_iter().map(|t| Keyframe::new(l.layer_time(t), KV::Time(ectx.at(t).source_time(l)))).collect();
+            // Layer time runs backwards on a reversed layer.
+            keys.sort_by_key(|k| k.time);
+            keys.dedup_by_key(|k| k.time);
+            keys
+        });
+        now.push((l.id, at, ectx.at(at).source_time(l), played));
+    }
     s.edit(if last { "Freeze On Last Frame" } else { "Freeze Frame" }, None, |proj, _| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        for (lid, src) in &now {
-            let Some(l) = comp.layer_mut(*lid) else { continue };
+        for (lid, at, src, played) in now {
+            let Some(l) = comp.layer_mut(lid) else { continue };
             let remapped = l.props.get("timeRemap").is_some();
             if !remapped {
                 l.props.children.insert(0, Node::Prop(remap_prop(&mut Ids(&mut next))));
             }
-            let lt = if last { l.layer_time(l.out_point - fd) } else { l.layer_time(cti) };
+            let lt = l.layer_time(at);
             let lin = l.layer_time(l.in_point);
+            let reversed = l.stretch < 0.0;
             let pr = l.props.get_mut("timeRemap").ok_or(EngineError::NoComp)?;
-            pr.value = KV::Time(*src);
+            pr.value = KV::Time(src);
+            if let Some(e) = &mut pr.expr {
+                e.enabled = false;
+            }
             if last {
-                let end = Keyframe::new(lt, KV::Time(*src));
-                // Only a newly enabled remap needs an identity key at the in point.
-                if !remapped && lt != lin {
-                    pr.keys.push(Keyframe::new(lin, KV::Time(lin)));
-                }
-                if lt < lin {
-                    // On a reversed layer the extension is before the first key in layer
-                    // time. It holds that key while higher times still play backwards.
-                    pr.keys.retain(|key| key.time >= lt);
-                    if pr.keys.first().is_none_or(|key| key.time > lt) {
-                        pr.keys.insert(0, end);
-                    }
-                } else if lt == lin {
-                    pr.keys = vec![end.hold()];
+                if let Some(played) = played {
+                    pr.keys = played;
+                } else if !remapped {
+                    // A newly enabled remap plays as the layer did, from the in point on.
+                    pr.keys = vec![Keyframe::new(lt, KV::Time(src)), Keyframe::new(lin, KV::Time(lin))];
+                    pr.keys.sort_by_key(|k| k.time);
+                    pr.keys.dedup_by_key(|k| k.time);
                 } else {
-                    // Keep the original motion up to the last visible frame, including
-                    // the incoming ease if a key already lands on that frame.
-                    pr.keys.retain(|key| key.time <= lt);
-                    if pr.keys.last().is_none_or(|key| key.time < lt) {
-                        pr.keys.push(end);
-                    }
-                    if let Some(key) = pr.keys.last_mut() {
-                        key.out_interp = kition_motion_keyframe::Interp::Hold;
-                    }
+                    // Keep the motion up to the last visible frame as it was. The extension of a
+                    // reversed layer lies before that frame in layer time, and holds the first key.
+                    kition_motion_keyframe::cut(&mut pr.keys, lt, reversed);
+                }
+                if !reversed && let Some(key) = pr.keys.last_mut() {
+                    key.out_interp = kition_motion_keyframe::Interp::Hold;
                 }
                 l.out_point = cdur;
             } else {
-                pr.keys = vec![Keyframe::new(lt, KV::Time(*src)).hold()];
+                pr.keys = vec![Keyframe::new(lt, KV::Time(src)).hold()];
             }
         }
         proj.next_id = next;

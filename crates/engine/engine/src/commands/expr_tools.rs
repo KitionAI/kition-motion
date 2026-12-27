@@ -84,7 +84,7 @@ fn error_of(cid: ItemId, i: usize, l: &Layer, p: &Property, message: String, dis
 
 fn errors_cmd(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = super::tick_p(p, "time", "expr.errors")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "expr.errors")?;
     let name = s.project.item(cid).map(|i| i.name.clone()).ok_or(EngineError::NoComp)?;
     let list = errors(s, cid, t);
     let text: Vec<String> = list.iter().map(|e| e.describe(&name)).collect();

@@ -404,6 +404,52 @@ fn pasted_rotation_velocity_at_different_stretches() {
     check_pasted_rotation(-0.5, -2.0);
 }
 
+/// Two solids that both play backwards, the first with `keys` on `path` selected.
+fn reversed_pair(path: &str, keys: &[(f64, Value)]) -> (Session, u64, u64) {
+    let (mut s, src) = setup();
+    animate(&mut s, src, path, keys);
+    let dst = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [src, dst]})).unwrap();
+    select_prop_keys(&mut s, src, path);
+    (s, src, dst)
+}
+
+/// Scale's speeds have a sign and Position's do not. Two reversed layers have the same clock, so a
+/// speed pasted from one into the other stays the speed it was.
+#[test]
+fn a_speed_pasted_between_two_reversed_layers_keeps_its_sign() {
+    use kition_media_time::Tick;
+
+    let (mut s, src, dst) = reversed_pair("transform/scale", &[(1.0, json!([0, 0])), (2.0, json!([100, 0]))]);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": [90, 0], "inSpeed": 0, "outInfluence": third, "inInfluence": third})).unwrap();
+    s.execute("keyframe.copy", json!({})).unwrap();
+    s.execute("keyframe.paste", json!({"layers": [dst], "path": "transform/position", "time": 0})).unwrap();
+    let (scale, position) = (prop(&s, src, "transform/scale"), prop(&s, dst, "transform/position"));
+    assert_eq!(position.keys[0].out_ease[0].speed, 90.0);
+    let quarter = |p: &Property| p.value_at(p.keys[0].time + Tick::from_seconds_f64(0.25)).as_vec3()[0];
+    assert!((quarter(&position) - quarter(&scale)).abs() < 1e-6, "{} is not {}", quarter(&position), quarter(&scale));
+}
+
+/// A segment that ends in a Hold side moves; pasted into a layer that plays the other way, it still does.
+#[test]
+fn a_moving_segment_pasted_into_a_reversed_layer_is_not_held() {
+    use kition_media_time::Tick;
+
+    let (mut s, src) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, src, path, &[(0.0, json!(0)), (1.0, json!(100))]);
+    select_prop_keys(&mut s, src, path);
+    s.execute("keyframe.interpolation", json!({"in": "hold", "out": "linear"})).unwrap();
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let dst = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [dst]})).unwrap();
+    s.execute("keyframe.paste", json!({"layers": [dst], "path": path, "time": 0})).unwrap();
+    let pasted = prop(&s, dst, path);
+    let middle = pasted.keys[0].time + Tick::from_seconds_f64(0.5);
+    assert!((pasted.value_at(middle).as_f64() - 50.0).abs() < 1e-6, "held at {:?}", pasted.value_at(middle));
+}
+
 #[test]
 fn time_reverse_keyframes() {
     let (mut s, l) = setup();
@@ -622,6 +668,56 @@ fn separate_dimensions_velocity_after_a_hold() {
     assert_eq!(x.value_at(Tick::from_seconds_f64(0.5)).as_f64(), 0.0);
     assert_eq!(x.value_at(mid).as_f64(), 200.0, "a held jump leaked into the next move");
     assert_eq!(x.keys[1].out_ease[0].speed, 0.0);
+}
+
+/// The same move with automatic easing: an axis would take its speed from the keys around it, and
+/// the held jump is between them.
+#[test]
+fn separate_dimensions_of_automatic_keys_after_a_hold() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([0, 0])), (1.0, json!([200, 50])), (2.0, json!([200, 150]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial": "linear", "interpolation": "autoBezier"})).unwrap();
+    let uid = prop(&s, layer, path).uid;
+    s.execute("keyframe.select", json!({"keys": [{"layer": layer, "prop": uid, "time": 0}]})).unwrap();
+    s.execute("keyframe.interpolation", json!({"out": "hold"})).unwrap();
+    let original = prop(&s, layer, path);
+    assert!(original.keys[1].auto_bezier);
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    for seconds in [0.5, 1.25, 1.5, 1.75] {
+        let expected = original.value_at(at(seconds)).as_vec3();
+        for (d, axis) in ["transform/positionX", "transform/positionY"].into_iter().enumerate() {
+            let value = prop(&s, layer, axis).value_at(at(seconds)).as_f64();
+            assert!((value - expected[d]).abs() < 1e-6, "{axis} at {seconds} s is {value}, not {}", expected[d]);
+        }
+    }
+}
+
+/// A straight path whose first two control points are both on the key still leaves it.
+#[test]
+fn separate_dimensions_where_a_path_starts_with_no_handle() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0.0, json!([0, 50])), (1.0, json!([100, 50]))]);
+    select_prop_keys(&mut s, layer, path);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": 100, "inSpeed": 100, "outInfluence": third, "inInfluence": third})).unwrap();
+    s.execute("keyframe.interpolation", json!({"spatial": "linear"})).unwrap();
+    s.edit("Tangent", None, |project, state| {
+        let comp = project.comp_mut(state.active_comp.unwrap()).unwrap();
+        let position = comp.layer_mut(kition_motion_project::LayerId(layer)).unwrap().props.prop_mut(path).unwrap();
+        position.keys[1].spatial_in = [-100.0, 0.0, 0.0];
+        Ok(())
+    })
+    .unwrap();
+    let original = prop(&s, layer, path);
+    assert!((original.value_at(at(0.5)).as_vec3()[0] - 50.0).abs() < 1e-6);
+    s.execute("prop.separateDimensions", json!({"layer": layer})).unwrap();
+    let x = prop(&s, layer, "transform/positionX").value_at(at(0.5)).as_f64();
+    assert!((x - 50.0).abs() < 1e-6, "{x}");
 }
 
 #[test]
@@ -1107,6 +1203,88 @@ fn freeze_last_preserves_a_previously_frozen_picture() {
 }
 
 #[test]
+fn freeze_last_keeps_the_ease_or_hold_it_cuts() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    for (reversed, held) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (mut s, l) = precomp_setup();
+        // Remapped up to 2 s, and cut between those keys at 1 s.
+        s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+        animate(&mut s, l, "timeRemap", &[(0.0, json!(at(0.5).0)), (2.0, json!(at(3.0).0))]);
+        s.execute("prop.select", json!({"layer": l, "path": "timeRemap"})).unwrap();
+        s.execute(if held { "keyframe.toggleHold" } else { "keyframe.easyEase" }, json!({})).unwrap();
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+        if reversed {
+            s.execute("layer.timeReverse", json!({"layers": [l]})).unwrap();
+        }
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(1.0).0})).unwrap();
+        let shown = |s: &Session, frame: i32| {
+            let comp = s.active_comp().unwrap();
+            let time = at(f64::from(frame) / 30.0);
+            kition_motion_render::EvalCtx::new(&s.project, s.active_comp_id().unwrap(), comp, time).source_time(&comp.layers[0]).seconds()
+        };
+        let before: Vec<f64> = (0..30).map(|frame| shown(&s, frame)).collect();
+        s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+        for (frame, before) in (0..30).zip(&before) {
+            let now = shown(&s, frame);
+            assert!((now - before).abs() < 1e-6, "frame {frame} shows {now}, not {before} (reversed: {reversed}, held: {held})");
+        }
+        for frame in [30, 60, 119] {
+            assert!((shown(&s, frame) - before[29]).abs() < 1e-6, "frame {frame} (reversed: {reversed}, held: {held})");
+        }
+    }
+}
+
+#[test]
+fn freeze_last_holds_the_last_frame_after_a_frame_rate_change() {
+    let (mut s, l) = precomp_setup();
+    let at = kition_media_time::Tick::from_seconds_f64;
+    s.execute("layer.timing", json!({"layers": [l], "outPoint": at(1.6).0})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let last = square_x(&s, 1.5);
+    s.execute("layer.freezeOnLastFrame", json!({"layers": [l]})).unwrap();
+    for t in [1.5, 2.0, 3.5] {
+        assert_eq!(square_x(&s, t), last, "the frame at {t}");
+    }
+}
+
+/// Expressions that answer from the context: `clock` is the composition's time, `still` a second
+/// and a half, and `crowd` turns a layer once the composition has more than two.
+pub(crate) struct TestExpressions;
+impl kition_motion_render::ExprHost for TestExpressions {
+    fn eval(&self, ctx: &kition_motion_render::EvalCtx, _: &kition_motion_project::Layer, prop: &Property, value: &KV) -> Result<KV, String> {
+        match prop.expr.as_ref().map(|e| e.text.as_str()) {
+            Some("clock") => Ok(KV::Time(ctx.time)),
+            Some("still") => Ok(KV::Time(kition_media_time::Tick::from_seconds_f64(1.5))),
+            Some("crowd") => Ok(KV::Scalar(if ctx.comp.layers.len() > 2 { 90.0 } else { 0.0 })),
+            _ => Ok(value.clone()),
+        }
+    }
+}
+
+#[test]
+fn freezing_turns_an_expression_on_time_remap_off() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    for command in ["layer.freezeFrame", "layer.freezeOnLastFrame"] {
+        let (mut s, l) = precomp_setup();
+        s.expr = Some(std::sync::Arc::new(TestExpressions));
+        s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+        s.execute("keyframe.set", json!({"layer": l, "path": "timeRemap", "time": 0, "value": at(3.0).0})).unwrap();
+        s.execute("prop.setExpression", json!({"layer": l, "path": "timeRemap", "expression": "clock"})).unwrap();
+        s.execute("layer.timing", json!({"layers": [l], "outPoint": at(2.0).0})).unwrap();
+        s.execute("time.set", json!({"time": at(1.0).0})).unwrap();
+        let before = [0.0, 0.5, 1.0, 59.0 / 30.0].map(|t| square_x(&s, t));
+        s.execute(command, json!({"layers": [l]})).unwrap();
+        let last = command == "layer.freezeOnLastFrame";
+        let after = [0.0, 0.5, 1.0, 59.0 / 30.0].map(|t| square_x(&s, t));
+        assert_eq!(after, if last { before } else { [before[2]; 4] }, "{command}");
+        if last {
+            assert_eq!(square_x(&s, 3.0), before[3], "the expression went on over the extension");
+        }
+        assert!(!prop(&s, l, "timeRemap").has_expression());
+    }
+}
+
+#[test]
 fn time_reverse_layer_plays_backwards_and_round_trips() {
     let (mut s, l) = precomp_setup();
     let before = s.active_comp().unwrap().layers[0].clone();
@@ -1165,6 +1343,34 @@ fn reversed_slip_reaches_both_source_edges_after_a_trim() {
         |s| assert_eq!(span(s), (frame.tick_of(59), frame.tick_of(0))),
         |s| assert_eq!(span(s), (frame.tick_of(119), frame.tick_of(60))),
     );
+}
+
+/// A new frame rate leaves the trims of a reversed layer between two frames. Slipping it by nothing
+/// moved it, and any slip took its last frame out of the source.
+#[test]
+fn reversed_slip_after_a_new_frame_rate_stays_on_the_source() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, _) = setup();
+    s.execute("comp.settings", json!({"name": "Inner", "frameRate": 10})).unwrap();
+    let inner = s.active_comp_id().unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 10, "duration": at(8.0).0})).unwrap();
+    let id = s.execute("layer.addItem", json!({"source": inner.0, "time": at(0.3).0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [id]})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "outPoint": at(4.1).0})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let layer = |s: &Session| s.active_comp().unwrap().layers[0].clone();
+    let before = layer(&s);
+    assert_eq!((before.in_point, before.out_point, before.stretch), (at(0.3), at(4.1), -1.0));
+    for frames in [0, -1, 1, -20, 20] {
+        s.execute("layer.slip", json!({"layers": [id], "frames": frames})).unwrap();
+        for seconds in [0.5, 4.0] {
+            let source = layer(&s).layer_time(at(seconds));
+            assert!(source >= at(0.0) && source < at(4.0), "{frames} frames put {seconds} s at {} s of the source", source.seconds());
+        }
+        if frames == 0 {
+            assert_eq!(layer(&s), before);
+        }
+    }
 }
 
 #[test]

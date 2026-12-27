@@ -201,7 +201,7 @@ pub fn layered_exr(s: &Session, cid: ItemId, t: Tick, scale: f64) -> Result<(Vec
 fn frame_args(s: &Session, p: &Value, cmd: &str, ext: &str) -> Result<(String, ItemId, Tick, f64)> {
     let path = str_p(p, "path").ok_or_else(|| bad(cmd, format!("missing `path` (.{ext})")))?.to_string();
     let cid = comp_id(s, p)?;
-    let t = super::tick_p(p, "time", cmd)?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, cmd)?;
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     Ok((path, cid, t, scale))
 }

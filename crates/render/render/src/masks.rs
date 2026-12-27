@@ -210,20 +210,40 @@ pub fn shapes(ctx: &EvalCtx, layer: &Layer) -> Vec<kition_motion_effects::MaskSh
     out
 }
 
-/// A conservative limit on visible content for a single hard-edged Add mask, such as an iris.
-/// Open paths do not clip. For other modes, stacks and soft edges keep the full content bounds.
-pub(crate) fn clip_bounds(ctx: &EvalCtx, layer: &Layer) -> Option<kurbo::Rect> {
-    let mut masks = layer.masks()?.groups().filter(|g| g.enabled);
-    let mask = masks.next()?;
-    if masks.next().is_some() || !matches!(mask.kind, GroupKind::Mask { mode: MaskMode::Add, inverted: false, .. }) {
+/// The part of `bounds` that a single Add mask, such as an iris, leaves at least `alpha` opaque, or
+/// `None` when nothing is. The whole of `bounds` for an open path, other modes, several masks and
+/// points of variable feather, and when effects or layer styles after the mask may draw past it.
+pub(crate) fn seen_through(ctx: &EvalCtx, layer: &Layer, bounds: kurbo::Rect, alpha: f64) -> Option<kurbo::Rect> {
+    let mut masks = layer.masks().into_iter().flat_map(|m| m.groups()).filter(|g| g.enabled);
+    let (Some(mask), None) = (masks.next(), masks.next()) else { return Some(bounds) };
+    // Expression controls (an iris keeps its progress in one) draw nothing.
+    let draws = |g: &kition_motion_project::PropGroup| g.enabled && !g.match_id.starts_with("ec.control.");
+    if !matches!(mask.kind, GroupKind::Mask { mode: MaskMode::Add, inverted: false, .. })
+        || layer.switches.effects && layer.effects().is_some_and(|fx| fx.groups().any(draws))
+        || crate::styles::active(ctx, layer)
+    {
+        return Some(bounds);
+    }
+    let Some(Value::Path(path)) = ctx.group_value(layer, mask, "path") else { return Some(bounds) };
+    if !path.closed || !path.feather.is_empty() {
+        return Some(bounds);
+    }
+    let opacity = ctx.f(layer, mask, "opacity", 1.0).max(0.0);
+    let grown = ctx.f(layer, mask, "expansion", 0.0).max(0.0);
+    let edge = kurbo::Shape::bounding_box(&kition_motion_path::to_kurbo(&path)).inflate(grown, grown);
+    // A soft edge spreads the mask out: one much smaller than its feather is nowhere opaque, for
+    // both falloffs cover less than the mask's share of the feather's width each way.
+    let feather = ctx.v2(layer, mask, "feather", [0.0; 2]).map(|f| f.max(0.0));
+    let share = |size: f64, feather: f64| if size < feather { size / feather } else { 1.0 };
+    let most = opacity * share(edge.width(), feather[0]) * share(edge.height(), feather[1]);
+    if most <= 0.0 || most < alpha {
         return None;
     }
-    let Value::Path(path) = ctx.group_value(layer, mask, "path")? else { return None };
-    if !path.closed || !path.feather.is_empty() || ctx.v2(layer, mask, "feather", [0.0; 2]) != [0.0; 2] {
-        return None;
-    }
-    let pad = ctx.f(layer, mask, "expansion", 0.0).max(0.0);
-    Some(kurbo::Shape::bounding_box(&kition_motion_path::to_kurbo(&path)).inflate(pad, pad))
+    // Past the edge the coverage falls from a half: with the Gaussian, whose standard deviation is
+    // half the feather, below `exp(-x^2 / 2) / 2` at `x` deviations, and with the linear ramp sooner.
+    let deviations = if alpha > 0.0 { (2.0 * (0.5 * opacity / alpha).max(1.0).ln()).sqrt() } else { 3.0 };
+    let seen = bounds.intersect(edge.inflate(feather[0] / 2.0 * deviations, feather[1] / 2.0 * deviations));
+    (seen.width() > 0.0 && seen.height() > 0.0).then_some(seen)
 }
 
 /// Apply the layer's masks to its buffer.

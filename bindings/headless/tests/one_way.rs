@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 
 const MANIFEST: &str = include_str!("../../../kit.json");
 const GUIDE: &str = include_str!("../../../agent/guide.md");
+const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
 
 /// `agent.editorOnly`: each key with what an agent uses instead.
 fn closed() -> Vec<(String, String)> {
@@ -178,6 +179,48 @@ async fn comp_settings_answers_reusable_duration_and_frame_rate() {
             assert_eq!(f.inspect().await.0, saved, "writing back {member} changed the composition");
         }
     }
+    f.shutdown().await;
+}
+
+/// A settings answer tells only what the call holds. A name with a new bit depth answered the
+/// duration another writer had just set, though the call neither read nor held it; a duration holds
+/// everything it answers.
+#[tokio::test(flavor = "multi_thread")]
+async fn comp_settings_answers_only_what_it_holds() {
+    let f = Fixture::new(0);
+    let (_, cid, basis) = f.inspect().await;
+    f.colleague(&[("comp.settings", json!({ "duration": 7 * SECOND }))]);
+    let renamed = json!([{ "command": "comp.settings", "params": { "id": item(cid), "name": "Intro", "bitDepth": 16 } }]);
+    let ran = run(&f, &basis, renamed).await.unwrap();
+    assert_eq!(results(&ran)[0].get("duration"), None, "a duration the call does not hold: {ran}");
+
+    let (_, _, basis) = f.inspect().await;
+    f.colleague(&[("comp.settings", json!({ "width": 640 }))]);
+    let longer = json!([{ "command": "comp.settings", "params": { "id": item(cid), "duration": 5 } }]);
+    let refused = run(&f, &basis, longer.clone()).await.unwrap_err();
+    assert_eq!(refused["error"]["code"], "conflict", "the answer tells the width: {refused}");
+    let (_, _, basis) = f.inspect().await;
+    let ran = run(&f, &basis, longer).await.unwrap();
+    assert_eq!((&results(&ran)[0]["width"], &results(&ran)[0]["duration"]), (&json!(640), &json!(5)));
+    f.shutdown().await;
+}
+
+/// A new frame rate alone leaves the duration as it is, between two frames. Written back as
+/// motion_inspect reads it, the duration was cut to whole frames and took the work area along.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_duration_read_after_a_new_frame_rate_writes_back() {
+    let f = Fixture::new(0);
+    let settings = |params: Value| json!([{ "command": "comp.settings", "params": params }]);
+    let (_, cid, basis) = f.inspect().await;
+    let rate = |numerator: u32, denominator: u32| json!({ "numerator": numerator, "denominator": denominator });
+    run(&f, &basis, settings(json!({ "id": item(cid), "duration": 2, "frameRate": rate(24, 1) }))).await.unwrap();
+    let (_, _, basis) = f.inspect().await;
+    let ran = run(&f, &basis, settings(json!({ "id": item(cid), "frameRate": rate(30000, 1001) }))).await.unwrap();
+    assert_eq!(results(&ran)[0], json!({ "frameRate": rate(30000, 1001) }));
+    let (saved, _, basis) = f.inspect().await;
+    assert_eq!(saved["duration"], 2);
+    run(&f, &basis, settings(json!({ "id": item(cid), "duration": saved["duration"] }))).await.unwrap();
+    assert_eq!(f.inspect().await.0, saved, "writing back the duration changed the composition");
     f.shutdown().await;
 }
 

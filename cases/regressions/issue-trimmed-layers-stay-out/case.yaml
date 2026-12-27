@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-trimmed-layers-stay-out
+feature: motion.comp.settings
+intent: >-
+  After Trim Comp to Work Area a playhead past the new end is on the last frame, and the
+  layers outside are not mixed into the last frame, nor heard, where the composition is nested.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: trim_work_area_keeps_the_playhead_ }
+  - cargo-test: { package: kition-motion-engine, filter: a_layer_left_out_by_a_trim_ }
+  - cargo-test: { package: kition-motion-render, filter: a_layer_outside_a_nested_comp_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

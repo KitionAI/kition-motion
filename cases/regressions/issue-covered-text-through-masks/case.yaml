@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-covered-text-through-masks
+feature: motion.agent.design
+intent: >-
+  The design check's covered text looks at a masked layer as it is drawn: an effect after the mask
+  covers past it, a mask too transparent to see neither covers text nor counts as covered text, and
+  a closed iris with a soft edge covers nothing.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: design_check, filter: an_effect_after_a_mask_ }
+  - cargo-test: { package: kition-motion-kit, test: design_check, filter: a_transparent_mask_ }
+  - cargo-test: { package: kition-motion-kit, test: design_check, filter: a_closed_iris_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -560,6 +560,92 @@ fn effect_parameter_clipboard_values_and_keys() {
     assert_eq!(layer(&s, b).props.prop(path).unwrap().keys[0].value, KV::Scalar(25.0));
 }
 
+/// Copies the value of the first Gaussian Blur and the keys of the second.
+fn copy_blur_value_and_keys(s: &mut Session) {
+    let source = solid(s, "#ff0000");
+    for _ in 0..2 {
+        s.execute("effect.apply", json!({"layers": [source], "effect": "ec.blur.gaussian"})).unwrap();
+    }
+    s.execute("prop.set", json!({"layer": source, "path": "effects/#1/blurriness", "value": 12})).unwrap();
+    s.execute("prop.addKey", json!({"layer": source, "path": "effects/#2/blurriness", "time": 0, "value": 25})).unwrap();
+    s.execute("prop.select", json!({"layer": source, "path": "effects/#1/blurriness"})).unwrap();
+    s.execute("prop.select", json!({"layer": source, "path": "effects/#2/blurriness", "add": true})).unwrap();
+    assert_eq!(s.execute("edit.copy", json!({})).unwrap(), json!({"keys": 1, "values": 1}));
+}
+
+/// Copied values and keys are pasted together or not at all, with no step to undo left behind.
+#[test]
+fn a_refused_paste_of_keys_leaves_the_copied_values_out() {
+    let mut s = comp();
+    copy_blur_value_and_keys(&mut s);
+    let target = solid(&mut s, "#00ff00");
+    s.execute("effect.apply", json!({"layers": [target], "effect": "ec.blur.gaussian"})).unwrap();
+    s.execute("layer.select", json!({"layers": [target]})).unwrap();
+    let before = s.project.clone();
+    let undo = s.history.undo.len();
+    assert!(s.execute("edit.paste", json!({})).is_err(), "there is no second Gaussian Blur for the keys");
+    assert_eq!(s.project, before);
+    assert_eq!(s.history.undo.len(), undo);
+
+    s.execute("effect.apply", json!({"layers": [target], "effect": "ec.blur.gaussian"})).unwrap();
+    let before = s.project.clone();
+    s.execute("layer.select", json!({"layers": [target]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let pasted = layer(&s, target);
+    assert_eq!(pasted.props.prop("effects/#1/blurriness").unwrap().value, KV::Scalar(12.0));
+    assert_eq!(pasted.props.prop("effects/#2/blurriness").unwrap().keys[0].value, KV::Scalar(25.0));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project, before, "the values and the keys are one step");
+}
+
+/// Effects copied after a property are what Paste adds.
+#[test]
+fn copying_an_effect_replaces_a_copied_value() {
+    let mut s = comp();
+    let source = solid(&mut s, "#ff0000");
+    s.execute("effect.apply", json!({"layers": [source], "effect": "ec.blur.gaussian"})).unwrap();
+    s.execute("prop.select", json!({"layer": source, "path": "transform/rotation"})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    let blur = layer(&s, source).effects().unwrap().children[0].uid();
+    s.execute("effect.copy", json!({"layer": source, "effect": blur})).unwrap();
+    let target = solid(&mut s, "#00ff00");
+    s.execute("layer.select", json!({"layers": [target]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    assert_eq!(layer(&s, target).effects().unwrap().children.len(), 1);
+}
+
+/// Values, keys and expressions all leave a locked layer alone and refuse when nothing else is selected.
+#[test]
+fn paste_leaves_locked_layers_alone() {
+    for kind in ["value", "keys", "expression"] {
+        let mut s = comp();
+        let source = solid(&mut s, "#ff0000");
+        let (locked, free) = (solid(&mut s, "#00ff00"), solid(&mut s, "#0000ff"));
+        match kind {
+            "value" => s.execute("prop.set", json!({"layer": source, "path": "transform/rotation", "value": 0.5})),
+            "keys" => s.execute("prop.addKey", json!({"layer": source, "path": "transform/rotation", "time": 0, "value": 0.5})),
+            _ => s.execute("prop.setExpression", json!({"layer": source, "path": "transform/rotation", "expression": "time"})),
+        }
+        .unwrap();
+        s.execute("prop.select", json!({"layer": source, "path": "transform/rotation"})).unwrap();
+        s.execute(if kind == "expression" { "edit.copyExpressionOnly" } else { "edit.copy" }, json!({})).unwrap();
+        s.execute("layer.setSwitch", json!({"layers": [locked], "switch": "locked", "value": true})).unwrap();
+        let before = layer(&s, locked);
+        s.state.selected_layers = vec![kition_motion_project::LayerId(locked), kition_motion_project::LayerId(free)];
+        s.execute("edit.paste", json!({})).unwrap();
+        assert_eq!(layer(&s, locked), before, "{kind}");
+        let pasted = layer(&s, free).props.prop("transform/rotation").unwrap().clone();
+        assert!(pasted.value == KV::Scalar(0.5) || !pasted.keys.is_empty() || pasted.expr.is_some(), "{kind}");
+
+        s.state.selected_layers = vec![kition_motion_project::LayerId(locked)];
+        s.state.selected_props.clear();
+        let project = s.project.clone();
+        let refused = s.execute("edit.paste", json!({})).unwrap_err().to_string();
+        assert!(refused.contains("locked"), "{kind}: {refused}");
+        assert_eq!(s.project, project, "{kind}");
+    }
+}
+
 #[test]
 fn lift_and_extract_work_area() {
     let mut s = comp();
@@ -623,6 +709,39 @@ fn trim_work_area_keeps_layers_before_the_start() {
 fn trim_work_area_keeps_layers_after_the_end() {
     check_trim_outside(7.0, 8.0);
     check_trim_outside(5.0, 6.0);
+}
+
+/// A playhead past the new end goes to the last frame.
+#[test]
+fn trim_work_area_keeps_the_playhead_inside() {
+    let at = Tick::from_seconds_f64;
+    for (before, after) in [(1.0, at(1.0)), (4.5, at(3.0) - at(1.0 / 30.0)), (8.0, at(3.0) - at(1.0 / 30.0))] {
+        let mut s = comp();
+        s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+        s.execute("time.set", json!({"time": at(before).0})).unwrap();
+        s.execute("comp.trimToWorkArea", json!({})).unwrap();
+        assert_eq!(s.time(), after, "from {before} s");
+    }
+}
+
+/// Between the last frame and the end there is no next frame to mix in: a layer the trim left out
+/// starts there.
+#[test]
+fn a_layer_left_out_by_a_trim_is_not_mixed_into_the_last_frame() {
+    let at = Tick::from_seconds_f64;
+    let mut s = comp();
+    let inner = s.active_comp_id().unwrap();
+    let red = solid(&mut s, "#ff0000");
+    s.execute("layer.timing", json!({"layers": [red], "inPoint": at(5.0).0, "outPoint": at(6.0).0})).unwrap();
+    s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 640, "height": 360, "frameRate": 60, "duration": at(4.0).0})).unwrap();
+    let nested = s.execute("layer.addItem", json!({"source": inner.0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.frameBlending", json!({"layers": [nested], "mode": "frameMix"})).unwrap();
+    s.execute("comp.setSwitch", json!({"switch": "frameBlending", "value": true})).unwrap();
+    let outer = s.active_comp().unwrap();
+    let last = kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), outer.frame_rate.tick_of(179), 1.0);
+    assert_eq!(last.get(320, 180), [0.0; 4]);
 }
 
 /// A project saved with an inverted work area (by an older build) is edited without a panic:
@@ -1464,6 +1583,78 @@ fn retained_tail_after_lifting_the_work_area() {
 fn retained_tail_after_extracting_the_work_area() {
     check_retained_tail("edit.extractWorkArea", 4.0);
     check_retained_tail("edit.extractWorkArea", 3.0);
+}
+
+/// A parent and a matte wholly inside the work area go: both pieces of the fill lose the links
+/// alike, and stay where they are, as when the two are deleted.
+#[test]
+fn cutting_the_work_area_unlinks_what_it_removes() {
+    let at = |t: f64| Tick::from_seconds_f64(t).0;
+    for command in ["edit.liftWorkArea", "edit.extractWorkArea"] {
+        let mut s = comp();
+        let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [40, 30, 0]})).unwrap();
+        let matte = solid(&mut s, "#ffffff");
+        let fill = solid(&mut s, "#0000ff");
+        s.execute("layer.timing", json!({"layers": [parent, matte], "inPoint": at(2.0), "outPoint": at(4.0)})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [fill], "parent": parent, "compensate": false})).unwrap();
+        s.execute("prop.set", json!({"layer": fill, "path": "transform/position", "value": [100, 50, 0]})).unwrap();
+        s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+        s.execute("comp.workArea", json!({"start": at(2.0), "end": at(4.0)})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [fill], "parent": null})).unwrap();
+        let from = position(&s, fill);
+        assert!(s.undo());
+
+        s.execute(command, json!({"layers": [parent, matte, fill]})).unwrap();
+        let layers = &s.active_comp().unwrap().layers;
+        assert_eq!(layers.len(), 2);
+        for l in layers {
+            assert_eq!((l.parent, l.track_matte), (None, None), "{command}: `{}` keeps a link to a removed layer", l.name);
+            assert_eq!(position(&s, l.id.0), from, "{command}");
+        }
+        assert!(s.undo());
+        assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+    }
+}
+
+fn position(s: &Session, id: u64) -> [f64; 3] {
+    layer(s, id).transform().unwrap().get("position").unwrap().value.as_vec3()
+}
+
+#[test]
+fn cutting_other_layers_keeps_a_link_to_a_missing_layer() {
+    let mut s = comp();
+    let other = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    let at = |t: f64| Tick::from_seconds_f64(t).0;
+    s.execute("layer.timing", json!({"layers": [fill], "inPoint": at(3.0)})).unwrap();
+    // As a damaged file stores it.
+    let missing = Some(kition_motion_project::TrackMatte { layer: kition_motion_project::LayerId(9999), kind: Default::default() });
+    let cid = s.active_comp_id().unwrap();
+    s.edit("damage", None, |p, _| {
+        p.comp_mut(cid).unwrap().layer_mut(kition_motion_project::LayerId(fill)).unwrap().track_matte = missing;
+        Ok(())
+    })
+    .unwrap();
+    s.execute("time.set", json!({"time": at(2.0)})).unwrap();
+    s.execute("edit.splitLayer", json!({"layers": [other, fill]})).unwrap();
+    assert_eq!(layer(&s, fill).track_matte, missing);
+}
+
+#[test]
+fn split_leaves_locked_layers_and_the_links_to_them() {
+    let mut s = comp();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [matte], "switch": "locked", "value": true})).unwrap();
+    s.execute("time.set", json!({"time": Tick::from_seconds_f64(2.0).0})).unwrap();
+    let tail = s.execute("edit.splitLayer", json!({"layers": [matte, fill]})).unwrap();
+    assert_eq!(tail.as_array().unwrap().len(), 1, "the locked layer was cut");
+    let tail = layer(&s, tail[0].as_u64().unwrap());
+    assert_eq!(tail.track_matte.unwrap().layer.0, matte);
+    let error = s.execute("edit.splitLayer", json!({"layers": [matte]})).unwrap_err().to_string();
+    assert!(error.contains("locked"), "{error}");
 }
 
 #[test]

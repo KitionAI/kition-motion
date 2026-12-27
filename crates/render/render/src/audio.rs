@@ -204,8 +204,11 @@ impl MixEnv<'_> {
         mix.next = Some(s0 + frames as i64);
         // One that is only seen silences the others too.
         let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(self.project, l)));
+        // Trimmed to its work area, a comp keeps the layers it leaves out before its start or after
+        // its end. Nested in a longer one they are not heard there, as they are not seen.
+        let left_out = |l: &Layer| self.depth > 0 && (l.out_point <= Tick::ZERO || l.in_point >= comp.duration);
         for l in &comp.layers {
-            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 {
+            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 || left_out(l) {
                 continue;
             }
             // Sample range of the block that falls inside the layer's [in, out).
@@ -600,5 +603,28 @@ mod tests {
         // second half (≥ 1 s): a + b
         let i = 700 * 2;
         assert!((m[i] - 0.375).abs() < 1e-3 && (m[i + 1] + 0.25).abs() < 1e-3, "{} {}", m[i], m[i + 1]);
+    }
+
+    /// Layers wholly outside a nested comp, as a trim to the work area leaves them, are not heard
+    /// where a longer comp plays on.
+    #[test]
+    fn a_layer_outside_a_nested_comp_is_not_heard() {
+        let at = Tick::from_seconds_f64;
+        for (from, to) in [(5.0, 6.0), (3.0, 4.0), (-2.0, 0.0)] {
+            let (mut p, fid) = with_a_tone();
+            let mut inner = Comp::new(64, 64, FrameRate::new(25, 1), at(3.0));
+            let mut tone = build::layer(&mut p, &inner, "Tone", LayerSource::Footage { item: fid }, (0, 0), None);
+            (tone.start_time, tone.in_point, tone.out_point) = (at(from), at(from), at(to));
+            inner.layers = vec![tone];
+            let inner = p.add_item("Inner", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(inner.into()));
+            let mut outer = Comp::new(64, 64, FrameRate::new(25, 1), at(10.0));
+            let mut nested = build::layer(&mut p, &outer, "Nested", LayerSource::Comp { item: inner }, (64, 64), None);
+            // Its start is a second into the outer comp, where the inner one's time is not yet 0.
+            (nested.start_time, nested.in_point, nested.out_point) = (at(1.0), Tick::ZERO, at(10.0));
+            outer.layers = vec![nested];
+            let outer = p.add_item("Outer", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(outer.into()));
+            let heard = mix_comp(&p, &Dc, None, outer, Tick::ZERO, 10_000, 1000);
+            assert!(heard.iter().all(|sample| *sample == 0.0), "a layer from {from} s to {to} s");
+        }
     }
 }

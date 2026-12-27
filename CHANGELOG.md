@@ -50,6 +50,32 @@
   layer parented in a composition that is not open is placed by that composition's current time, not the open one's.
 - A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
   their old direction and length, so the layer left its way between two keys.
+- An adjustment layer can take a 3D cube or model as its track matte. Its effects did not show at all.
+- An export cut into several files has the same frames as one file. With fields or 3:2 pulldown the frames at each
+  join could repeat.
+- After Trim Comp to Work Area the playhead is inside the composition, and the layers outside the work area are not
+  heard, or blended into the last frame, where the composition is nested in a longer one.
+- Nested markers follow an expression on Time Remap, and a nested composition that preserves its frame rate.
+- Slip Edit keeps a reversed layer on its source after a change of the composition's frame rate. A slip by zero
+  frames could move it.
+- layer.addMarker, marker.set and the other commands that take a time of a composition also take a `frame`. It was
+  ignored, and a layer marker given a frame replaced the one at the playhead.
+- Separate Dimensions keeps the movement of automatic keyframes next to a Hold. The layer could still leave its path
+  sideways.
+- Reversing keyframes, or pasting them into a reversed layer, no longer freezes the movement into a Hold keyframe.
+  Speeds pasted between two reversed layers keep their direction.
+- Pasting property values together with keyframes either adds both or changes nothing. Paste leaves locked layers
+  alone, and adds only what was copied last.
+- comp.settings answers an agent with the settings it was given, and with all of them for a duration. Writing back
+  the duration read after a change of the frame rate leaves the composition as it is.
+- The design check for covered text takes a mask's opacity and soft edge into account, and no longer misses text
+  covered by a glow or fill that reaches past the layer's mask.
+- Lift and Extract Work Area remove a parent or track matte as Clear does: its children stay in place, and both
+  pieces of a cut layer lose the matte. One piece kept a link to the removed layer. Split Layer skips locked layers.
+- When Scene Edit Detection cannot pre-compose one of the scenes, the layer stays in one piece. It was left
+  split, with some of the scenes pre-composed.
+- Freeze on Last Frame keeps the easing or Hold it cuts through, and freezes the last frame that shows after a
+  change of the frame rate. An expression on Time Remap stops at the frozen frame instead of playing on.
 - Deleting a parent layer's source in the Project panel keeps its children in place, just as deleting the layer in the
   Timeline does. The children used to jump to their parent-relative coordinates. When a rotated or skewed
   parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and

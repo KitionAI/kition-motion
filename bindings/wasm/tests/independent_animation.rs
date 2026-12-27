@@ -436,11 +436,11 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "marker.convert",
-        "path=layer-to-comp; resolves=layer owner,index or at lookup; reads=source complete marker/times,layer start/stretch,comp markers times/order; holds=source marker content/place,source timing,destination insertion order; checks=has_comp,marker exists,markers_locked not checked; writes=remove source layer marker,append clone to comp with converted time,sort comp markers; source=commands/markers.rs:convert,find_index,to_comp_time",
+        "path=layer-to-comp; resolves=layer owner,index or at lookup; reads=source complete marker/times,layer start/stretch,comp markers times/order; holds=source marker content/place,source timing,destination insertion order; checks=has_comp,marker exists,source !markers_locked; writes=remove source layer marker,append clone to comp with converted time,sort comp markers; source=commands/markers.rs:convert,find_index,to_comp_time",
     ),
     (
         "marker.convert",
-        "path=comp-to-layer; resolves=comp owner,index/at,toLayer explicit id/index/name else existing selected_layers; reads=editor selected_layers,source full marker/times,comp frame_rate for at,each target layer start/stretch/markers ordering; holds=source marker content/place,target identities/timing,destination insertion membership; checks=has_comp,nonempty target layers,markers_locked not checked; writes=remove comp marker,append clone at mapped layer time to each target,sort each; source=commands/markers.rs:convert,find_index",
+        "path=comp-to-layer; resolves=comp owner,index/at,toLayer explicit id/index/name else existing selected_layers; reads=editor selected_layers,source full marker/times,comp frame_rate for at,each target layer start/stretch/markers ordering; holds=source marker content/place,target identities/timing,destination insertion membership; checks=has_comp,nonempty target layers,every target !markers_locked; writes=remove comp marker,append clone at mapped layer time to each target,sort each; source=commands/markers.rs:convert,find_index",
     ),
     (
         "layer.updateMarkersFromSource",

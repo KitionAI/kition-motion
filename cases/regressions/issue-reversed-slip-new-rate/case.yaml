@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-reversed-slip-new-rate
+feature: motion.layer.create
+intent: >-
+  After a change of the frame rate, a trimmed reversed layer slipped by nothing stays where it is, and
+  any slip keeps its first and last frames on the source.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: reversed_slip_after_a_new_frame_rate_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

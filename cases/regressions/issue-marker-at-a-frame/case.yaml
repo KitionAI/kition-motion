@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-marker-at-a-frame
+feature: motion.markers.layer
+intent: >-
+  A marker given a frame is placed at that frame of its composition, on a layer and on the
+  composition, new or moved, and leaves a marker at the playhead alone.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_layer_marker_at_a_frame_ }
+  - cargo-test: { package: kition-motion-engine, filter: a_marker_is_set_at_a_given_frame }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

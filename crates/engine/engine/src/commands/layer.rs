@@ -296,7 +296,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
         ItemKind::Footage(f) if f.kind == kition_motion_project::FootageKind::Model => {
             return super::model3d::new_model(
                 s,
-                &serde_json::json!({"comp": cid.0, "source": item.0, "time": p.get("time"), "index": p.get("index"), "position": p.get("position")}),
+                &serde_json::json!({"comp": cid.0, "source": item.0, "time": p.get("time"), "frame": p.get("frame"), "index": p.get("index"), "position": p.get("position")}),
             );
         }
         ItemKind::Footage(f) => (LayerSource::Footage { item }, (f.width, f.height), Some(f.duration)),
@@ -308,7 +308,7 @@ fn add_item(s: &mut Session, p: &Value) -> Result<Value> {
     let fr = comp.frame_rate;
     // Settings ▸ General ▸ Create Layers at Composition Start Time (off: at the current time).
     let default_start = if s.prefs.general.create_layers_at_comp_start || s.active_comp_id() != Some(cid) { Tick::ZERO } else { s.time() };
-    let start = fr.snap_nearest(super::tick_p(p, "time", "layer.addItem")?.unwrap_or(default_start));
+    let start = fr.snap_nearest(super::given_time_p(p, fr, "layer.addItem")?.unwrap_or(default_start));
     let id = s.edit("Add Footage to Comp", None, |proj, st| {
         let mut l = build::layer(proj, &comp, &it.name, src, size, dur);
         l.start_time = start;
@@ -821,10 +821,15 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
 /// Children left behind when the layers in `gone` disappear, parted from their parents where they are. A Project
 /// deletion can affect several compositions, each parked at its own time.
 pub(super) fn orphan_fixes(s: &Session, cid: ItemId, gone: &[LayerId], cmd: &str) -> Result<Vec<ParentFix>> {
+    orphan_fixes_at(s, cid, gone, s.time_of(cid), cmd)
+}
+
+/// [`orphan_fixes`] that keep the children where they are at `time`.
+pub(super) fn orphan_fixes_at(s: &Session, cid: ItemId, gone: &[LayerId], time: Tick, cmd: &str) -> Result<Vec<ParentFix>> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ids: Vec<_> = comp.layers.iter().filter(|l| !gone.contains(&l.id) && l.parent.is_some_and(|p| gone.contains(&p))).map(|l| l.id).collect();
     let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`), or delete it too";
-    parent_fixes(s, cid, &ids, None, s.time_of(cid), (cmd, instead))
+    parent_fixes(s, cid, &ids, None, time, (cmd, instead))
 }
 
 /// A parent change retains 2D transforms and the world-space anchor of 3D AV layers. Position is
@@ -1106,16 +1111,17 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let Some(dur) = dur else { continue };
         let (a, b) = (l.comp_time(Tick::ZERO), l.comp_time(dur));
-        // Source time runs from zero (included) to duration (excluded). Reversing
-        // maps that range to (b, a]. Use the first comp frame after each boundary
-        // to express it as [lo, hi), even when stretch puts b between frames.
-        let (lo, hi) = if l.stretch < 0.0 {
-            let after = |t| fr.tick_of(fr.frame_at(t) + 1);
-            (after(b), after(a))
+        let (min_d, max_d) = if l.stretch < 0.0 {
+            // Source time runs from zero (included) to the duration (excluded). Played backwards,
+            // the last comp frame shown is the one that must not come before the source's start and
+            // the first one must stay before its end. They need not be the in and out points: a new
+            // frame rate leaves those between two frames.
+            let next = |t| fr.frame_at(t) + i64::from(fr.tick_of(fr.frame_at(t)) < t);
+            let (first, last) = (fr.tick_of(next(l.in_point)), fr.tick_of(next(l.out_point) - 1));
+            (fr.tick_of(next(last - a)), fr.tick_of(next(first - b) - 1))
         } else {
-            (a, b)
+            (l.out_point - b, l.in_point - a)
         };
-        let (min_d, max_d) = (l.out_point - hi, l.in_point - lo);
         if min_d > max_d {
             continue;
         }

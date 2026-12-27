@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-separated-automatic-keys
+feature: motion.keys.properties
+intent: >-
+  Separate Dimensions keeps the movement of keys with automatic easing after a Hold, and of a straight
+  path whose first control points lie on its key.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: separate_dimensions_of_automatic_ }
+  - cargo-test: { package: kition-motion-engine, filter: separate_dimensions_where_a_path_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

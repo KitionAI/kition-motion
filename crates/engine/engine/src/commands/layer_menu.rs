@@ -553,7 +553,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad("layer.addMarker", "no layer"));
     }
-    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or_else(|| s.time_of(cid));
+    let t = super::time_p(s, p, cid, "layer.addMarker")?;
     let comment = str_p(p, "comment").unwrap_or_default().to_string();
     let added = s.edit("Add Marker", None, |proj, _| {
         let mut added = vec![];

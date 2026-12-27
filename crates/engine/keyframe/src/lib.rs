@@ -140,7 +140,7 @@ impl Keyframe {
     }
     /// Mirror the handles in time. Value slopes change sign. Motion paths and
     /// morphs use the speed of progress from the new start to the new end.
-    pub fn reverse_sides(&mut self, spatial: bool) {
+    fn reverse_sides(&mut self, spatial: bool) {
         std::mem::swap(&mut self.in_interp, &mut self.out_interp);
         std::mem::swap(&mut self.in_ease, &mut self.out_ease);
         std::mem::swap(&mut self.spatial_in, &mut self.spatial_out);
@@ -355,8 +355,8 @@ pub fn spatial_tangents(keys: &[Keyframe], i: usize) -> ([f64; 3], [f64; 3]) {
 
 /// Spatial tangents of key `i` as motion-path handles: [`spatial_tangents`], with a side that
 /// has none but a neighbour (a key whose stored tangents are zero, as on a straight path) pointing
-/// where the path leaves the key, toward the segment's next control point, a third of the way to
-/// the neighbouring key. The target app shows Bezier handles there to drag the path into a curve.
+/// where the path leaves the key, toward the segment's next control point that is not on the key, a
+/// third of the way to the neighbouring key. The target app shows Bezier handles there to drag the path into a curve.
 pub fn spatial_handles(keys: &[Keyframe], i: usize) -> ([f64; 3], [f64; 3]) {
     let (mut tin, mut tout) = spatial_tangents(keys, i);
     let Some(p) = keys.get(i).map(|k| v3(&k.value)) else { return (tin, tout) };
@@ -365,10 +365,11 @@ pub fn spatial_handles(keys: &[Keyframe], i: usize) -> ([f64; 3], [f64; 3]) {
         let q = v3(&keys.get(j)?.value);
         let (jin, jout) = spatial_tangents(keys, j);
         let t = if after { jin } else { jout };
-        let d = [q[0] + t[0] - p[0], q[1] + t[1] - p[1], q[2] + t[2] - p[2]];
-        let dl = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-        let len = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2)).sqrt() / 3.0;
-        (dl > 1e-9).then(|| d.map(|v| v * len / dl))
+        let size = |d: [f64; 3]| (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        let chord = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+        let control = [chord[0] + t[0], chord[1] + t[1], chord[2] + t[2]];
+        let d = [control, chord].into_iter().find(|d| size(*d) > 1e-9)?;
+        Some(d.map(|v| v * size(chord) / 3.0 / size(d)))
     };
     let none = |t: [f64; 3]| t == [0.0; 3];
     if none(tout)
@@ -504,6 +505,20 @@ pub fn retime_roving(keys: &mut [Keyframe], spatial: bool) -> bool {
     changed
 }
 
+/// Mirror in time the handles of a run of keys, given in the order they had. A segment is held by
+/// the key it starts from alone, and an incoming Hold ends a segment that moves as a linear side
+/// ends it; swapped to the other side, that Hold would stop the segment, so it becomes linear.
+pub fn reverse_handles(keys: &mut [Keyframe], spatial: bool) {
+    for i in 0..keys.len() {
+        // The first key's segment is not in the run: held on both sides, the key holds.
+        let held = keys[i.saturating_sub(1)].out_interp == Interp::Hold;
+        if keys[i].in_interp == Interp::Hold && !held {
+            keys[i].in_interp = Interp::Linear;
+        }
+    }
+    keys.iter_mut().for_each(|k| k.reverse_sides(spatial));
+}
+
 /// Reverse a run of keys in time within `[first, last]` (Time-Reverse Keyframes): key `i` moves
 /// to `first + last - t` and in/out sides swap.
 pub fn time_reverse(keys: &mut [Keyframe], spatial: bool) {
@@ -512,8 +527,8 @@ pub fn time_reverse(keys: &mut [Keyframe], spatial: bool) {
         // Imported Tick values may span i64's full range; keep the intermediate exact.
         let reversed = i128::from(first.0) + i128::from(last.0) - i128::from(k.time.0);
         k.time = Tick(reversed.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64);
-        k.reverse_sides(spatial);
     }
+    reverse_handles(keys, spatial);
     keys.reverse();
 }
 
@@ -683,6 +698,83 @@ pub fn scalar_sum(curves: &[(f64, &[Keyframe])]) -> Option<Vec<Keyframe>> {
         }
     }
     Some(sum)
+}
+
+/// Cut a value curve at `t`: drop the keys after it, or those before it when `after`, and leave a
+/// key at the cut. What is left evaluates as it did, for an eased segment is cut along its curve
+/// and a held one keeps its value. Not for motion paths, whose keys follow the path's length.
+pub fn cut(keys: &mut Vec<Keyframe>, t: Tick, after: bool) {
+    let Some(value) = evaluate(keys, t, false) else { return };
+    let next = keys.partition_point(|k| k.time <= t);
+    // The key at the cut, or the segment `a` to `b` it falls in.
+    let at = next.checked_sub(1).filter(|&i| keys[i].time == t);
+    let inside = next.checked_sub(1).filter(|_| at.is_none() && next < keys.len()).map(|a| (a, next));
+    // An automatic side reads its slope off both neighbours, and one of them may go.
+    for i in at.into_iter().chain(inside.into_iter().flat_map(|(a, b)| [a, b])) {
+        fix_auto_ease(keys, i);
+    }
+    let mut end = Keyframe::new(t, value);
+    if let Some((a, b)) = inside {
+        let eased = keys[a].out_interp == Interp::Bezier || keys[b].in_interp == Interp::Bezier;
+        if keys[a].out_interp == Interp::Hold || !keys[a].value.interpolates() {
+            end.out_interp = Interp::Hold;
+        } else if eased && keys[a].value.dims() > 0 {
+            let halves: Vec<[[Ease; 2]; 2]> = (0..keys[a].value.dims()).map(|d| cut_ease(keys, a, d, t)).collect();
+            let side = |half: usize, side: usize| halves.iter().map(|h| h[half][side]).collect::<Vec<_>>();
+            if after {
+                (end.out_interp, end.out_ease) = (Interp::Bezier, side(1, 0));
+                (keys[b].in_interp, keys[b].in_ease) = (Interp::Bezier, side(1, 1));
+            } else {
+                (keys[a].out_interp, keys[a].out_ease) = (Interp::Bezier, side(0, 0));
+                (end.in_interp, end.in_ease) = (Interp::Bezier, side(0, 1));
+            }
+        }
+    }
+    keys.retain(|k| if after { k.time >= t } else { k.time <= t });
+    if inside.is_some() || keys.is_empty() {
+        keys.insert(if after { 0 } else { keys.len() }, end);
+    }
+}
+
+/// Write an automatic key's eases down as they evaluate.
+fn fix_auto_ease(keys: &mut [Keyframe], i: usize) {
+    if !keys[i].auto_bezier {
+        return;
+    }
+    let of = |out| (0..keys[i].value.dims().max(1)).map(|d| effective_ease(keys, i, d, false, out)).collect::<Vec<_>>();
+    let (in_ease, out_ease) = (of(false), of(true));
+    (keys[i].in_ease, keys[i].out_ease) = (in_ease, out_ease);
+    keys[i].auto_bezier = false;
+}
+
+/// The outgoing and incoming eases of both parts of segment `i` to `i + 1`, cut at `t`, for one
+/// dimension (de Casteljau in time and value).
+fn cut_ease(keys: &[Keyframe], i: usize, d: usize, t: Tick) -> [[Ease; 2]; 2] {
+    let (a, b) = (&keys[i], &keys[i + 1]);
+    let dur = (secs(b.time) - secs(a.time)).max(1e-12);
+    let x = ((secs(t) - secs(a.time)) / dur).clamp(0.0, 1.0);
+    let of = |k: &Keyframe| k.value.components().get(d).copied().unwrap_or(0.0);
+    let (va, vb) = (of(a), of(b));
+    let linear = Ease { speed: (vb - va) / dur, influence: 1.0 / 3.0 };
+    let eo = if a.out_interp == Interp::Bezier { effective_ease(keys, i, d, false, true) } else { linear };
+    let ei = if b.in_interp == Interp::Bezier { effective_ease(keys, i + 1, d, false, false) } else { linear };
+    let (i0, i1) = (eo.influence.clamp(0.0, 1.0), ei.influence.clamp(0.0, 1.0));
+    let p = [[0.0, va], [i0, va + eo.speed * i0 * dur], [1.0 - i1, vb - ei.speed * i1 * dur], [1.0, vb]];
+    let u = solve_u(p[0][0], p[1][0], p[2][0], p[3][0], x);
+    let mid = |a: [f64; 2], b: [f64; 2]| [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    let q = [mid(p[0], p[1]), mid(p[1], p[2]), mid(p[2], p[3])];
+    let r = [mid(q[0], q[1]), mid(q[1], q[2])];
+    let s = mid(r[0], r[1]);
+    // A handle is stored by its share of the segment and its slope.
+    let handle = |from: [f64; 2], to: [f64; 2], length: f64| {
+        let dx = to[0] - from[0];
+        if dx > 1e-12 && length > 1e-12 {
+            Ease { speed: (to[1] - from[1]) / (dx * dur), influence: (dx / length).min(1.0) }
+        } else {
+            Ease { speed: 0.0, influence: 0.0 }
+        }
+    };
+    [[handle(p[0], q[0], x), handle(r[0], s, x)], [handle(s, r[1], 1.0 - x), handle(q[2], p[3], 1.0 - x)]]
 }
 
 /// Numeric velocity (units/s per dimension) at `t` by central difference.
@@ -1126,6 +1218,35 @@ mod tests {
     }
 
     #[test]
+    fn a_cut_curve_evaluates_as_before() {
+        let key = |time, value| Keyframe::new(s(time), Value::Scalar(value));
+        let mut eased = vec![key(0.0, 0.0), key(2.0, 2.0).eased(), key(5.0, -1.0), key(6.0, 4.0)];
+        eased[0].out_interp = Interp::Bezier;
+        eased[0].out_ease = vec![Ease { speed: 3.0, influence: 0.6 }];
+        eased[2].auto_bezier = true;
+        eased[2].in_interp = Interp::Bezier;
+        eased[2].out_interp = Interp::Bezier;
+        let mut held = eased.clone();
+        held[1].out_interp = Interp::Hold;
+        for keys in [&eased, &held] {
+            // Inside each segment, on a key, and outside the keys.
+            for at in [-1.0, 0.7, 2.0, 3.1, 4.9, 5.0, 5.4, 7.0] {
+                for after in [false, true] {
+                    let mut left = keys.clone();
+                    cut(&mut left, s(at), after);
+                    for step in 0..=60 {
+                        let t = f64::from(step) / 60.0;
+                        let t = if after { at + (7.5 - at) * t } else { -1.5 + (at + 1.5) * t };
+                        let value = |keys: &[Keyframe]| evaluate(keys, s(t), false).unwrap().as_f64();
+                        assert!((value(&left) - value(keys)).abs() < 1e-6, "cut at {at} ({after}), {t}: {} not {}", value(&left), value(keys));
+                    }
+                    assert!(left.iter().all(|k| if after { k.time >= s(at) } else { k.time <= s(at) }));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn side_ease_reports_linear_and_eased_sides() {
         let keys = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)), Keyframe::new(s(2.0), Value::Scalar(100.0)).eased()];
         let out = side_ease(&keys, 0, 0, false, true).unwrap();
@@ -1147,6 +1268,24 @@ mod tests {
         assert_eq!(keys.iter().map(|k| k.time.seconds().round() as i64).collect::<Vec<_>>(), vec![1, 3, 4]);
         assert_eq!(keys[0].value, Value::Scalar(10.0));
         assert_eq!(keys[2].in_interp, Interp::Hold);
+    }
+
+    /// A Hold on the side where a moving segment ends does not hold it, before or after the reversal.
+    #[test]
+    fn a_reversed_segment_that_moved_still_moves() {
+        let moving = vec![
+            Keyframe::new(s(0.0), Value::Scalar(0.0)),
+            Keyframe::new(s(1.0), Value::Scalar(100.0)).hold(),
+            Keyframe::new(s(2.0), Value::Scalar(40.0)),
+        ];
+        let mut reversed = moving.clone();
+        time_reverse(&mut reversed, false);
+        assert_eq!(evaluate(&moving, s(0.5), false), Some(Value::Scalar(50.0)));
+        assert_eq!(evaluate(&reversed, s(1.5), false), Some(Value::Scalar(50.0)));
+        // Keys that hold on both sides still hold.
+        let mut held = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)).hold(), Keyframe::new(s(1.0), Value::Scalar(100.0)).hold()];
+        time_reverse(&mut held, false);
+        assert_eq!(evaluate(&held, s(0.5), false), Some(Value::Scalar(100.0)));
     }
 
     proptest::proptest! {

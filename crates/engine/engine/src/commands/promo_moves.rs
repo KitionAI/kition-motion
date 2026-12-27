@@ -121,7 +121,7 @@ fn seed_p(p: &Value, cmd: &str) -> Result<u64> {
 fn shake(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "layer.shake";
     let (cid, lid, cam) = target(s, p, C)?;
-    let hit_at = super::tick_p(p, "time", C)?.unwrap_or_else(|| s.time_of(cid));
+    let hit_at = super::time_p(s, p, cid, C)?;
     let hit = hit_at.seconds();
     let amp = pos(p, "amplitude", 14.0, C)?;
     let rot = pos(p, "rotation", 1.5, C)?;
