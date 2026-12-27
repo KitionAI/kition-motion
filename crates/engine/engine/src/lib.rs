@@ -837,7 +837,8 @@ impl Session {
     /// Runs `run` as command `id` runs: only the outermost command is replicated (a command that
     /// runs others, `engine.batch`, a grouped step, is one change); what changed outside any
     /// command since the last one (a finished job, a host's direct write) is replicated first, as
-    /// its own change. In a native build a panicking command answers an error ([`guard`]).
+    /// its own change. In a native build a panicking command answers an error ([`guard`]). One whose
+    /// change the KDM state refused in a project edited live answers why, and has changed nothing.
     fn replicated<T>(&mut self, id: &str, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let outer = self.bridge.depth == 0;
         if outer {
@@ -849,6 +850,9 @@ impl Session {
         self.bridge.depth = self.bridge.depth.saturating_sub(1);
         if let Some(mark) = mark {
             self.sync_kdm_after_command(mark);
+            if let Some(why) = self.bridge.refused.take() {
+                return r.and(Err(EngineError::Other(why)));
+            }
         }
         r
     }

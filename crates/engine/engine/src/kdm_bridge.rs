@@ -26,6 +26,11 @@
 //! changed the project after it: then it is refused, with the reason, and stays
 //! ([`Session::step_refused`]).
 //!
+//! **A write the KDM state refuses.** The project leaves the KDM state and goes on without it
+//! ([`Session::kdm_resets`]); a step someone else changed the project after is refused from then on,
+//! for its snapshot lacks their change. Edited live, where others go on with the KDM state, the change
+//! is taken back instead and the command that made it is refused ([`Session::give_up_change`]).
+//!
 //! **Edited live, the server's word bounds a step.** What it accepts at once is one undo step of the
 //! KDM state, which each entry's count follows ([`crate::History::accepted`]).
 //!
@@ -84,6 +89,9 @@ pub struct Bridge {
     pub(crate) synced: Arc<Project>,
     pub(crate) resets: u64,
     pub(crate) live: bool,
+    /// Why a change was taken back ([`Session::give_up_change`]), until the command that made it
+    /// answers it, or a message says it.
+    pub(crate) refused: Option<String>,
     /// Who the running command acts for (`None`: [`local_person`]).
     pub(crate) origin: Option<Origin>,
     /// Whose gesture the KDM state's undo group was last opened for.
@@ -115,6 +123,7 @@ impl Bridge {
             synced: project,
             resets: 0,
             live: false,
+            refused: None,
             origin: None,
             grouped: None,
             depth: 0,
@@ -151,7 +160,7 @@ impl Session {
 
     /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo (a project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history; the next request for the KDM state makes a fresh one of the same document: its id
+    /// history what no one else changed it after; the next request for the KDM state makes a fresh one of the same document: its id
     /// and comment threads stay, its objects have new ids and its changes start anew, so a host
     /// stores its full [`Session::snapshot`] again. Hosts watch this.
     pub fn kdm_resets(&self) -> u64 {
@@ -711,6 +720,10 @@ impl Session {
             self.record_jump();
         }
         self.flush_kdm();
+        // No command made it that could answer it.
+        if let Some(message) = self.bridge.refused.take() {
+            self.events.push(Event::Toast { message, error: true });
+        }
     }
 
     /// Writes whatever the project changed since [`Session::synced`] as one transaction, added to
@@ -820,7 +833,8 @@ impl Session {
     /// Writes `after` as one transaction on top of the KDM state, and answers the undo steps that
     /// took. Without a KDM state there is nothing to write (a host that later asks for one gets it
     /// made from the project as it is by then). A refused write leaves the project exactly as it
-    /// is and drops the KDM state ([`Session::detach_kdm`]).
+    /// is and drops the KDM state ([`Session::detach_kdm`]); edited live it is taken back
+    /// ([`Session::give_up_change`]).
     fn record_kdm(&mut self, origin: &Origin, after: &Arc<Project>) -> u32 {
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else {
             self.bridge.synced = after.clone();
@@ -836,6 +850,10 @@ impl Session {
                 }
                 steps
             }
+            Err(error) if self.bridge.live => {
+                self.give_up_change(format!("the project can't hold this change: {error}"));
+                0
+            }
             Err(_) => {
                 self.detach_kdm();
                 0
@@ -843,9 +861,24 @@ impl Session {
         }
     }
 
-    /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]). Every history
-    /// step's KDM state undo-step count goes with it: those steps were the dropped KDM state's.
-    /// Its comment threads are kept for the KDM state, or the file, made next.
+    /// The KDM state refused what the project changed since [`Bridge::synced`]. In a project edited
+    /// live it is taken back, project and history, and the command that made it is refused with
+    /// `why` ([`Session::replicated`]): others go on with the KDM state, and a project that left it
+    /// would hold what they never get.
+    fn give_up_change(&mut self, why: String) {
+        let synced = self.bridge.synced.clone();
+        self.history.not_made(&synced);
+        self.project = synced;
+        self.open_or_close_kdm_group(false);
+        self.sanitize_state();
+        self.bump();
+        self.settle_saved();
+        self.bridge.refused = Some(why);
+    }
+
+    /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]). The KDM state
+    /// undo-step count of every step of both histories goes with it: those steps were the dropped
+    /// KDM state's. Its comment threads are kept for the KDM state, or the file, made next.
     fn detach_kdm(&mut self) {
         self.bridge.live = false;
         if let Some(left) = self.bridge.kdm_state.take() {
@@ -854,8 +887,8 @@ impl Session {
         self.bridge.resets = self.bridge.resets.saturating_add(1);
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
-        self.bridge.clean = true;
-        self.history.kdm = KdmSteps::default();
+        self.histories().into_iter().for_each(|(_, history)| history.leave_steps());
+        self.bridge.clean = !self.history.has_old();
     }
 
     /// Undoes (or redoes) `steps` KDM state transactions and makes the result the project, in
@@ -943,8 +976,8 @@ impl Session {
     }
 
     /// Why the next undo (`undo`) or redo cannot be made, when it cannot: the KDM state no longer
-    /// holds the step, and making the project what it was before (or after) it would also take
-    /// back what someone else changed since. The step stays where it is.
+    /// holds the step, or there is none, and making the project what it was before (or after) it
+    /// would also take back what someone else changed since. The step stays where it is.
     pub fn step_refused(&mut self, undo: bool) -> Option<String> {
         let line = if undo { &self.history.undo } else { &self.history.redo };
         if self.bridge.live || line.is_empty() {
@@ -952,15 +985,16 @@ impl Session {
         }
         // A change not replicated yet is the top step's: what the KDM state holds counts it.
         self.flush_kdm();
-        let kdm = self.kdm()?;
         let (what, done, line) = if undo { ("undo", "undone", &self.history.undo) } else { ("redo", "redone", &self.history.redo) };
         let (label, state) = line.last()?;
-        let (steps, held) = if undo {
-            (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
-        } else {
-            (self.history.kdm.redo_steps(state), kdm.kdm_state().redo_depth(self.history_scope))
-        };
-        let lost = usize::try_from(steps).is_ok_and(|steps| steps > held);
+        let lost = self.kdm().is_none_or(|kdm| {
+            let (steps, held) = if undo {
+                (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
+            } else {
+                (self.history.kdm.redo_steps(state), kdm.kdm_state().redo_depth(self.history_scope))
+            };
+            usize::try_from(steps).is_ok_and(|steps| steps > held)
+        });
         (lost && self.history.is_old(state)).then(|| {
             format!("cannot {what} {label}: it can't be {done} by itself any more, and changes others have made since would be lost with it")
         })

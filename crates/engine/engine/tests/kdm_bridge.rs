@@ -1097,8 +1097,14 @@ fn a_write_the_kdm_state_refuses_resets_it_and_a_fresh_one_is_made_on_request() 
     assert_same(&mut s, &mut b, "a peer joins the fresh KDM state");
 }
 
-/// Nests `layer`'s properties past what a KDM state holds.
+/// Nests `layer`'s properties past what a KDM state holds, and has it written.
 fn nest_too_deep(s: &mut Session, layer: u64) {
+    nest(s, layer).unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
+}
+
+/// The edit of [`nest_too_deep`] by itself.
+fn nest(s: &mut Session, layer: u64) -> kition_motion_engine::Result<()> {
     s.edit("Deep", None, |p, _| {
         let cid = *p.comps().next().unwrap().0;
         let l = p.comp_mut(cid).unwrap().layer_mut(LayerId(layer)).unwrap();
@@ -1111,8 +1117,77 @@ fn nest_too_deep(s: &mut Session, layer: u64) {
         l.props.children.push(kition_motion_project::Node::Group(deep));
         Ok(())
     })
-    .unwrap();
-    s.execute("time.set", json!({"time": 0})).unwrap();
+}
+
+/// A project that left its KDM state keeps the snapshots its steps go by. The agent's lacks what the
+/// person changed since, and its Undo took that back with the step; so did the person's of what the
+/// agent changed, on the KDM state made next. Each is refused, and a step no one came after goes.
+// regressions/issue-refused-write-in-anothers-undo
+#[test]
+fn a_step_others_came_after_is_refused_once_the_project_left_its_kdm_state() {
+    let agent = Origin::agent("test");
+    for made_again in [false, true] {
+        let mut s = new_session();
+        let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+        s.execute("layer.rename", json!({"layer": blue, "name": "Mine"})).unwrap();
+        s.execute_as("layer.rename", json!({"layer": red, "name": "Agent"}), &agent).unwrap();
+        s.execute("layer.rename", json!({"layer": green, "name": "Person"})).unwrap();
+        nest_too_deep(&mut s, red);
+        assert!(s.kdm().is_none() && s.undo());
+        if made_again {
+            s.ensure_kdm().unwrap();
+        }
+        let refused = |s: &mut Session, by: &Origin| {
+            let (project, line) = (s.project.clone(), s.history.undo.len());
+            let why = s.execute_as("edit.undo", json!({}), by).unwrap_err().to_string();
+            assert!(why.contains("changes others have made since"), "{made_again}: {why}");
+            assert!(Arc::ptr_eq(&project, &s.project) && s.history.undo.len() == line);
+        };
+        refused(&mut s, &agent);
+        assert_eq!(names(&s), ["Agent", "Person", "Mine"]);
+        assert!(s.undo());
+        refused(&mut s, &kition_motion_engine::kdm_bridge::local_person());
+        assert_eq!(names(&s), ["Agent", "Green", "Mine"]);
+        assert!(s.ensure_kdm().is_some() && holds(&s));
+    }
+}
+
+/// A change the KDM state refuses is not made in a project edited live: the command says why, and the
+/// project, its history and what waits for the server are as they were. The project left the KDM state
+/// the others go on with, and the agent's Undo took what the person had changed since.
+// regressions/issue-refused-write-in-anothers-undo
+#[test]
+fn a_change_the_kdm_state_refuses_is_not_made_while_edited_live() {
+    let agent = Origin::agent("test");
+    let mut live = Live::new();
+    let (red, green) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"));
+    let s = &mut live.mine;
+    s.execute_as("layer.rename", json!({"layer": red, "name": "Agent"}), &agent).unwrap();
+    for name in ["Person", "Undone"] {
+        s.execute("layer.rename", json!({"layer": green, "name": name})).unwrap();
+    }
+    assert!(s.undo());
+    let line = |s: &Session| (s.history.undo.len(), s.history.redo.len(), s.history.branches.len());
+    let (project, was, version) = (s.project.clone(), line(s), s.version().unwrap());
+    s.drain_events();
+    let why = s.run_as("prop.set", &kition_motion_engine::kdm_bridge::local_person(), |s| nest(s, red)).unwrap_err().to_string();
+    assert!(why.contains("can't hold this change"), "{why}");
+    let told = |e: &Event| matches!(e, Event::Toast { message, error: true } if message.contains("can't hold this change"));
+    assert!(!s.drain_events().iter().any(told), "the command said it");
+    // One made outside any command is said when it is written.
+    nest_too_deep(s, red);
+    assert!(s.drain_events().iter().any(told));
+    assert!(Arc::ptr_eq(&project, &s.project) && s.kdm().is_some());
+    assert_eq!((line(s), s.version().unwrap(), s.kdm_resets()), (was, version, 0));
+
+    assert!(s.redo());
+    assert_eq!(names(s), ["Agent", "Undone", "Blue"]);
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!(names(s), ["Red", "Undone", "Blue"]);
+    assert!(holds(s));
+    let waits = Live::waiting(&mut live.mine);
+    live.accept(waits);
+    assert_eq!(names(&live.theirs), ["Red", "Undone", "Blue"], "the others hold the same");
 }
 
 /// A project that left its KDM state is the document it was: a file written before there is a new

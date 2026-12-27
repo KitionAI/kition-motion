@@ -491,6 +491,30 @@ impl History {
         }
     }
 
+    /// The steps of the entries are none of the KDM state's from here on: it is gone, or the working
+    /// line is another. One that someone else's change came after is lost, and refused
+    /// ([`Session::step_refused`]); any other goes by its snapshot.
+    pub(crate) fn leave_steps(&mut self) {
+        let old = |line: &[(String, Arc<Project>)]| {
+            line.iter().filter(|(_, state)| self.is_old(state)).map(|(_, state)| (Arc::downgrade(state), KdmSteps::LOST)).collect()
+        };
+        self.kdm = KdmSteps { undo: old(&self.undo), redo: old(&self.redo), ..Default::default() };
+    }
+
+    /// What was changed since the project was `state` was not made: the step it began is gone, and the
+    /// undone ones it had made a branch of are the next to redo again.
+    pub(crate) fn not_made(&mut self, state: &Arc<Project>) {
+        if let Some(at) = self.undo.iter().position(|(_, before)| Arc::ptr_eq(before, state)) {
+            self.undo.truncate(at);
+        }
+        if self.redo.is_empty()
+            && let Some(at) = self.branches.iter().rposition(|branch| Arc::ptr_eq(&branch.parent, state))
+        {
+            self.redo = self.branches.remove(at).steps.into_iter().rev().collect();
+        }
+        self.merge_key = None;
+    }
+
     /// Where the undo line stands now, for [`History::pushed_since`].
     pub(crate) fn mark(&self) -> HistoryMark {
         HistoryMark { undo: self.undo.iter().map(|(_, p)| p.clone()).collect() }
@@ -661,12 +685,8 @@ impl Session {
         self.history.branches = branches;
         self.history.merge_key = None;
         // The working line is a new one: none of its steps is one of the KDM state's, and the jump
-        // itself is replicated as one change (`kdm_bridge`). One that others' changes came after is
-        // refused from here on ([`Session::step_refused`]).
-        let old = |line: &[(String, Arc<Project>)]| {
-            line.iter().filter(|(_, state)| self.history.is_old(state)).map(|(_, state)| (Arc::downgrade(state), KdmSteps::LOST)).collect()
-        };
-        self.history.kdm = KdmSteps { undo: old(&self.history.undo), redo: old(&self.history.redo), ..Default::default() };
+        // itself is replicated as one change (`kdm_bridge`).
+        self.history.leave_steps();
         self.history.jumped = true;
         self.sanitize_state();
         self.bump();
