@@ -23,9 +23,12 @@
   take, and one selected with others on another layer leaves the first layer selected. Cut copied the property and took
   the layer.
 - Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went.
-- Giving a layer a turned parent, taking it away or deleting it is refused, with the layer's name, when the layer's
-  separate Position dimensions have keys at different times, for its movement would be lost. The layer stood still, or
-  moved elsewhere.
+- Giving a layer a turned parent, taking it away or deleting it keeps what the layer's separate Position dimensions do
+  between their keys. It is refused, with the layer's name, when they have keys at different times or are eased in ways
+  that cannot be added up, for its movement would be lost. The layer stood still, or moved elsewhere.
+- A layer is not given a parent that is scaled to zero at the current time, nor taken from one, by deleting it either:
+  the keys of its Position all became one place.
+- A turned layer keeps its angle when it gets a mirrored parent or leaves it.
 - A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
   their old direction and length, so the layer left its way between two keys.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was

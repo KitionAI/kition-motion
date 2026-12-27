@@ -2,9 +2,11 @@ format: 1
 id: regressions/issue-parent-lost-separated-movement
 feature: motion.layer.basics
 intent: >-
-  Giving a layer a parent, taking it away or deleting it is refused, with the layer's name, when the parent
-  turns or skews it and its separated Position dimensions have keys at different times, as pre-composing is.
-  With keys at the same times, without compensation, or deleted with its parent, the layer is taken as before.
+  Giving a layer a parent, taking it away or deleting it is refused, with the layer's name, when
+  the parent turns or skews it and its separated Position dimensions have keys at different
+  times, as pre-composing is. With keys at the same times the layer moves as before between them
+  too, whatever their easing, or is refused when no keys can say that movement; a dimension that
+  stands still is no reason to refuse. The refusal names a way out that keeps every key.
 layer: gate
 source:
   kind: probe
@@ -13,6 +15,9 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-motion-engine, filter: another_parent_refuses_to_lose_a_separated_movement }
+  - cargo-test: { package: kition-motion-engine, filter: a_separated_movement_is_the_same_between_the_keys }
+  - cargo-test: { package: kition-motion-engine, filter: a_still_separated_dimension_is_no_reason_to_refuse }
+  - cargo-test: { package: kition-motion-keyframe, filter: scalar_sum_is_the_sum_between_the_keys }
 expected:
   - actual: out:exit
     compare: exit

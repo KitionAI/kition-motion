@@ -903,7 +903,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets a mask's `mode` (Add, Subtract, Intersect…) and `inverted` on `layer`, picking the mask by 1-based index, uid or name (`mask`). Fails when the layer has no masks; add one with layer.addMask."
         }
         "layer.setParent" => {
-            "Parents `layers` (default selected) to `parent` (a layer, or null to unparent) so they follow its transform. By default their transforms are compensated so nothing moves now (`compensate: false` to keep raw values); refused when that would lose the movement of separate Position dimensions. Cycles are refused."
+            "Parents `layers` (default selected) to `parent` (a layer, or null to unparent) so they follow its transform. By default their transforms are compensated so nothing moves now (`compensate: false` to keep raw values); refused when that would lose the movement of separate Position dimensions, or when a parent is scaled to zero at the current time. Cycles are refused."
         }
         "layer.setSwitch" => {
             "Sets or toggles a layer switch on `layers`: `switch` video, audio, solo, locked, shy, collapse, quality, effects, frameBlending, motionBlur, adjustment, threeD, guide or preserveTransparency; `value` true/false, omitted to toggle."

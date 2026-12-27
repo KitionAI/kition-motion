@@ -2,10 +2,11 @@
 
 use kition_media_time::Tick;
 use kition_motion_color::{BlendMode, Label};
-use kition_motion_keyframe::{Justify, TextDoc, Value as KV};
+use kition_motion_keyframe::{Justify, Keyframe, TextDoc, Value as KV};
 use kition_motion_project::build::{self, Ids};
 use kition_motion_project::{
-    Comp, FrameBlend, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, MaskMode, MatteKind, Project, PropGroup, Quality, Solid, TrackMatte,
+    Comp, FrameBlend, GroupKind, ItemId, ItemKind, Layer, LayerId, LayerSource, MaskMode, MatteKind, Project, PropGroup, Property, Quality, Solid,
+    TrackMatte,
 };
 use serde_json::{Value, json};
 
@@ -597,6 +598,8 @@ pub(crate) struct ParentFix {
     m: kition_motion_geom::Mat3,
     /// Added to Rotation.
     rotation: f64,
+    /// Multiplies Rotation first: -1 where the new space mirrors the old one, which turns the other way.
+    turn: f64,
     /// Multiply Scale.
     scale: [f64; 2],
     /// 3D AV layers retain their world-space anchor, including Z.
@@ -606,26 +609,86 @@ pub(crate) struct ParentFix {
 }
 
 impl ParentFix {
-    /// Whether the new space turns or shears one of the layer's separated Position dimensions into
-    /// another whose keys are at other times: [`Self::apply`] writes each dimension at its own
-    /// keys, so the movement between them would be lost.
-    fn loses_keys(&self, l: &Layer) -> bool {
-        let Some(tr) = l.props.sub("transform").filter(|tr| tr.get("positionX").is_some()) else { return false };
-        let of = |name| tr.get(name).map(|pr| pr.keys.iter().map(|key| key.time).collect::<Vec<_>>()).unwrap_or_default();
-        let times = ["positionX", "positionY", "positionZ"].map(of);
+    /// A place of the old space in the new one.
+    fn moved(&self, p: [f64; 3]) -> [f64; 3] {
+        match &self.position_3d {
+            Some(m) => {
+                let q = m.apply(kition_motion_geom::Vec3::from(p));
+                [q.x, q.y, q.z]
+            }
+            None => {
+                let q = self.m.apply(kition_motion_geom::vec2(p[0], p[1]));
+                [q.x, q.y, p[2]]
+            }
+        }
+    }
+
+    /// The layer's separate Position dimensions in the new space, each with the keys of the one that
+    /// moves into it (of several, their sum). `Err`: why no keys give the same movement.
+    fn dimensions(&self, tr: &PropGroup) -> std::result::Result<Vec<Property>, &'static str> {
+        let axes = ["positionX", "positionY", "positionZ"].map(|name| tr.get(name));
+        let place = |t: Tick| self.moved(axes.map(|pr| pr.map_or(0.0, |pr| pr.value_at(t).as_f64())));
         let into = |to: usize, from: usize| match &self.position_3d {
             Some(m) => m.0[to][from],
             None if to < 2 && from < 2 => self.m.0[to][from],
-            None => 0.0,
+            None => f64::from(u8::from(to == from)),
         };
-        let axes = [0, 1, 2];
-        let most = axes.iter().flat_map(|to| axes.map(|from| into(*to, from).abs())).fold(0.0, f64::max);
-        axes.iter().any(|to| axes.iter().any(|from| to != from && into(*to, *from).abs() > most * 1e-9 && times[*to] != times[*from]))
+        let most = (0..9).map(|i| into(i / 3, i % 3).abs()).fold(0.0, f64::max);
+        let mut out = vec![];
+        for (to, own) in axes.iter().enumerate() {
+            let Some(own) = own else { continue };
+            // A dimension that stands still only shifts the others.
+            let moving: Vec<(f64, &[Keyframe])> = axes
+                .iter()
+                .enumerate()
+                .filter_map(|(from, pr)| Some((into(to, from), (*pr)?.keys.as_slice())))
+                .filter(|(share, keys)| share.abs() > most * 1e-9 && kition_motion_keyframe::scalar_changes(keys))
+                .collect();
+            let times = |keys: &[Keyframe]| keys.iter().map(|key| key.time).collect::<Vec<_>>();
+            if moving.iter().any(|(_, keys)| times(keys) != times(&own.keys)) {
+                return Err("have keys at different times");
+            }
+            let mut pr = (*own).clone();
+            if moving.is_empty() {
+                for key in &mut pr.keys {
+                    key.roving = false;
+                    for ease in key.in_ease.iter_mut().chain(&mut key.out_ease) {
+                        ease.speed = 0.0;
+                    }
+                }
+            } else {
+                let mut keys = kition_motion_keyframe::scalar_sum(&moving).ok_or("are eased in different ways")?;
+                for (key, own) in keys.iter_mut().zip(&pr.keys) {
+                    key.label = own.label;
+                }
+                pr.keys = keys;
+            }
+            // (Without keys nothing moves into it, so any time will do.)
+            pr.value = KV::Scalar(place(Tick::ZERO)[to]);
+            for key in &mut pr.keys {
+                key.value = KV::Scalar(place(key.time)[to]);
+            }
+            out.push(pr);
+        }
+        Ok(out)
+    }
+
+    /// Why the layer's movement would not be the same in the new space.
+    fn loses(&self, l: &Layer) -> Option<&'static str> {
+        let tr = l.props.sub("transform").filter(|tr| tr.get("positionX").is_some())?;
+        self.dimensions(tr).err()
     }
 
     /// Re-express the layer's Position, Rotation and Scale (every key) in the new parent's space.
     pub fn apply(&self, l: &mut Layer) {
         let Some(tr) = l.props.sub_mut("transform") else { return };
+        // (Refused before, where it cannot be done: [`parent_fixes`].)
+        let separate = tr.get("positionX").is_some();
+        for moved in self.dimensions(tr).unwrap_or_default() {
+            if let Some(pr) = tr.get_mut(&moved.match_id) {
+                *pr = moved;
+            }
+        }
         if let Some(m) = self.position_3d {
             // Spatial Position speed measures distance along its path. Its parent-space
             // unit changes even when the child's Orientation cannot be re-expressed.
@@ -634,23 +697,6 @@ impl ParentFix {
                 let q = m.apply(kition_motion_geom::Vec3::from(v.as_vec3()));
                 KV::Vec3([q.x, q.y, q.z])
             };
-            // Read all separated axes before writing any of them.
-            let names = ["positionX", "positionY", "positionZ"];
-            if tr.get("positionX").is_some() {
-                let axes = names.map(|name| tr.get(name).cloned());
-                let current = axes.each_ref().map(|pr| pr.as_ref().map(|pr| pr.value.as_f64()).unwrap_or(0.0));
-                let q = m.apply(kition_motion_geom::Vec3::from(current));
-                for (i, name) in names.into_iter().enumerate() {
-                    if let Some(pr) = tr.get_mut(name) {
-                        pr.value = KV::Scalar([q.x, q.y, q.z].get(i).copied().unwrap_or(0.0));
-                        for key in &mut pr.keys {
-                            let p = axes.each_ref().map(|axis| axis.as_ref().map(|axis| axis.value_at(key.time).as_f64()).unwrap_or(0.0));
-                            let q = m.apply(kition_motion_geom::Vec3::from(p));
-                            key.value = KV::Scalar([q.x, q.y, q.z].get(i).copied().unwrap_or(0.0));
-                        }
-                    }
-                }
-            }
             if let Some(pr) = tr.get_mut("position") {
                 let turned = |v: [f64; 3]| {
                     let v = m.apply_vec(kition_motion_geom::Vec3::from(v));
@@ -683,31 +729,7 @@ impl ParentFix {
             }
         };
         let m = self.m;
-        if tr.get("positionX").is_some() {
-            // Separated dimensions: X and Y move together, key by key at the same times.
-            // Everything is read before anything is written.
-            let [x, y] = [tr.get("positionX"), tr.get("positionY")].map(|p| p.map(|p| p.value.as_f64()).unwrap_or(0.0));
-            let q = m.apply(kition_motion_geom::vec2(x, y));
-            let keys_x: Vec<(Tick, f64)> =
-                tr.get("positionX").map(|p| p.keys.iter().map(|k| (k.time, k.value.as_f64())).collect()).unwrap_or_default();
-            let keys_y: Vec<(Tick, f64)> =
-                tr.get("positionY").map(|p| p.keys.iter().map(|k| (k.time, k.value.as_f64())).collect()).unwrap_or_default();
-            let at = |keys: &[(Tick, f64)], name: &str, t: Tick, tr: &PropGroup| {
-                keys.iter().find(|k| k.0 == t).map(|k| k.1).unwrap_or_else(|| tr.get(name).map(|p| p.value_at(t).as_f64()).unwrap_or(0.0))
-            };
-            let (xs, ys): (Vec<f64>, Vec<f64>) = (
-                keys_x.iter().map(|&(t, x)| m.apply(kition_motion_geom::vec2(x, at(&keys_y, "positionY", t, tr))).x).collect(),
-                keys_y.iter().map(|&(t, y)| m.apply(kition_motion_geom::vec2(at(&keys_x, "positionX", t, tr), y)).y).collect(),
-            );
-            for (name, value, vals) in [("positionX", q.x, xs), ("positionY", q.y, ys)] {
-                if let Some(pr) = tr.get_mut(name) {
-                    pr.value = KV::Scalar(value);
-                    for (k, v) in pr.keys.iter_mut().zip(vals) {
-                        k.value = KV::Scalar(v);
-                    }
-                }
-            }
-        } else if let Some(pr) = tr.get_mut("position") {
+        if !separate && let Some(pr) = tr.get_mut("position") {
             let a = m.0;
             let moved = |v: &KV| {
                 let c = v.as_vec3();
@@ -722,7 +744,10 @@ impl ParentFix {
         }
         let (dr, k) = (self.rotation, self.scale);
         if let Some(pr) = tr.get_mut("rotation") {
-            map(pr, &|v| KV::Scalar(v.as_f64() + dr));
+            map(pr, &|v| KV::Scalar(v.as_f64() * self.turn + dr));
+            for ease in pr.keys.iter_mut().flat_map(|key| key.in_ease.iter_mut().chain(&mut key.out_ease)) {
+                ease.speed *= self.turn;
+            }
         }
         if let Some(pr) = tr.get_mut("scale") {
             map(pr, &|v| {
@@ -791,15 +816,18 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
 }
 
 /// A parent change retains 2D transforms and the world-space anchor of 3D AV layers. Position is
-/// re-expressed in the new parent's space (`None`: the composition), evaluated at the current
-/// time.
-pub(crate) fn parent_fixes(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>) -> Vec<ParentFix> {
-    parent_fixes_at(s, cid, ids, parent, s.time())
-}
-
-/// [`parent_fixes`] evaluated at comp time `time`.
-fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<LayerId>, time: Tick) -> Vec<ParentFix> {
-    let Some(comp) = s.project.comp(cid) else { return vec![] };
+/// re-expressed in the new parent's space (`None`: the composition), evaluated at comp time `time`.
+/// `cmd` is refused when a layer cannot keep its place, or its movement ([`ParentFix::loses`]);
+/// `instead`: what else there is to do that loses nothing.
+pub(crate) fn parent_fixes(
+    s: &Session,
+    cid: ItemId,
+    ids: &[LayerId],
+    parent: Option<LayerId>,
+    time: Tick,
+    (cmd, instead): (&str, &str),
+) -> Result<Vec<ParentFix>> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ectx =
         kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
     let space = |id: Option<LayerId>| -> kition_motion_geom::Mat3 {
@@ -813,8 +841,18 @@ fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<Lay
         let det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
         (a[1][0].atan2(a[0][0]).to_degrees(), sx, if sx > 1e-12 { det / sx } else { 0.0 })
     };
+    // A space scaled to nothing has no way back: every place in it is one, and so would every key be.
+    let flat = |l: &Layer, whose: &str| {
+        bad(
+            cmd,
+            format!(
+                "`{}` cannot keep its place, for its {whose} parent, or one above that, is scaled to zero at this time: go to a time when it is not{instead}",
+                l.name
+            ),
+        )
+    };
     let new_m = space(parent);
-    let Some(inv) = new_m.inverse() else { return vec![] };
+    let new_inv = new_m.inverse();
     let (rn, sxn, syn) = decompose(&new_m);
     let mut fixes: Vec<_> = comp
         .layers
@@ -822,11 +860,20 @@ fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<Lay
         .filter(|l| ids.contains(&l.id) && !l.is_3d() && l.parent != parent)
         .map(|l| {
             let old_m = space(l.parent);
+            if old_m.inverse().is_none() {
+                return Err(flat(l, "present"));
+            }
+            let m = new_inv.ok_or_else(|| flat(l, "new"))? * old_m;
             let (ro, sxo, syo) = decompose(&old_m);
             let scale = [if sxn.abs() > 1e-12 { sxo / sxn } else { 1.0 }, if syn.abs() > 1e-12 { syo / syn } else { 1.0 }];
-            ParentFix { layer: l.id, m: inv * old_m, rotation: ro - rn, scale, position_3d: None, pose_3d: None }
+            let mut fix = ParentFix { layer: l.id, m, rotation: ro - rn, turn: 1.0, scale, position_3d: None, pose_3d: None };
+            if m.determinant() < 0.0 {
+                let (turned, sx, sy) = decompose(&m);
+                (fix.rotation, fix.turn, fix.scale) = (turned, -1.0, [sx, sy]);
+            }
+            Ok(fix)
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let space_3d = |id: Option<LayerId>| {
         id.and_then(|id| comp.layer(id)).map_or(kition_motion_geom::Mat4::IDENTITY, |layer| {
             // Parent transforms do not inherit the parent's source pixel-aspect stretch.
@@ -840,57 +887,57 @@ fn parent_fixes_at(s: &Session, cid: ItemId, ids: &[LayerId], parent: Option<Lay
                 * kition_motion_geom::Mat4::translate(-anchor)
         })
     };
-    if let Some(inv) = space_3d(parent).inverse().filter(|m| m.0.iter().flatten().all(|v| v.is_finite())) {
-        for layer in comp.layers.iter().filter(|l| ids.contains(&l.id) && l.is_3d() && !l.is_camera() && !l.is_light() && l.parent != parent) {
-            let m = inv * space_3d(layer.parent);
-            if m.0.iter().flatten().all(|v| v.is_finite()) {
-                let pose_3d = layer.transform().and_then(|tr| {
-                    let orientation = tr.get("orientation")?;
-                    let scale = tr.get("scale")?;
-                    // Animated Euler Orientation and auto-orient cannot be re-expressed by
-                    // prepending a constant Euler value. Expression-driven values stay authored.
-                    if !orientation.keys.is_empty()
-                        || orientation.expr.is_some()
-                        || scale.expr.is_some()
-                        || layer.auto_orient != kition_motion_project::AutoOrient::Off
-                    {
-                        return None;
-                    }
-                    let pose = uniform_parent_pose(m, orientation.value.as_vec3())?;
-                    let factor = pose.1;
-                    let values_finite = std::iter::once(&scale.value)
-                        .chain(scale.keys.iter().map(|key| &key.value))
-                        .all(|value| value.as_vec3().iter().all(|v| (v * factor).is_finite()));
-                    let speeds_finite =
-                        scale.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * factor).is_finite());
-                    (values_finite && speeds_finite).then_some(pose)
-                });
-                fixes.push(ParentFix {
-                    layer: layer.id,
-                    m: kition_motion_geom::Mat3::IDENTITY,
-                    rotation: 0.0,
-                    scale: [1.0; 2],
-                    position_3d: Some(m),
-                    pose_3d,
-                });
-            }
+    for layer in comp.layers.iter().filter(|l| ids.contains(&l.id) && l.is_3d() && !l.is_camera() && !l.is_light() && l.parent != parent) {
+        let old = space_3d(layer.parent);
+        if old.inverse().is_none() {
+            return Err(flat(layer, "present"));
+        }
+        let m = space_3d(parent).inverse().ok_or_else(|| flat(layer, "new"))? * old;
+        if m.0.iter().flatten().all(|v| v.is_finite()) {
+            let pose_3d = layer.transform().and_then(|tr| {
+                let orientation = tr.get("orientation")?;
+                let scale = tr.get("scale")?;
+                // Animated Euler Orientation and auto-orient cannot be re-expressed by
+                // prepending a constant Euler value. Expression-driven values stay authored.
+                if !orientation.keys.is_empty()
+                    || orientation.expr.is_some()
+                    || scale.expr.is_some()
+                    || layer.auto_orient != kition_motion_project::AutoOrient::Off
+                {
+                    return None;
+                }
+                let pose = uniform_parent_pose(m, orientation.value.as_vec3())?;
+                let factor = pose.1;
+                let values_finite = std::iter::once(&scale.value)
+                    .chain(scale.keys.iter().map(|key| &key.value))
+                    .all(|value| value.as_vec3().iter().all(|v| (v * factor).is_finite()));
+                let speeds_finite =
+                    scale.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * factor).is_finite());
+                (values_finite && speeds_finite).then_some(pose)
+            });
+            fixes.push(ParentFix {
+                layer: layer.id,
+                m: kition_motion_geom::Mat3::IDENTITY,
+                rotation: 0.0,
+                turn: 1.0,
+                scale: [1.0; 2],
+                position_3d: Some(m),
+                pose_3d,
+            });
         }
     }
-    fixes
-}
-
-/// Refuses `cmd` when the change of parents `fixes` are for would lose a layer's movement
-/// ([`ParentFix::loses_keys`]). `instead`: what else the person can do.
-pub(crate) fn keep_movement(comp: &Comp, fixes: &[ParentFix], cmd: &str, instead: &str) -> Result<()> {
-    let Some(l) = comp.layers.iter().find(|l| fixes.iter().any(|f| f.layer == l.id && f.loses_keys(l))) else { return Ok(()) };
-    Err(bad(
-        cmd,
-        format!(
-            "the change of its parent turns or skews `{}`, and its separate Position dimensions have keys at different times, so its movement would be lost: \
-             give the dimensions keys at the same times, or turn Separate Dimensions off{instead}",
-            l.name
-        ),
-    ))
+    let lost = |fix: &ParentFix| comp.layer(fix.layer).and_then(|l| Some((l, fix.loses(l)?)));
+    if let Some((l, why)) = fixes.iter().find_map(lost) {
+        return Err(bad(
+            cmd,
+            format!(
+                "the change of its parent turns or skews `{}`, and its separate Position dimensions {why}, so its movement would be lost: \
+                 give the dimensions keys at the same times and with the same easing{instead}",
+                l.name
+            ),
+        ));
+    }
+    Ok(fixes)
 }
 
 /// Validate the proposed ancestor chain before any authored edit, including when compensation
@@ -945,8 +992,8 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
     // Like the usual pick-whip, parenting keeps the layer where it is: its transform is re-expressed
     // in the new parent's space (Position, Rotation, Scale), unless `compensate: false`.
     let compensate = b_p(p, "compensate").unwrap_or(true);
-    let fixes = if compensate { parent_fixes(s, cid, &ids, parent) } else { vec![] };
-    keep_movement(comp, &fixes, "layer.setParent", "")?;
+    let raw = ", or pass `compensate: false`, which keeps every value and key as it is and lets the layer move";
+    let fixes = if compensate { parent_fixes(s, cid, &ids, parent, s.time(), ("layer.setParent", raw))? } else { vec![] };
     s.edit("Parent", None, |proj, _| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for l in comp.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
@@ -1204,9 +1251,9 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
     // moves, where they are when they first show).
     let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
     let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
-    let first_shown = |l: &Layer| parent_fixes_at(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO));
-    let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).flat_map(first_shown).collect();
-    keep_movement(&comp, &fixes, c, ", or move the layer and its parent together")?;
+    let together = ", or move the layer and its parent together";
+    let first_shown = |l: &Layer| parent_fixes(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO), (c, together));
+    let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).map(first_shown).collect::<Result<Vec<_>>>()?.into_iter().flatten().collect();
     let unparent = |l: &mut Layer| {
         if orphans.contains(&l.id) {
             l.parent = None;
