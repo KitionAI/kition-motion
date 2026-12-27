@@ -10,6 +10,8 @@
   refused with the id it gave, `layer:5` or `comp:2`.
 - A project file changed by another program is read again with its comments: a reply saved there is there, and a thread
   deleted there is gone. The next save wrote the comments the project had before over them.
+- An agent's reply to a comment thread, or its edit, move, resolve or delete of one, holds the thread while it is
+  written, as a person's does. The engine said it needs nothing held.
 - A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project
   item `item:3`. It gave their bare numbers.
 - A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of

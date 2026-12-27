@@ -15,6 +15,10 @@
 //!   composition, so two people change different properties of one layer at once;
 //! - the project's settings and Render Queue: `project`.
 //!
+//! A comment is beside the project, so a comment command is not tried: a thread's reply, edit,
+//! resolve, move or delete, and an edit or delete of a comment in it, names the thread
+//! (`"thread:<id>"`, held with the comment permission); a new thread and the list name nothing.
+//!
 //! The editor keeps the free cases (typing, undo, the playhead) and the project's own commands
 //! (import, the Render Queue, footage, presets, a montage: `project` without a trial, so a
 //! montage's analysis does not run twice) in `web/src/collaboration.ts`.
@@ -205,8 +209,11 @@ impl MotionDocument {
     /// context (`{state?, set?: {part?, time?, on?}}`, the SDK's agent call; `null` for the
     /// person's own): `{"scopes": [...]}`, `{"free": true}` when the trial changes nothing of the
     /// project, or `{"failed": message}` when the trial's call fails (the real call fails the same
-    /// way and writes nothing).
+    /// way and writes nothing). A comment command names its thread.
     pub fn lease_scopes(&mut self, command: &str, params: Value, agent: &Value) -> Value {
+        if crate::comments::is_comment(command) {
+            return self.comment_scopes(command, &params);
+        }
         self.tried(agent, |scratch| scratch.execute(command, params).map(drop).map_err(|error| error.to_string()))
     }
 
@@ -216,7 +223,7 @@ impl MotionDocument {
     /// undo, the tools' preview and export, and a call the kit refuses before anything runs (the
     /// real call answers the refusal).
     pub fn lease_scopes_as(&mut self, command: &str, params: Value, agent: &Value, origin: &Origin) -> Value {
-        if !crate::agent::listed(command, origin) {
+        if !crate::agent::listed(command, origin) || crate::comments::is_comment(command) {
             return self.lease_scopes(command, params, agent);
         }
         let free = json!({ "free": true });
@@ -236,6 +243,26 @@ impl MotionDocument {
                 let (engine, params) = run::as_one(command, &steps);
                 scratch.execute(engine, params).map(drop).map_err(crate::command_failure)
             }),
+        }
+    }
+
+    /// What a comment command holds: the thread it names, or the one with the comment it names, which
+    /// has to be there. The person's page finds it the same way (`threadScope`, `web/src/engine.ts`).
+    fn comment_scopes(&mut self, command: &str, params: &Value) -> Value {
+        use kition_kit::comments::{THREAD, WRITES};
+        let id = params.get("id").and_then(Value::as_str).filter(|_| WRITES.contains(&command) && command != "comment.add");
+        let Some(id) = id else { return json!({ "free": true }) };
+        if id.starts_with(THREAD) {
+            return json!({ "scopes": [id] });
+        }
+        let listed = match self.threads() {
+            Ok(listed) => listed,
+            Err(error) => return json!({ "failed": error }),
+        };
+        let holds = |thread: &&Value| thread["comments"].as_array().is_some_and(|comments| comments.iter().any(|comment| comment["id"] == id));
+        match listed["threads"].as_array().and_then(|threads| threads.iter().find(holds)) {
+            Some(thread) => json!({ "scopes": [thread["id"]] }),
+            None => json!({ "failed": format!("not-found: there is no comment {id}") }),
         }
     }
 
@@ -376,6 +403,49 @@ mod tests {
         // The trial changes nothing of the document.
         assert_eq!(doc.revision(), revision);
         assert_eq!(doc.session.project.comp(doc.session.active_comp_id().unwrap()).unwrap().layers.len(), 2);
+    }
+
+    /// A comment command holds the thread it writes, whoever calls it and whether it names the thread
+    /// or a comment in it, as the person's page does. An agent's was told to need nothing.
+    #[test]
+    fn a_comment_command_holds_its_thread() {
+        let mut doc = MotionDocument::create("Lease.kmotion", 320, 180).unwrap();
+        let place = json!({ "page": doc.session.active_comp_id().unwrap().0, "time": 0 });
+        let mut opened = |body: &str| {
+            let made = doc.execute("comment.add", json!({ "anchor": place, "body": body })).unwrap();
+            made["id"].as_str().unwrap().to_owned()
+        };
+        let (other, thread) = (opened("Another"), opened("Check"));
+        assert!(other.starts_with("thread:") && thread.starts_with("thread:"), "{other} {thread}");
+        doc.execute("comment.reply", json!({ "id": thread, "body": "Done" })).unwrap();
+        let listed = doc.execute("comment.list", json!({})).unwrap();
+        let of_thread = listed["threads"].as_array().unwrap().iter().find(|one| one["id"] == thread.as_str()).unwrap();
+        let reply = of_thread["comments"].as_array().unwrap().last().unwrap()["id"].as_str().unwrap().to_owned();
+        assert!(reply.starts_with("comment:"), "{reply}");
+        let revision = doc.revision();
+        let (held, free) = (json!({ "scopes": [thread] }), json!({ "free": true }));
+        let agent = Origin::agent("agent:test");
+        for (command, params, scopes) in [
+            ("comment.reply", json!({ "id": thread, "body": "x" }), &held),
+            ("comment.resolve", json!({ "id": thread }), &held),
+            ("comment.move", json!({ "id": thread, "anchor": place }), &held),
+            ("comment.delete", json!({ "id": thread }), &held),
+            ("comment.edit", json!({ "id": reply, "body": "x" }), &held),
+            ("comment.delete", json!({ "id": reply }), &held),
+            ("comment.add", json!({ "anchor": place, "body": "x" }), &free),
+            ("comment.list", json!({}), &free),
+        ] {
+            assert_eq!(&doc.lease_scopes(command, params.clone(), &Value::Null), scopes, "{command} {params}");
+            assert_eq!(&doc.lease_scopes_as(command, params.clone(), &Value::Null, &agent), scopes, "an agent's {command} {params}");
+        }
+        // A comment no thread holds is refused: nothing of it can be held.
+        let gone = json!({ "id": "comment:none", "body": "x" });
+        for answer in
+            [doc.lease_scopes("comment.edit", gone.clone(), &Value::Null), doc.lease_scopes_as("comment.edit", gone.clone(), &Value::Null, &agent)]
+        {
+            assert_eq!(answer, json!({ "failed": "not-found: there is no comment comment:none" }));
+        }
+        assert_eq!(doc.revision(), revision, "asking changes nothing");
     }
 
     /// An agent's call is tried in its own context: the layers its call names.
