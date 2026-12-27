@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A nested composition is silent before its start and from its new end after shortening it, even with
+  Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
 - An adjustment layer can take a 3D cube or model as its track matte. Its effects did not show at all.
 - An export cut into several files has the same frames as one file. With fields or 3:2 pulldown the frames at each
   join could repeat.

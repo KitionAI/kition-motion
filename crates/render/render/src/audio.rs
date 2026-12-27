@@ -204,11 +204,8 @@ impl MixEnv<'_> {
         mix.next = Some(s0 + frames as i64);
         // One that is only seen silences the others too.
         let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(self.project, l)));
-        // Trimmed to its work area, a comp keeps the layers it leaves out before its start or after
-        // its end. Nested in a longer one they are not heard there, as they are not seen.
-        let left_out = |l: &Layer| self.depth > 0 && (l.out_point <= Tick::ZERO || l.in_point >= comp.duration);
         for l in &comp.layers {
-            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 || left_out(l) {
+            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 {
                 continue;
             }
             // Sample range of the block that falls inside the layer's [in, out).
@@ -428,14 +425,22 @@ impl MixEnv<'_> {
             },
             LayerSource::Comp { item } => {
                 let Some(inside) = self.inside(*item) else { return out };
+                // A shorter comp keeps its layers. Read only the part of each block inside it, even
+                // where a layer straddles its start or end. Keep the rest silent at its original offsets.
                 let inner = &mut source.inner;
+                let end = units_ceil(inside.comp.duration, rate);
                 let mut read = |at: i64, n: usize| {
                     let mut sub = vec![0.0f32; n * 2];
-                    inside.mix_into(inner, at, &mut sub);
+                    let (first, last) = (at.max(0), (at + n as i64).min(end));
+                    if first < last {
+                        inside.mix_into(inner, first, &mut sub[(first - at) as usize * 2..(last - at) as usize * 2]);
+                    }
                     sub
                 };
                 if as_it_lies && !reversed {
-                    read(start.to_units_floor(i64::from(rate)), count)
+                    // Round the end after adding the offset: either can fall between samples.
+                    let until = units_ceil(l.start_time + inside.comp.duration, rate);
+                    read(start.to_units_floor(i64::from(rate)), (until - from).clamp(0, count as i64) as usize)
                 } else {
                     self.at_speed(l, &mut source.read, &mut read, in_i..out_i, from, count)
                 }
@@ -463,8 +468,12 @@ impl MixEnv<'_> {
         n: usize,
     ) -> Vec<f32> {
         let place = |sample: i64| speed::place(self.ctx(sample_tick(sample, self.rate)).source_time(l), self.rate);
+        let source_end = match l.source {
+            LayerSource::Comp { item } => self.project.comp(item).map(|comp| speed::place(comp.duration, self.rate)),
+            _ => None,
+        };
         let mut out = Vec::with_capacity(n * 2);
-        speed::play(held, read, &speed::Way { place: &place, span, step: self.step() }, self.pieces(from, n), &mut out);
+        speed::play(held, read, &speed::Way { place: &place, span, step: self.step(), source_end }, self.pieces(from, n), &mut out);
         out
     }
 }

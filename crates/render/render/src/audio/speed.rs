@@ -102,6 +102,8 @@ pub struct Way<'a> {
     /// The samples at which there is sound.
     pub span: Range<i64>,
     pub step: i64,
+    /// The exclusive end of a nested comp in source samples, which may fall between two of them.
+    pub source_end: Option<f64>,
 }
 
 /// The samples from one place that was asked for to the next.
@@ -153,6 +155,11 @@ pub fn play(
         for sample in from..from + count as i64 {
             let along = (sample - start) as f32 / way.step as f32;
             let place = leg.at + leg.speed * (sample - leg.from) as f64;
+            // The filter reaches into neighbouring samples, even from outside the comp.
+            if way.source_end.is_some_and(|end| !(0.0..end).contains(&place)) {
+                out.extend([0.0; 2]);
+                continue;
+            }
             out.extend(held.between(read, place, leg.speed).map(|side| side * (before + (after - before) * along)));
         }
     }
