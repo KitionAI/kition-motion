@@ -1051,6 +1051,8 @@ fn history_list(s: &mut Session, _: &Value) -> Result<Value> {
 ///
 /// Once others have changed the project, a state from before that lacks their change. One on the
 /// working line is undone or redone to, which keeps it; going to one of another branch is refused.
+/// So is every branch in a project edited live: its Undo goes along the KDM state's steps, which are
+/// those of the working line.
 fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
@@ -1066,8 +1068,18 @@ fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
         let current = nodes.iter().position(|n| n.current).unwrap_or(0);
         if to.line && (s.history.has_old() || s.bridge.live) {
             walk(s, to.index as i64 - current as i64, c)?;
-        } else if s.history.is_old_id(&to.id) {
-            return Err(super::bad(c, format!("cannot go to {}: changes others have made since would be lost with it", to.label)));
+        } else if s.history.is_old_id(&to.id) || s.bridge.live {
+            let why = if s.history.is_old_id(&to.id) {
+                "changes others have made since would be lost with it"
+            } else {
+                "while others can edit the project too, only the present line of steps can be gone along"
+            };
+            let mut root = Some(to);
+            while let Some(node) = root.filter(|node| !node.line) {
+                root = node.parent.and_then(|at| nodes.get(at));
+            }
+            let instead = root.map(|at| format!("; go to state {} ({}), where its branch begins, and make the change again", at.index, at.label));
+            return Err(super::bad(c, format!("cannot go to {}: {why}{}", to.label, instead.unwrap_or_default())));
         } else {
             s.goto_history(&to.id);
         }

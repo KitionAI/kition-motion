@@ -670,6 +670,31 @@ fn a_history_jump_keeps_what_others_changed_since() {
     assert_eq!(names(&s), ["One", "Host", "Blue"]);
 }
 
+/// A state of another branch is refused in a project edited live, whose Undo goes along the steps the
+/// KDM state holds: after the jump it took back the steps of the line that was left. The refusal says
+/// where the branch began.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_to_another_branch_is_refused_while_edited_live() {
+    let mut s = new_session();
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 30})).unwrap();
+    assert!(s.undo());
+    s.execute("layer.rename", json!({"layer": green, "name": "Mine"})).unwrap();
+    let states = s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+    let branch = states.iter().find(|n| n["line"] == false).unwrap();
+    let project = s.project.clone();
+    let why = s.execute("edit.history.goto", json!({"id": branch["id"]})).unwrap_err().to_string();
+    assert!(why.contains(&format!("go to state {}", branch["parent"])), "{why}");
+    assert!(Arc::ptr_eq(&project, &s.project));
+    // What it says to do works, and the line of steps is whole.
+    s.execute("edit.history.goto", json!({"index": branch["parent"]})).unwrap();
+    assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+    s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 30})).unwrap();
+    assert!(holds(&s) && s.undo() && holds(&s));
+}
+
 /// A way back that is refused half way says how much of it was taken.
 // regressions/issue-history-jump-past-others
 #[test]

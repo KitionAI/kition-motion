@@ -2,10 +2,11 @@ format: 1
 id: regressions/issue-history-jump-past-others
 feature: motion.edit.history
 intent: >-
-  edit.history.goto to a state from before what others changed undoes to it, so their change stays, alone and in
-  a project edited live; a state of another branch from before it is refused, one made after it is gone to and
-  its line undoes no further than their change. A way that is refused half way says how many of its steps were
-  taken.
+  edit.history.goto to a state from before what others changed undoes to it, so their change
+  stays, alone and in a project edited live; a state of another branch from before it is
+  refused, one made after it is gone to and its line undoes no further than their change. A way
+  that is refused half way says how many of its steps were taken. In a project edited live every
+  state of another branch is refused, with the state its branch begins at.
 layer: gate
 source:
   kind: probe
