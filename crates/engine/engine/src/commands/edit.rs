@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
-use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
+use kition_motion_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
