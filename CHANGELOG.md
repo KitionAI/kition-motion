@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When Scene Edit Detection cannot pre-compose one of the scenes, the layer stays in one piece. It was left
+  split, with some of the scenes pre-composed.
 - Freeze on Last Frame keeps the easing or Hold it cuts through, and freezes the last frame that shows after a
   change of the frame rate. An expression on Time Remap stops at the frozen frame instead of playing on.
 - Deleting a parent layer's source in the Project panel keeps its children in place, just as deleting the layer in the

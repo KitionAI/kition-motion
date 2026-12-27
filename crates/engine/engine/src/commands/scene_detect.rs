@@ -135,11 +135,31 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
     }
     if mode == Mode::SplitPrecompose {
         super::layer::precompose_parents(s, cid, &[lid], cuts, "layer.sceneEditDetection")?;
+        // A parent's expression can answer differently once the pieces are there: a refusal after
+        // the split takes the split back too.
+        let layers = s.one_step("Scene Edit Detection", |s| {
+            let base = s.project.comp(cid).and_then(|c| c.layer(lid)).map(|l| l.name.clone()).unwrap_or_default();
+            let pieces = split(s, cid, lid, cuts)?;
+            let mut out = Vec::with_capacity(pieces.len());
+            for (k, id) in pieces.iter().enumerate() {
+                let r = s.execute(
+                    "layer.precompose",
+                    json!({"comp": cid.0, "layers": [id.0], "mode": "move", "adjustDuration": true, "name": format!("{base} Scene {}", k + 1)}),
+                )?;
+                out.push(r.get("layer").and_then(Value::as_u64).map(LayerId).unwrap_or(*id));
+            }
+            Ok(out)
+        })?;
+        return Ok(json!({"cuts": secs, "layers": layers.iter().map(|l| l.0).collect::<Vec<_>>()}));
     }
-    let snap = s.project.clone();
-    // Split from the source layer: each piece ends at the next cut (pieces stacked like Split
-    // Layer: later pieces above).
-    let pieces = s.edit("Scene Edit Detection", None, |proj, st| {
+    let layers = split(s, cid, lid, cuts)?;
+    Ok(json!({"cuts": secs, "layers": layers.iter().map(|l| l.0).collect::<Vec<_>>()}))
+}
+
+/// Split from the source layer: each piece ends at the next cut (pieces stacked like Split
+/// Layer: later pieces above).
+fn split(s: &mut Session, cid: ItemId, lid: LayerId, cuts: &[Tick]) -> Result<Vec<LayerId>> {
+    s.edit("Scene Edit Detection", None, |proj, st| {
         let mut next = proj.next_id;
         let cm = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let i = cm.layers.iter().position(|l| l.id == lid).ok_or(EngineError::NoComp)?;
@@ -160,22 +180,7 @@ fn apply(s: &mut Session, cid: ItemId, lid: LayerId, mode: Mode, cuts: &[Tick]) 
         proj.next_id = next;
         st.selected_layers = ids.clone();
         Ok(ids)
-    })?;
-    let mut out = pieces.clone();
-    if mode == Mode::SplitPrecompose {
-        let base = s.project.comp(cid).and_then(|c| c.layer(lid)).map(|l| l.name.clone()).unwrap_or_default();
-        out.clear();
-        for (k, id) in pieces.iter().enumerate() {
-            let r = s.execute(
-                "layer.precompose",
-                json!({"comp": cid.0, "layers": [id.0], "mode": "move", "adjustDuration": true, "name": format!("{base} Scene {}", k + 1)}),
-            )?;
-            let new = r.get("layer").and_then(Value::as_u64).map(LayerId).unwrap_or(*id);
-            out.push(new);
-        }
-        s.collapse_undo("Scene Edit Detection", &snap);
-    }
-    Ok(json!({"cuts": secs, "layers": out.iter().map(|l| l.0).collect::<Vec<_>>()}))
+    })
 }
 
 pub fn specs() -> Vec<CommandSpec> {

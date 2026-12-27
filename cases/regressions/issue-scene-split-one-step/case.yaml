@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-scene-split-one-step
+feature: motion.layer.basics
+intent: >-
+  Scene Edit Detection with splitting and pre-composing is one step: a refusal after the split leaves
+  the project, the selection and Undo as they were, and one Undo takes a finished split back however
+  few levels Undo keeps.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: split_precompose_refused_ }
+  - cargo-test: { package: kition-motion-engine, filter: split_precompose_is_one_step_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

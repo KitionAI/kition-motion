@@ -499,6 +499,38 @@ fn split_precompose_checks_dependents_before_splitting() {
     }
 }
 
+/// The parent's expression turns it once the composition has the pieces, after the check.
+#[test]
+fn split_precompose_refused_after_the_split_takes_it_back() {
+    use crate::tests_timeline::{TestExpressions, animate};
+
+    let (mut s, _, clip, _) = setup(80, 48, 1.0, shot_frame);
+    s.expr = Some(Arc::new(TestExpressions));
+    let parent = s.execute("layer.newSolid", json!({"name": "Parent"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.setExpression", json!({"layer": parent, "path": "transform/rotation", "expression": "crowd"})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [clip.0], "parent": parent, "compensate": false})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": clip.0, "value": true})).unwrap();
+    animate(&mut s, clip.0, "transform/positionX", &[(0.0, json!(0)), (0.8, json!(50))]);
+    s.execute("layer.select", json!({"layers": [parent]})).unwrap();
+    let (before, undo) = (s.project.to_json(), s.history.undo.len());
+    let request = json!({"layer": clip.0, "mode": "splitPrecompose", "wait": true});
+    let message = s.execute("layer.sceneEditDetection", request).unwrap_err().to_string();
+    assert!(message.contains("keys at different times"), "{message}");
+    assert_eq!(s.project.to_json(), before);
+    assert_eq!(s.history.undo.len(), undo);
+    assert_eq!(s.state.selected_layers, [LayerId(parent)]);
+}
+
+#[test]
+fn split_precompose_is_one_step_with_few_undo_levels() {
+    let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);
+    s.prefs.general.undo_levels = 2;
+    s.execute("layer.sceneEditDetection", json!({"layer": clip.0, "mode": "splitPrecompose", "wait": true})).unwrap();
+    assert_eq!(s.project.comp(cid).unwrap().layers.len(), 3);
+    assert!(s.undo());
+    assert_eq!(s.project.comp(cid).unwrap().layers.iter().map(|l| l.id).collect::<Vec<_>>(), [clip]);
+}
+
 #[test]
 fn deferred_scene_detection_refuses_changed_input() {
     for change_input in [true, false] {
