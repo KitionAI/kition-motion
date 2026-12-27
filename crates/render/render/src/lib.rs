@@ -2279,17 +2279,17 @@ pub fn content_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer) -> Op
 /// than `alpha` opaque, and of a text layer the bounds of the characters whose paint is at least
 /// that.
 pub fn seen_bounds(ctx: &EvalCtx, layer: &kition_motion_project::Layer, alpha: f64) -> Option<[f64; 4]> {
-    if ctx.opacity(layer) < alpha {
+    let opacity = ctx.opacity(layer);
+    if opacity < alpha {
         return None;
     }
-    let bounds = match &layer.source {
+    let [x0, y0, x1, y1] = match &layer.source {
         LayerSource::Text => kition_motion_path::bounds(&text::seen_paths(ctx, layer, alpha as f32)).map(|r| [r.x0, r.y0, r.x1, r.y1]),
         _ => content_bounds(ctx, layer),
     }?;
-    let Some(mask) = masks::clip_bounds(ctx, layer) else { return Some(bounds) };
-    let [x0, y0, x1, y1] = bounds;
-    let seen = kurbo::Rect::new(x0, y0, x1, y1).intersect(mask);
-    (seen.width() > 0.0 && seen.height() > 0.0).then_some([seen.x0, seen.y0, seen.x1, seen.y1])
+    // What the layer's opacity leaves of the mask's has to be seen.
+    let alpha = if opacity > 0.0 { alpha / opacity } else { alpha };
+    masks::seen_through(ctx, layer, kurbo::Rect::new(x0, y0, x1, y1), alpha).map(|r| [r.x0, r.y0, r.x1, r.y1])
 }
 
 /// A mask/shape path as a kurbo path (for drawing overlays).

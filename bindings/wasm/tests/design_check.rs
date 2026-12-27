@@ -266,3 +266,59 @@ fn a_closed_iris_does_not_cover_text() {
     run(&mut doc, "layer.timing", json!({ "layers": [caption], "outPoint": ticks(4.0) }));
     assert_eq!(on(&doc, "motion.text-covered"), [caption], "open iris: {:?}", hidden(&doc));
 }
+
+/// A caption with a solid over the whole frame, and an Add mask on the solid from `from` to `to`.
+fn masked_cover(from: f64, to: f64) -> (MotionDocument, u64, u64, String) {
+    let mut doc = MotionDocument::create("Mask.kmotion", 640, 360).unwrap();
+    let caption = text(&mut doc, "READ", [320, 180], 60);
+    let cover = run(&mut doc, "layer.newSolid", json!({ "name": "Cover", "color": {"rgb": "#203040"} }))["layer"].as_u64().unwrap();
+    let mask = run(
+        &mut doc,
+        "mask.new",
+        json!({ "layer": cover, "vertices": [[from, from], [to, from], [to, to], [from, to]], "closed": true, "mode": "add" }),
+    )["mask"]
+        .clone();
+    (doc, caption, cover, format!("masks/{mask}"))
+}
+
+#[test]
+fn an_effect_after_a_mask_covers_text_outside_it() {
+    let (mut doc, caption, cover, _) = masked_cover(0.0, 40.0);
+    assert!(on(&doc, "motion.text-covered").is_empty(), "the mask leaves the caption free: {:?}", hidden(&doc));
+    // Effects come after masks: turned inside out, the solid is opaque everywhere but in the mask.
+    let effect = run(&mut doc, "effect.apply", json!({ "layer": cover, "effect": "Invert", "params": { "channel": "Alpha" } }));
+    assert_eq!(on(&doc, "motion.text-covered"), [caption], "{effect}: {:?}", hidden(&doc));
+}
+
+#[test]
+fn a_transparent_mask_neither_covers_text_nor_leaves_it_to_be_covered() {
+    let (mut doc, caption, cover, mask) = masked_cover(0.0, 360.0);
+    assert_eq!(on(&doc, "motion.text-covered"), [caption]);
+    run(&mut doc, "prop.set", json!({ "layer": cover, "path": format!("{mask}/opacity"), "value": 0 }));
+    assert!(on(&doc, "motion.text-covered").is_empty(), "a mask of no opacity: {:?}", hidden(&doc));
+
+    run(&mut doc, "prop.set", json!({ "layer": cover, "path": format!("{mask}/opacity"), "value": 1 }));
+    assert_eq!(on(&doc, "motion.text-covered"), [caption]);
+    let own = run(
+        &mut doc,
+        "mask.new",
+        json!({ "layer": caption, "vertices": [[-300, -200], [300, -200], [300, 200], [-300, 200]], "closed": true, "mode": "add" }),
+    )["mask"]
+        .clone();
+    assert_eq!(on(&doc, "motion.text-covered"), [caption]);
+    run(&mut doc, "prop.set", json!({ "layer": caption, "path": format!("masks/{own}/opacity"), "value": 0 }));
+    assert!(on(&doc, "motion.text-covered").is_empty(), "nothing of the caption is there to cover: {:?}", hidden(&doc));
+}
+
+#[test]
+fn a_closed_iris_with_a_soft_edge_does_not_cover_text() {
+    let mut doc = MotionDocument::create("Soft iris.kmotion", 640, 360).unwrap();
+    let caption = text(&mut doc, "READ", [320, 180], 60);
+    run(&mut doc, "layer.timing", json!({ "layers": [caption], "outPoint": ticks(1.0) }));
+    let solid = run(&mut doc, "layer.newSolid", json!({ "name": "Cover", "color": {"rgb": "#203040"} }))["layer"].as_u64().unwrap();
+    run(&mut doc, "transition.iris", json!({ "layer": solid, "start": ticks(2.0), "frames": 15, "feather": 80 }));
+    assert!(on(&doc, "motion.text-covered").is_empty(), "closed iris: {:?}", hidden(&doc));
+
+    run(&mut doc, "layer.timing", json!({ "layers": [caption], "outPoint": ticks(4.0) }));
+    assert_eq!(on(&doc, "motion.text-covered"), [caption], "open iris: {:?}", hidden(&doc));
+}
