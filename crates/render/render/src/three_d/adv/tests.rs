@@ -211,6 +211,37 @@ fn lit_cube_renders_with_depth_and_shading() {
     assert!(render(&p, cid).data.iter().all(|q| q[3] == 0.0));
 }
 
+/// A cube has no flat picture, so an adjustment layer that looked for one found an empty matte.
+#[test]
+fn an_adjustment_layer_takes_a_cube_as_its_matte() {
+    use kition_motion_project::{MatteKind, Solid, TrackMatte};
+    for (kind, inside, outside) in [(MatteKind::Alpha, 1.0, 0.0), (MatteKind::AlphaInverted, 0.0, 1.0)] {
+        let (mut p, cid) = project(160, 120);
+        let red = Solid { color: [1.0, 0.0, 0.0], width: 160, height: 120, pixel_aspect: 1.0 };
+        let item = p.add_item("Red", Default::default(), None, ItemKind::Solid(red));
+        add(&mut p, cid, LayerSource::Solid { item }, |_| {});
+        let spec = kition_motion_effects::find("ec.channel.invert").unwrap();
+        let invert = kition_motion_effects::instantiate(spec, &mut build::Ids(&mut 900_000), spec.name, [160.0, 120.0]);
+        add(&mut p, cid, LayerSource::Solid { item }, |l| {
+            l.switches.adjustment = true;
+            l.props.sub_mut("effects").unwrap().children.push(invert.into());
+        });
+        add(&mut p, cid, LayerSource::Primitive { kind: PrimitiveKind::Cube }, |l| {
+            for side in ["width", "height", "depth"] {
+                set(l, &format!("geometryOptions/{side}"), Value::Scalar(60.0));
+            }
+            l.switches.video = false;
+        });
+        let layers = &mut p.comp_mut(cid).unwrap().layers;
+        layers[1].track_matte = Some(TrackMatte { layer: layers[0].id, kind });
+        // Red turned inside out is cyan: the green is how much of the effect is there.
+        let img = render(&p, cid);
+        let (centre, corner) = (img.data[60 * 160 + 80], img.data[2 * 160 + 2]);
+        assert!((centre[1] - inside).abs() < 0.01, "{kind:?} in the cube: {centre:?}");
+        assert!((corner[1] - outside).abs() < 0.01, "{kind:?} beside the cube: {corner:?}");
+    }
+}
+
 #[test]
 fn shadows_darken_the_receiver() {
     let (mut p, cid) = project(200, 150);

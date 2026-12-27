@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-adjustment-3d-matte
+feature: motion.layer.create
+intent: >-
+  With the Advanced 3D renderer, an adjustment layer's effects show where a cube used as its track
+  matte is drawn, and beside it with the inverted matte.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: an_adjustment_layer_takes_a_cube_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

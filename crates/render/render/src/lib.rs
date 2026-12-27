@@ -1912,7 +1912,9 @@ impl<'a> Renderer<'a> {
         let _ = masks::apply(ctx, layer, &mut foot, self.mask_blur(ctx, layer));
         let mut matte = Image::new(canvas.width, canvas.height);
         self.place(ctx, layer, &foot, &mut matte, BlendMode::Normal, 1.0);
-        self.apply_track_matte(ctx, layer, &mut matte, None);
+        let size = (canvas.width, canvas.height);
+        let matte_3d = if three_d::adv::active(self, ctx) { three_d::adv::matte_image(self, ctx, layer, size) } else { None };
+        self.apply_track_matte(ctx, layer, &mut matte, matte_3d);
         let o = self.roi_offset().map(|(x, y, _, _)| [-x, -y]).unwrap_or([0.0; 2]);
         let mut below = Buf { img: canvas.clone(), offset: o, scale: self.opts.scale };
         // Effects run in the working space, not the linear blending space.

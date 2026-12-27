@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An adjustment layer can take a 3D cube or model as its track matte. Its effects did not show at all.
 - An export cut into several files has the same frames as one file. With fields or 3:2 pulldown the frames at each
   join could repeat.
 - After Trim Comp to Work Area the playhead stays on its picture, and the layers outside the work area are not
