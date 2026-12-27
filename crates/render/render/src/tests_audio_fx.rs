@@ -569,6 +569,68 @@ fn time_remap_is_heard() {
     assert!(m[(0.78 * 16000.0) as usize..].iter().all(|v| *v == 0.0), "a still has no sound");
 }
 
+/// Shorten the source after nesting it. The sound still spans both ends of the shorter comp.
+fn shortened_precomp(duration: Tick) -> (Project, ItemId) {
+    let (mut p, inner) = comp_with(None, &[], false);
+    let tone = &mut p.comp_mut(inner).unwrap().layers[0];
+    tone.start_time = Tick::from_seconds_f64(-0.25);
+    tone.in_point = tone.start_time;
+    let mut outer = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(2.0));
+    let mut nested = build::layer(&mut p, &outer, "Nested", LayerSource::Comp { item: inner }, (64, 64), None);
+    nested.out_point = outer.duration;
+    outer.layers = vec![nested];
+    let cid = p.add_item("Outer", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(outer.into()));
+    p.comp_mut(inner).unwrap().duration = duration;
+    (p, cid)
+}
+
+#[test]
+fn nested_audio_stops_at_the_new_duration_without_muting_the_parent() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    let track = p.add_item("track.wav", kition_motion_color::Label::SeaFoam, None, ItemKind::Footage(audio_footage()));
+    let mut outer = p.comp(cid).unwrap().clone();
+    let layer = build::layer(&mut p, &outer, "Track", LayerSource::Footage { item: track }, (0, 0), None);
+    outer.layers.push(layer);
+    outer.layers[0].start_time = Tick::from_seconds_f64(0.25);
+    *p.comp_mut(cid).unwrap() = outer;
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = mix(&p, &src, cid, 0.0, 8000);
+    for (i, frame) in heard.as_chunks::<2>().0.iter().enumerate() {
+        let level = if (2000..6000).contains(&i) { 0.5 } else { 0.25 };
+        assert_eq!(*frame, [level, -level], "sample {i}");
+    }
+    assert_eq!(heard, in_blocks(&p, &src, cid, 0, &[1999, 2, 3999, 1, 1999]));
+}
+
+#[test]
+fn nested_audio_keeps_the_last_sample_before_a_fractional_end() {
+    let (mut p, cid) = shortened_precomp(Tick::from_units(8001, 16_000));
+    for start in [Tick::ZERO, Tick::from_units(1, 16_000)] {
+        p.comp_mut(cid).unwrap().layers[0].start_time = start;
+        let heard = mix(&p, &Signal(|_| (0.25, -0.25)), cid, 0.5, 2);
+        assert_eq!(heard, [0.25, -0.25, 0.0, 0.0]);
+    }
+}
+
+#[test]
+fn nested_audio_stays_silent_past_the_end_when_resampled() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    p.comp_mut(cid).unwrap().layers[0].stretch = 0.5;
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = mix(&p, &src, cid, 0.24, 160);
+    assert!(heard[0] > 0.24);
+    assert!(heard[160..].iter().all(|v| *v == 0.0));
+    assert_eq!(heard, in_blocks(&p, &src, cid, 1920, &[79, 2, 79]));
+}
+
+#[test]
+fn nested_audio_returns_when_time_remap_runs_back_inside() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    remapped(&mut p, cid, &[(0.0, 1.0), (1.0, 0.0)]);
+    let heard = mix(&p, &Signal(|_| (0.25, -0.25)), cid, 0.5, 2);
+    assert_eq!(heard, [0.0, 0.0, 0.25, -0.25]);
+}
+
 /// A precomp is heard as fast as it is seen too, with the effects inside it.
 #[test]
 fn a_stretched_precomp_sounds_stretched() {

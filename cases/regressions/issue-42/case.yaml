@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-42
+feature: motion.comp.settings
+intent: >-
+  Shortening a composition leaves its layers intact. When it is nested in a
+  longer composition, sound from layers spanning either boundary is heard
+  only from zero up to the new duration, including at another speed or
+  through Time Remap. Other tracks in the parent keep playing.
+layer: gate
+source: { kind: synthetic, from: crates/render/render/src/tests_audio_fx.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-render, filter: "tests_audio_fx::nested_audio_" }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"
