@@ -382,6 +382,72 @@ fn premultiplied8(img: &Image) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kition_motion_project::render_queue::{FieldRender, Pulldown};
+
+    fn check_short_span(frame: i64, field_render: FieldRender, pulldown: Pulldown, message: &str) {
+        use kition_media_time::FrameRate;
+        use kition_motion_color::Label;
+        use kition_motion_project::render_queue::{OutputFormat, OutputModule, RenderSettings, TimeSpan};
+        use kition_motion_project::{ItemKind, LayerSource, Solid, build};
+        use kition_motion_render::NoFootage;
+
+        let mut p = Project::default();
+        let rate = FrameRate::FPS_30;
+        let mut comp = Comp::new(16, 16, rate, rate.tick_of(30));
+        let (start, end) = (rate.tick_of(frame), rate.tick_of(frame + 1));
+        comp.work_area = (start, end);
+        let item = p.add_item("Red", Label::Red, None, ItemKind::Solid(Solid { color: [1.0, 0.0, 0.0], width: 16, height: 16, pixel_aspect: 1.0 }));
+        let mut layer = build::layer(&mut p, &comp, "Red", LayerSource::Solid { item }, (16, 16), None);
+        layer.in_point = start;
+        layer.out_point = end;
+        comp.layers.push(layer);
+        let cid = p.add_item("Comp", Label::Sandstone, None, ItemKind::Comp(comp.into()));
+        let output = OutputModule::for_format(OutputFormat::PngSequence);
+        for time_span in [TimeSpan::WorkArea, TimeSpan::Custom { start, end }] {
+            let settings = RenderSettings { frame_rate: Some(FrameRate::new(10, 1)), field_render, pulldown, time_span, ..Default::default() };
+            let job = Job {
+                project: &p,
+                footage: &NoFootage,
+                expr: None,
+                accel: None,
+                comp: cid,
+                settings: &settings,
+                output: &output,
+                path: "/c/f_[#####].png",
+                sink: None,
+                nested_switches: true,
+                options: Default::default(),
+            };
+            let cx = Cx::new(&job);
+            let comp = cx.comp().unwrap();
+            assert_eq!(settings.frame_count(comp), 1);
+            let image = cx.frame(comp, 0);
+            for y in [8, 9] {
+                let pixel = image.get(8, y);
+                assert!(pixel[0] > 0.99 && pixel[3] > 0.99, "{message} on row {y} at {:?}", settings.sample(comp, 0));
+            }
+            assert_eq!(settings.frame_time(comp, 0), start);
+        }
+    }
+
+    #[test]
+    fn short_queue_span_progressive() {
+        // The first 10 fps frame at or after 29/30 s starts exactly at the composition end.
+        check_short_span(29, FieldRender::Off, Pulldown::Off, "export skipped the last composition frame");
+        check_short_span(2, FieldRender::Off, Pulldown::Off, "export crossed the cut");
+    }
+
+    #[test]
+    fn short_queue_span_interlaced() {
+        // The first field is inside the work area, but the second would be 1/20 s later.
+        check_short_span(27, FieldRender::UpperFirst, Pulldown::Off, "second field crossed the cut");
+    }
+
+    #[test]
+    fn short_queue_span_pulldown() {
+        check_short_span(0, FieldRender::LowerFirst, Pulldown::Sswww, "pulldown crossed the cut");
+        check_short_span(29, FieldRender::LowerFirst, Pulldown::Wwssw, "pulldown skipped the last frame");
+    }
 
     #[test]
     fn layers_render_once_per_job() {

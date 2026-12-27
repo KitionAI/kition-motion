@@ -21,6 +21,8 @@
   Changing the composition frame rate keeps markers on the first visible frame and the last partial frame.
 - Trim Comp to Work Area keeps layers outside the work area hidden and at their original length. Their out point
   could land before their in point, leaving them invisible even when moved back into the composition.
+- At a lower output frame rate, a short Render Queue range could export a blank frame or show the next shot.
+  The frame and both fields now stay inside the selected range, including with 3:2 pulldown.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.

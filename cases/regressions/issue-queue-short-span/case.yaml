@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-queue-short-span
+feature: motion.render.queue
+intent: >-
+  Render one frame of a 30 fps composition at 10 fps. A red solid visible only
+  inside the selected span must fill both scan lines, even if the first output
+  frame, the second field or a pulldown sample would fall outside the span.
+layer: gate
+source: { kind: synthetic, from: crates/formats/export/src/pipeline.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-export, filter: short_queue_span_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"
