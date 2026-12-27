@@ -31,6 +31,8 @@
   than what others have changed since is refused with that reason. It took their changes back too.
 - The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
 - Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
+- Separate Dimensions keeps the speed of each Position axis at an eased key. After a Hold, a layer moving
+  straight down could jump sideways off the composition.
 - A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
 - A nested composition that preserves its frame rate stops at its exact end, even when a frame rate change
