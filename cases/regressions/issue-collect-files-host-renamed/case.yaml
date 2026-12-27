@@ -6,7 +6,8 @@ intent: >-
   answers the name it took: the collected project's file, written last, points at those names in
   footage, proxies, links and the frames of an image sequence, which keep their order. A
   sequence whose numbers leave some out is refused, for its frames are told by their names. A
-  missing file of the project keeps its path, which no collected file gets.
+  missing file of the project keeps its path, which no collected file gets. A copy that the host
+  wrote under the name of a missing file is refused, before the project's file is written.
 layer: gate
 source:
   kind: probe

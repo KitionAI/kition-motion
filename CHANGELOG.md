@@ -10,7 +10,8 @@
   as unsaved.
 - Collect Files into a folder that has files of the same names points the copy of the project at the names its own
   files were written under. It pointed at the files that were there before. A file missing in the project's own
-  `(Footage)` stays missing in the copy; a readable file of its name stood for both.
+  `(Footage)` stays missing in the copy; a readable file of its name stood for both. The collecting is refused when the
+  folder leaves a copy no other name than that.
 - Going to an earlier state in the history (`edit.history.goto`) keeps what others have changed since, as Undo does. A
   state of another branch from before their change is refused, for it would take the change back, and so is every other
   branch while the project is edited live; the refusal names the state the branch begins at. A way that is refused half

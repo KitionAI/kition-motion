@@ -1161,11 +1161,27 @@ impl MotionDocument {
     /// other names than it was asked to, for it writes none over another: `moved` has each by the
     /// name the project points at it with, and the one it has now. An image sequence whose frames
     /// have their numbers no longer plays them one after another, as it did, and is refused when
-    /// its numbers left some out.
+    /// its numbers left some out. So is a file written under the name of one the project has and that
+    /// is missing: that one would be this file.
     pub fn collected_at(bytes: &[u8], moved: &HashMap<String, String>) -> Result<Vec<u8>, String> {
         let text = |error: kition_kit::session::KitError| error.to_string();
         let mut file = kdm_model::file::open_file(bytes).map_err(text)?;
         let mut project = file.session.project().clone();
+        let mut stay = HashSet::new();
+        let mut keep = |path: &String| {
+            if !moved.contains_key(path) {
+                stay.insert(path.to_lowercase());
+            }
+        };
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(&mut keep),
+            Source::Link(path) => keep(path),
+        });
+        if let Some(name) = moved.values().find(|name| stay.contains(&name.to_lowercase())) {
+            return Err(format!(
+                "the folder has files of the same names, and a copy was written as {name}, which is the name of a file of the project that is missing: collect into another folder"
+            ));
+        }
         let point = |path: &mut String| {
             if let Some(now) = moved.get(path.as_str()) {
                 path.clone_from(now);
@@ -3285,6 +3301,12 @@ mod tests {
         let moved = HashMap::from([("(Footage)/logo 2.svg".to_owned(), "(Footage)/logo 3.svg".to_owned())]);
         let written = MotionDocument::collected_at(&asked, &moved).unwrap();
         assert_eq!(paths(&written), ["(Footage)/logo 3.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"]);
+        // The name the host gave a copy is not the missing file's either, in whatever case.
+        for named in ["(Footage)/logo.svg", "(Footage)/Logo.SVG"] {
+            let moved = HashMap::from([("(Footage)/logo 2.svg".to_owned(), named.to_owned())]);
+            let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
+            assert!(refused.contains(named) && refused.contains("another folder"), "{refused}");
+        }
     }
 
     /// A proxy's file and a file an effect links are the project's too: collected and pointed at,
