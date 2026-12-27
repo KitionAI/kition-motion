@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-marker-target-playhead
+feature: motion.comp.basics
+intent: >-
+  With one composition parked at two seconds and another active at half a second,
+  add markers in the parked composition with comp.addMarker and marker.set.
+  Use its own playhead for composition and layer markers when no time is supplied.
+  Explicit ticks and frame numbers still take precedence.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_markers.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_marker_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

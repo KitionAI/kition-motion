@@ -1064,6 +1064,272 @@ fn time_stretch_holds_in_current_or_out() {
     assert!(s.execute("layer.timeStretch", json!({"layers": [l], "stretch": 0})).is_err());
 }
 
+/// The target is parked at 2 s. An unrelated viewer is active at half a second.
+fn open_other_viewer(s: &mut Session) {
+    s.execute("time.set", json!({"frame": 60})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "frameRate": 24})).unwrap();
+    s.execute("time.set", json!({"frame": 12})).unwrap();
+}
+
+// The viewer at 0.5 s must not replace a key there when the target is parked at 2 s.
+fn scalar_keys(s: &Session, comp: kition_motion_project::ItemId, layer: u64, path: &str) -> Vec<(f64, f64)> {
+    let layer = s.project.comp(comp).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+    layer.props.prop(path).unwrap().keys.iter().map(|k| (k.time.seconds(), k.value.as_f64())).collect()
+}
+
+#[test]
+fn background_keys_paste_relative_to_the_destination_playhead() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    let path = "transform/rotation";
+    animate(&mut s, layer, path, &[(0.5, json!(45))]);
+    open_other_viewer(&mut s);
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    animate(&mut s, source, path, &[(0.0, json!(90)), (0.5, json!(180))]);
+    select_prop_keys(&mut s, source, path);
+    assert_eq!(s.execute("keyframe.copy", json!({})).unwrap(), json!(2));
+
+    let mut params = json!({"comp": target.0, "layers": [layer], "path": path});
+    s.execute_checked("keyframe.paste", params.clone()).unwrap();
+    assert_eq!(s.time().seconds(), 0.5);
+    let keys = |s: &Session| scalar_keys(s, target, layer, path);
+    undo_redo_roundtrip(
+        &mut s,
+        |s| assert_eq!(keys(s), [(0.5, 45.0), (2.0, 90.0), (2.5, 180.0)], "paste replaced the earlier key"),
+        |s| assert_eq!(keys(s), [(0.5, 45.0)]),
+    );
+
+    // An explicit frame still uses the destination rate (30 fps, not the viewer's 24).
+    params["frame"] = json!(30);
+    s.execute_checked("keyframe.paste", params).unwrap();
+    assert_eq!(keys(&s), [(0.5, 45.0), (1.0, 90.0), (1.5, 180.0), (2.0, 90.0), (2.5, 180.0)]);
+}
+
+#[test]
+fn background_keys_camera_settings_keep_the_earlier_zoom() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newCamera", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "cameraOptions/zoom";
+    animate(&mut s, layer, path, &[(0.5, json!(320)), (2.0, json!(480))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.cameraSettings", json!({"comp": "T", "layer": layer, "zoom": 640})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 320.0), (2.0, 640.0)], "camera overwrote the earlier zoom");
+}
+
+#[test]
+fn background_keys_light_settings_keep_the_earlier_intensity() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newLight", json!({"kind": "point"})).unwrap()["layer"].as_u64().unwrap();
+    let path = "lightOptions/intensity";
+    animate(&mut s, layer, path, &[(0.5, json!(0.25))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.lightSettings", json!({"comp": target.0, "layer": layer, "intensity": 1.5})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 0.25), (2.0, 1.5)], "light overwrote the earlier intensity");
+}
+
+#[test]
+fn background_clock_material_uses_the_target_unless_given_time_or_frame() {
+    let (mut s, _) = setup();
+    let target = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.newPrimitive", json!({"kind": "cube"})).unwrap()["layer"].as_u64().unwrap();
+    let path = "materialOptions/roughness";
+    animate(&mut s, layer, path, &[(0.5, json!(0.25))]);
+    open_other_viewer(&mut s);
+    let mut params = json!({"comp": target.0, "layers": [layer], "roughness": 0.75});
+    s.execute_checked("material.set", params.clone()).unwrap();
+    let keys = |s: &Session| scalar_keys(s, target, layer, path);
+    assert_eq!(keys(&s), [(0.5, 0.25), (2.0, 0.75)], "material overwrote the earlier roughness");
+
+    params["frame"] = json!(30);
+    s.execute_checked("material.set", params.clone()).unwrap();
+    params["time"] = json!(kition_media_time::Tick::from_seconds_f64(1.5).0);
+    params["roughness"] = json!(0.5);
+    s.execute_checked("material.set", params.clone()).unwrap();
+    params["time"] = json!(0.5);
+    assert!(s.execute_checked("material.set", params).is_err(), "invalid ticks must not fall back to frame");
+    assert_eq!(keys(&s), [(0.5, 0.25), (1.0, 0.75), (1.5, 0.5), (2.0, 0.75)]);
+}
+
+#[test]
+fn background_clock_global_light_keeps_the_earlier_angle() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    s.execute("layer.style.dropShadow", json!({"layers": [layer]})).unwrap();
+    let path = "layerStyles/blendingOptions/globalLightAngle";
+    animate(&mut s, layer, path, &[(0.5, json!(45))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.style.globalLight", json!({"comp": "T", "angle": 90})).unwrap();
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 45.0), (2.0, 90.0)], "global light overwrote the earlier angle");
+    assert!(s.undo());
+    assert_eq!(scalar_keys(&s, target, layer, path), [(0.5, 45.0)]);
+}
+
+#[test]
+fn background_clock_starts_a_puppet_pin_at_the_target_frame() {
+    let (mut s, layer) = setup();
+    let target = s.active_comp_id().unwrap();
+    open_other_viewer(&mut s);
+    let pin = s.execute_checked("puppet.addPin", json!({"comp": target.0, "layer": layer, "position": [50, 50]})).unwrap();
+    let solid = s.project.comp(target).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+    let group = solid.props.find_group(pin["pin"].as_u64().unwrap()).unwrap();
+    assert_eq!(group.get("position").unwrap().keys[0].time.seconds(), 2.0, "puppet pin used the active viewer");
+    assert_eq!(s.time().seconds(), 0.5);
+}
+
+fn background_precomp() -> (Session, u64) {
+    let (mut s, layer) = precomp_setup();
+    open_other_viewer(&mut s);
+    (s, layer)
+}
+
+#[test]
+fn background_layer_text_is_keyed_at_the_target_time() {
+    let (mut s, _) = precomp_setup();
+    let layer = s.execute("layer.newText", json!({"text": "Before"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.toggleAnimation", json!({"layer": layer, "path": "text/sourceText"})).unwrap();
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.setText", json!({"comp": "Outer", "layer": layer, "text": "After"})).unwrap();
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let text = prop(&s, layer, "text/sourceText");
+    assert_eq!(text.keys[1].time.seconds(), 2.0, "source text key time");
+    assert_eq!(text.keys[0].value.as_text().unwrap().text, "Before");
+    assert_eq!(text.keys[1].value.as_text().unwrap().text, "After");
+}
+
+#[test]
+fn background_layer_center_moves_only_the_target_position_key() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/position", &[(0.5, json!([1, 2])), (2.0, json!([3, 4]))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.transform", json!({"comp": "Outer", "layers": [layer], "op": "center"})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let position = prop(&s, layer, "transform/position");
+    assert_eq!(position.keys[0].value.as_vec3(), [1.0, 2.0, 0.0], "preserve earlier position");
+    assert_eq!(position.keys[1].value.as_vec3(), [50.0, 50.0, 0.0]);
+}
+
+#[test]
+fn background_layer_center_origin_uses_the_target_anchor() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/origin", &[(0.5, json!([10, 20, 0])), (2.0, json!([30, 40, 0]))]);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.centerOrigin", json!({"comp": "Outer", "layers": [layer]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let origin = prop(&s, layer, "transform/origin");
+    assert_eq!(origin.keys[0].value.as_vec3(), [10.0, 20.0, 0.0], "preserve earlier anchor");
+    assert_eq!(origin.keys[1].value.as_vec3(), [50.0, 50.0, 0.0]);
+    assert_eq!(prop(&s, layer, "transform/position").value.as_vec3(), [70.0, 60.0, 0.0]);
+}
+
+#[test]
+fn background_layer_mask_edit_keeps_the_earlier_key() {
+    let (mut s, layer) = precomp_setup();
+    s.execute("layer.addMask", json!({"layer": layer})).unwrap();
+    animate(&mut s, layer, "masks/#1/opacity", &[(0.5, json!(0.25)), (2.0, json!(1.0))]);
+    open_other_viewer(&mut s);
+    let edit = json!({"comp": "Outer", "layer": layer, "mask": 1, "field": "opacity", "value": 0.75});
+    s.execute_checked("layer.mask.set", edit).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let opacity = prop(&s, layer, "masks/#1/opacity");
+    assert_eq!(opacity.keys[0].value.as_f64(), 0.25, "preserve earlier mask opacity");
+    assert_eq!(opacity.keys[1].value.as_f64(), 0.75);
+}
+
+#[test]
+fn background_layer_parenting_holds_the_child_at_the_target_frame() {
+    let (mut s, child) = precomp_setup();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    animate(&mut s, parent, "transform/position", &[(0.5, json!([20, 30])), (2.0, json!([80, 30]))]);
+    let center = |s: &Session| {
+        let cid = s.active_comp_id().unwrap();
+        let comp = s.active_comp().unwrap();
+        let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, kition_media_time::Tick::from_seconds_f64(2.0));
+        let layer = comp.layer(kition_motion_project::LayerId(child)).unwrap();
+        ctx.layer_to_comp(layer).0.apply(kition_motion_geom::vec2(50.0, 50.0))
+    };
+    let before = center(&s);
+    open_other_viewer(&mut s);
+    s.execute_checked("layer.setParent", json!({"comp": "Outer", "layers": [child], "parent": parent})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let after = center(&s);
+    assert!((before.x - after.x).abs() < 1e-6, "child shifted at the target frame: {before:?} to {after:?}");
+    assert_eq!(s.active_comp().unwrap().layer(kition_motion_project::LayerId(child)).unwrap().parent.unwrap().0, parent);
+}
+
+#[test]
+fn target_playhead_for_layer_markers_unless_time_is_explicit() {
+    let (mut s, layer) = background_precomp();
+    let at = |t| kition_media_time::Tick::from_seconds_f64(t).0;
+    let explicit = json!({"comp": "Outer", "layers": [layer], "time": at(0.5), "comment": "keep"});
+    s.execute_checked("layer.addMarker", explicit).unwrap();
+    let reply = s.execute_checked("layer.addMarker", json!({"comp": "Outer", "layers": [layer], "comment": "new"})).unwrap();
+    assert_eq!(reply["time"], at(2.0), "marker uses the target playhead");
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let markers = &s.active_comp().unwrap().layers[0].markers;
+    assert_eq!(markers.len(), 2);
+    assert_eq!(markers[0].comment, "keep");
+    assert_eq!(markers[1].time.seconds(), 2.0);
+    assert_eq!(markers[1].comment, "new");
+}
+
+#[test]
+fn target_playhead_for_an_animated_transform() {
+    let (mut s, layer) = precomp_setup();
+    animate(&mut s, layer, "transform/opacity", &[(0.5, json!(0.25)), (2.0, json!(1.0))]);
+    open_other_viewer(&mut s);
+    let edit = json!({"comp": "Outer", "layers": [layer], "prop": "opacity", "value": 0.75});
+    s.execute_checked("layer.setTransform", edit).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let opacity = prop(&s, layer, "transform/opacity");
+    assert_eq!(opacity.keys[0].value.as_f64(), 0.25, "keep the key at the other viewer's time");
+    assert_eq!(opacity.keys[1].value.as_f64(), 0.75);
+}
+
+#[test]
+fn target_playhead_for_trim_and_move() {
+    for op in ["trimInToTime", "moveInToTime", "trimOutToTime", "moveOutToTime"] {
+        let (mut s, layer) = background_precomp();
+        s.execute_checked("layer.timing", json!({"comp": "Outer", "layers": [layer], "op": op})).unwrap();
+        assert_eq!(s.time().seconds(), 0.5);
+        s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+        let ly = &s.active_comp().unwrap().layers[0];
+        let edge = if op.contains("In") { ly.in_point } else { ly.out_point };
+        assert_eq!(edge.seconds(), 2.0, "{op}");
+        assert_eq!((ly.out_point - ly.in_point).seconds(), if op.starts_with("move") { 4.0 } else { 2.0 }, "{op}");
+    }
+}
+
+#[test]
+fn target_playhead_for_time_stretch() {
+    let (mut s, layer) = background_precomp();
+    s.execute_checked("layer.timeStretch", json!({"comp": "Outer", "layers": [layer], "stretch": 2, "hold": "current"})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let ly = &s.active_comp().unwrap().layers[0];
+    assert_eq!(ly.in_point.seconds(), -2.0);
+    assert_eq!(ly.out_point.seconds(), 6.0);
+    assert!((square_x(&s, 2.0) - 50.0).abs() < 1.5);
+}
+
+#[test]
+fn target_playhead_for_freeze_frame() {
+    let (mut s, layer) = background_precomp();
+    s.execute_checked("layer.freezeFrame", json!({"comp": "Outer", "layers": [layer]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let frozen = |s: &Session| {
+        let remap = prop(s, layer, "timeRemap");
+        assert_eq!(remap.keys[0].time.seconds(), 2.0);
+        assert_eq!(remap.keys[0].value, KV::Time(remap.keys[0].time));
+        for t in [0.0, 3.5] {
+            assert!((square_x(s, t) - 50.0).abs() < 1.5);
+        }
+    };
+    undo_redo_roundtrip(&mut s, frozen, |s| assert!(s.active_comp().unwrap().layers[0].props.get("timeRemap").is_none()));
+}
+
 #[test]
 fn arrange_above_moves_layers_to_a_place_in_the_stack() {
     let mut s = Session::default();
@@ -1330,4 +1596,61 @@ fn two_keys_at_the_time_of_a_roving_one_are_refused() {
         assert_eq!(prop(&s, l, path).keys, before);
         assert_eq!(s.history.undo.len(), steps);
     }
+}
+
+#[test]
+fn background_clock_composition_png_matches_the_target_frame() {
+    let (mut s, _) = background_precomp();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../target/test-out");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("background-clock.png");
+    let result = s.execute_checked("comp.saveFrameAs", json!({"comp": "Outer", "path": path})).unwrap();
+    let image = image::open(&path).unwrap().to_rgba8();
+    assert!(image.get_pixel(50, 50)[0] > 240, "PNG shows the moving square at the viewer time");
+    assert_eq!(result["time"], kition_media_time::Tick::from_seconds_f64(2.0).0);
+    assert_eq!(s.time().seconds(), 0.5);
+}
+
+#[test]
+fn background_clock_composition_queue_uses_one_target_frame() {
+    use kition_motion_project::render_queue::TimeSpan;
+    let (mut s, _) = precomp_setup();
+    let cid = s.active_comp_id().unwrap();
+    let dt = s.active_comp().unwrap().frame_duration();
+    open_other_viewer(&mut s);
+    let mut params = json!({"comp": cid.0, "queue": true});
+    for start in [kition_media_time::Tick::from_seconds_f64(2.0), kition_media_time::Tick::ZERO] {
+        let result = s.execute_checked("comp.saveFrameAs", params.clone()).unwrap();
+        let job = s.project.render_queue.last().unwrap();
+        assert_eq!(job.comp, cid);
+        assert_eq!(job.settings.time_span, TimeSpan::Custom { start, end: start + dt }, "queued the wrong frame");
+        assert_eq!(result["time"], start.0);
+        params["time"] = json!(0);
+    }
+}
+
+#[test]
+fn background_clock_composition_protects_the_intro_and_outro() {
+    let (mut s, _) = background_precomp();
+    let intro = s.execute_checked("comp.responsiveTime", json!({"comp": "Outer", "op": "intro"})).unwrap();
+    assert_eq!(intro["end"], kition_media_time::Tick::from_seconds_f64(2.0).0, "intro ends at the viewer time");
+    let outro = s.execute_checked("comp.responsiveTime", json!({"comp": "Outer", "op": "outro"})).unwrap();
+    assert_eq!(outro["start"], intro["end"]);
+    assert_eq!(s.time().seconds(), 0.5);
+    s.execute("comp.open", json!({"comp": "Outer"})).unwrap();
+    let markers = &s.active_comp().unwrap().markers;
+    assert_eq!(markers.len(), 2);
+    assert!(markers.iter().all(|m| m.protected && m.duration.seconds() == 2.0));
+}
+
+#[test]
+fn background_clock_composition_crops_to_the_animated_layer() {
+    let (mut s, layer) = setup();
+    let cid = s.active_comp_id().unwrap();
+    animate(&mut s, layer, "transform/position", &[(0.5, json!([100, 100])), (2.0, json!([250, 150]))]);
+    open_other_viewer(&mut s);
+    let crop = s.execute_checked("comp.cropToLayerBounds", json!({"comp": cid.0, "layers": [layer]})).unwrap();
+    assert_eq!(crop["offset"], json!([200.0, 100.0]), "cropped around the earlier position");
+    assert_eq!(s.time().seconds(), 0.5);
+    undo_redo_roundtrip(&mut s, |s| assert_eq!(s.project.comp(cid).unwrap().width, 100), |s| assert_eq!(s.project.comp(cid).unwrap().width, 400));
 }

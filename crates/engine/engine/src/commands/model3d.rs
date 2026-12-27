@@ -239,7 +239,7 @@ fn new_primitive(s: &mut Session, p: &Value) -> Result<Value> {
     let kind = kind_p(p, "layer.newPrimitive")?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
     let name = str_p(p, "name").map(str::to_string).unwrap_or_else(|| kind.label().to_string());
-    let t = super::time_p(s, p, Some(&comp), "layer.newPrimitive")?;
+    let t = super::time_p(s, p, cid, "layer.newPrimitive")?;
     let (id, switched) = s.edit(&format!("New {}", kind.label()), None, |proj, st| {
         let mut l = build::layer(proj, &comp, &name, LayerSource::Primitive { kind }, (comp.width, comp.height), None);
         for k in ["width", "height", "depth", "radius", "tubeRadius", "segments", "rings"] {
@@ -297,8 +297,7 @@ fn material_set(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad("material.set", "no `layers` given and no layer selected"));
     }
-    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = super::time_p(s, p, Some(&comp), "material.set")?;
+    let t = super::time_p(s, p, cid, "material.set")?;
     let n = s.edit("Material Options", None, |proj, _| {
         let mut n = 0;
         // Options named that none of the layers has.

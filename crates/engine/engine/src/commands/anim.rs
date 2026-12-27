@@ -94,7 +94,7 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
     }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = time_p(s, p, Some(comp), "keyframe.paste")?;
+    let t = time_p(s, p, cid, "keyframe.paste")?;
     let (_, mut targets) = layers_p(s, p)?;
     if targets.is_empty() {
         targets = clip.iter().map(|c| c.layer).collect();

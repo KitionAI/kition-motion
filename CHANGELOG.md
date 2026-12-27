@@ -6,6 +6,14 @@
   Timeline does. The children used to jump to their parent-relative coordinates. When a rotated or skewed
   parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and
   name the child. A refused layer cut leaves the clipboard alone.
+- Moving or trimming a layer to the current time, stretching it around the current frame and freezing that frame
+  now use the playhead of the named composition. Composition and layer markers, animated text, transforms,
+  anchor points and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
+  keeps the child in place at the named composition’s current frame. Setting the work area start or end
+  at the playhead and choosing a poster frame also use that composition’s time.
+  Pasting keys, changing camera, light or material settings and adding Puppet pins use the
+  target playhead too. Saving or queuing a PNG frame, cropping to animated layer bounds and
+  protecting an intro or outro use the same time.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.

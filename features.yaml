@@ -202,7 +202,7 @@ features:
     status: has
     commands: [layer.addMarker, marker.list]
     paths: [crates/engine/engine/src/commands/layer_menu.rs]
-    cases: [regressions/issue-layer-add-marker-reply]
+    cases: [regressions/issue-layer-add-marker-reply, regressions/issue-layer-marker-target-playhead]
     since: "2026-11-17"
   - id: motion.layer.basics
     title: Make solid, text, shape and null layers, rename, blend, parent and trim them; text edits keep CJK and emoji
@@ -211,7 +211,7 @@ features:
     status: has
     commands: [layer.newText, layer.newSolid, layer.newNull, layer.newShape, layer.rename, layer.setBlendMode, layer.setParent, layer.timing]
     paths: [crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/layer_menu.rs, crates/engine/engine/src/commands/layer_time.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children]
+    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children, regressions/issue-layer-target-playhead]
     since: "2026-11-17"
   - id: motion.comp.basics
     title: Set a composition's size, frame rate, duration and background, and mark it; read it back
@@ -220,7 +220,7 @@ features:
     status: has
     commands: [comp.settings, comp.addMarker, comp.info]
     paths: [crates/engine/engine/src/commands/comp.rs, crates/engine/engine/src/commands/markers.rs, bindings/wasm/tests/round_trip.rs, crates/engine/project/src/lib.rs, crates/engine/project/tests/comp_contains_cycle.rs]
-    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound]
+    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound, regressions/issue-marker-target-playhead]
     since: "2026-11-17"
   - id: motion.keys.basics
     title: Keyframe and set properties, Easy Ease the keys, add expressions; read the values back
@@ -298,7 +298,7 @@ features:
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-preserved-nest-end]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-preserved-nest-end, regressions/issue-background-comp-playhead, regressions/issue-addressed-composition-frame]
     dimension: [function]
     priority: P1
     status: partial
@@ -328,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-background-layer-edits]
     dimension: [function]
     priority: P1
     status: partial
@@ -353,7 +353,7 @@ features:
     commands: [camera.fromView, camera.orbit, camera.pan, camera.dolly, material.set, material.revealSource, material.reset, material.duplicateAssign, camera.stereoRig, camera.orbitNull, camera.fromModel, light.fromModel, light.controlWithCamera, light.environmentBackground, camera.linkFocusToPoi, camera.linkFocusToLayer, camera.setFocusToLayer, camera.analyze, camera.cancel, camera.solveStatus, camera.points, camera.selectPoints, camera.addFromSolve, camera.add, camera.setGroundPlane, camera.deletePoints]
     paths: [crates/engine/engine/src/commands/camera_cmds.rs, crates/engine/engine/src/commands/rig3d.rs, crates/engine/engine/src/commands/model3d.rs, crates/engine/engine/src/commands/three_d.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen]
+    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen, regressions/issue-background-property-time]
     since: "2026-11-17"
   - id: motion.text.animate
     title: "Text editing and text animators"
@@ -373,7 +373,7 @@ features:
     commands: [prop.toggleAnimation, prop.toggleKey, keyframe.toggleTransform, prop.reset, prop.select, prop.deselect, prop.convertExpressionToKeyframes, keyframe.move, keyframe.delete, keyframe.easyEaseIn, keyframe.easyEaseOut, keyframe.toggleHold, keyframe.interpolation, keyframe.velocity, prop.renameGroup, prop.setGroupEnabled, prop.removeGroup, prop.duplicateGroup, prop.moveGroup, keyframe.copy, keyframe.paste, keyframe.selectAll, keyframe.nudge, keyframe.nudgeForward, keyframe.nudgeBackward, keyframe.nudgeForward10, keyframe.nudgeBackward10, keyframe.set, keyframe.selectEqual, keyframe.selectPrevious, keyframe.selectFollowing, keyframe.setEase, keyframe.timeReverse, keyframe.info, keyframe.wiggle, keyframe.smooth, motion.sketch, prop.separateDimensions, prop.pickWhip, animation.savePreset, animation.applyPreset, animation.addKeyframe, keyframe.exponentialScale, animation.reveal, keyframe.setLabel, keyframe.selectLabelGroup, keyframe.transform, keyframe.setSpatialTangents, animation.browsePresets, animation.applyRecentPreset, animation.clearRecentPresets, keyframe.audioToKeyframes, keyframe.rpfCameraImport, expr.errors, expr.languageMenu]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/engine/src/learn.rs, crates/engine/host/src/lib.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/apply-ease-snaps-its-range, motion.keys.properties/save-reopen, regressions/issue-reversed-key-velocity, regressions/issue-pasted-rotation-velocity, regressions/issue-separated-position-velocity]
+    cases: [regressions/apply-ease-snaps-its-range, motion.keys.properties/save-reopen, regressions/issue-reversed-key-velocity, regressions/issue-pasted-rotation-velocity, regressions/issue-separated-position-velocity, regressions/issue-background-key-times]
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"

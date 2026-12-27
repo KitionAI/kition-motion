@@ -15,6 +15,55 @@ fn secs(v: &serde_json::Value) -> f64 {
     kition_media_time::Tick(v.as_i64().unwrap_or_else(|| panic!("{v} is not ticks"))).seconds()
 }
 
+fn marker_viewers() -> (crate::Session, u64, u64) {
+    let (mut s, layer) = setup();
+    let comp = s.active_comp_id().unwrap().0;
+    s.execute("layer.timing", json!({"layers": [layer], "startTime": ticks(1.0)})).unwrap();
+    s.execute("time.set", json!({"frame": 60})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "frameRate": 24})).unwrap();
+    s.execute("time.set", json!({"frame": 12})).unwrap();
+    (s, comp, layer)
+}
+
+#[test]
+fn background_marker_add_uses_the_target_unless_given_a_time_or_frame() {
+    let (mut s, comp, _) = marker_viewers();
+    let added = s.execute_checked("comp.addMarker", json!({"comp": comp})).unwrap();
+    assert_eq!(added["time"], ticks(2.0), "comp.addMarker used the active viewer");
+    s.execute_checked("comp.addMarker", json!({"comp": comp, "frame": 30})).unwrap();
+    s.execute_checked("comp.addMarker", json!({"comp": comp, "frame": 30, "time": ticks(0.5)})).unwrap();
+    let markers = s.execute("marker.list", json!({"comp": comp})).unwrap();
+    assert_eq!(markers[0]["time"], ticks(0.5));
+    assert_eq!(markers[1]["time"], ticks(1.0));
+    assert_eq!(markers[2]["time"], ticks(2.0));
+    assert_eq!(s.time().seconds(), 0.5);
+    assert!(s.active_comp().unwrap().markers.is_empty());
+}
+
+#[test]
+fn background_marker_dialog_uses_the_target_for_a_new_comp_marker() {
+    let (mut s, comp, _) = marker_viewers();
+    s.execute_checked("marker.set", json!({"comp": comp, "new": true})).unwrap();
+    let list = json!({"comp": comp});
+    assert_eq!(s.execute("marker.list", list.clone()).unwrap()[0]["time"], ticks(2.0), "comp marker dialog used the active viewer");
+    s.execute_checked("marker.set", json!({"comp": comp, "new": true, "time": ticks(1.5)})).unwrap();
+    s.execute_checked("marker.set", json!({"comp": comp, "index": 0, "comment": "Keep time"})).unwrap();
+    assert_eq!(s.execute("marker.list", list).unwrap()[0]["time"], ticks(1.5));
+}
+
+#[test]
+fn background_marker_dialog_stores_the_target_time_relative_to_the_layer() {
+    let (mut s, comp, layer) = marker_viewers();
+    s.execute_checked("marker.set", json!({"comp": comp, "layer": layer, "new": true})).unwrap();
+    let list = json!({"comp": comp, "layer": layer});
+    assert_eq!(s.execute("marker.list", list.clone()).unwrap()[0]["time"], ticks(2.0), "layer marker dialog used the active viewer");
+    assert!(s.undo());
+    assert_eq!(s.execute("marker.list", list).unwrap(), json!([]));
+    assert!(s.redo());
+    let target = s.project.comp(kition_motion_project::ItemId(comp)).unwrap();
+    assert_eq!(target.layers[0].markers[0].time.seconds(), 1.0);
+}
+
 #[test]
 fn comp_marker_dialog_fields_and_undo() {
     let (mut s, _) = setup();
