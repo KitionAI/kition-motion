@@ -74,7 +74,6 @@ fn remap_prop(ids: &mut Ids) -> Property {
 fn enable_time_remap(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let want = b_p(p, "value");
-    let fd = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_duration();
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     if !comp.layers.iter().filter(|l| ids.contains(&l.id)).any(remappable) {
         return Err(bad("layer.enableTimeRemap", "time remapping needs a footage or composition layer"));
@@ -105,13 +104,10 @@ fn enable_time_remap(s: &mut Session, p: &Value) -> Result<Value> {
                 {
                     b = b.min(*end);
                 }
-                pr.value = KV::Time(l.layer_time(l.in_point));
+                // Layer time already runs backwards on a reversed layer. Both keys map
+                // their own times, including the one at the exclusive out point.
+                pr.value = KV::Time(lin);
                 pr.keys = vec![Keyframe::new(a, KV::Time(a)), Keyframe::new(b, KV::Time(b))];
-                if lin > lout {
-                    // Reversed layers keep showing what they showed.
-                    pr.keys[0].value = KV::Time(l.layer_time(l.out_point - fd));
-                    pr.keys[1].value = KV::Time(l.layer_time(l.in_point));
-                }
                 l.props.children.insert(0, Node::Prop(pr));
             } else if !target && has {
                 l.props.children.retain(|c| c.match_id() != "timeRemap");
@@ -189,7 +185,8 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for (lid, src) in &now {
             let Some(l) = comp.layer_mut(*lid) else { continue };
-            if l.props.get("timeRemap").is_none() {
+            let remapped = l.props.get("timeRemap").is_some();
+            if !remapped {
                 l.props.children.insert(0, Node::Prop(remap_prop(&mut Ids(&mut next))));
             }
             let lt = if last { l.layer_time(l.out_point - fd) } else { l.layer_time(cti) };
@@ -197,11 +194,31 @@ fn freeze(s: &mut Session, p: &Value, last: bool) -> Result<Value> {
             let pr = l.props.get_mut("timeRemap").ok_or(EngineError::NoComp)?;
             pr.value = KV::Time(*src);
             if last {
-                // Play normally up to the last frame, then hold it to the end of the comp.
-                let mut end = Keyframe::new(lt.max(lin), KV::Time(*src));
-                end.out_interp = kition_motion_keyframe::Interp::Hold;
-                pr.keys = vec![Keyframe::new(lin.min(lt), KV::Time(lin.min(lt))), end];
-                pr.keys.dedup_by_key(|k| k.time);
+                let end = Keyframe::new(lt, KV::Time(*src));
+                // Only a newly enabled remap needs an identity key at the in point.
+                if !remapped && lt != lin {
+                    pr.keys.push(Keyframe::new(lin, KV::Time(lin)));
+                }
+                if lt < lin {
+                    // On a reversed layer the extension is before the first key in layer
+                    // time. It holds that key while higher times still play backwards.
+                    pr.keys.retain(|key| key.time >= lt);
+                    if pr.keys.first().is_none_or(|key| key.time > lt) {
+                        pr.keys.insert(0, end);
+                    }
+                } else if lt == lin {
+                    pr.keys = vec![end.hold()];
+                } else {
+                    // Keep the original motion up to the last visible frame, including
+                    // the incoming ease if a key already lands on that frame.
+                    pr.keys.retain(|key| key.time <= lt);
+                    if pr.keys.last().is_none_or(|key| key.time < lt) {
+                        pr.keys.push(end);
+                    }
+                    if let Some(key) = pr.keys.last_mut() {
+                        key.out_interp = kition_motion_keyframe::Interp::Hold;
+                    }
+                }
                 l.out_point = cdur;
             } else {
                 pr.keys = vec![Keyframe::new(lt, KV::Time(*src)).hold()];
