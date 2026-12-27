@@ -176,7 +176,7 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     let mut file = (*a.project).clone();
     let main = *file.comps().find(|(_, c)| c.layer(LayerId(green)).is_some()).unwrap().0;
     file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Outside".into();
-    a.reconcile_reread(&file).unwrap();
+    a.reconcile_reread(&file, None).unwrap();
     assert!(names(&a).contains(&"Outside".to_string()), "the file's rename arrived");
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "read");
@@ -214,7 +214,7 @@ fn a_step_too_far_back_does_not_take_others_changes_with_it() {
         let mut file = (*s.project).clone();
         let main = *file.comps().find(|(_, c)| c.layer(green).is_some()).unwrap().0;
         file.comp_mut(main).unwrap().layer_mut(green).unwrap().name = "Outside".into();
-        s.reconcile_reread(&file).unwrap();
+        s.reconcile_reread(&file, None).unwrap();
     };
     let outside = |s: &Session| names(s).contains(&"Outside".to_string());
 
@@ -905,7 +905,7 @@ fn a_step_of_a_jumped_line_is_refused_after_others_changed_the_project() {
             let mut file = (*s.project).clone();
             let main = s.active_comp_id().unwrap();
             file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Host".into();
-            s.reconcile_reread(&file).unwrap();
+            s.reconcile_reread(&file, None).unwrap();
         } else {
             s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
         }
@@ -944,7 +944,7 @@ fn a_reread_that_changed_nothing_leaves_the_history_as_it_is() {
     rename(&mut s, "Two");
     assert!(s.undo());
     let (file, version, listed) = ((*s.project).clone(), s.version().unwrap(), states(&mut s));
-    s.reconcile_reread(&file).unwrap();
+    s.reconcile_reread(&file, None).unwrap();
     assert_eq!((s.version().unwrap(), states(&mut s)), (version, listed));
     let one = states(&mut s).iter().find(|n| n["line"] == false).unwrap()["id"].clone();
     s.execute("edit.history.goto", json!({"id": one})).unwrap();

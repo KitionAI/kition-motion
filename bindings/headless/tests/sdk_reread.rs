@@ -35,6 +35,26 @@ async fn outside_reread_keeps_property_references_by_persistent_uid() {
     fixture.shutdown().await;
 }
 
+/// The file is read again before the agent's write, and with it the threads a colleague's program saved: the reply
+/// written there stays, and the thread deleted there does not come back.
+// regressions/issue-reread-file-lost-its-comments
+#[tokio::test]
+async fn outside_reread_brings_the_colleagues_comments() {
+    let fixture = Fixture::new(1);
+    let layer = layer_ids(&on_disk(&fixture.file()).inspect().unwrap()["info"])[0];
+    let on = |body: &str| ("comment.add", json!({"anchor":{"ids":[layer]},"body":body}));
+    let added = fixture.colleague(&[on("Too bright?"), on("Old")]);
+    fixture.ok("run", json!({"steps":[set_opacity(layer, 0.37)]})).await;
+    fixture.colleague(&[("comment.reply", json!({"id":added[0]["id"],"body":"A little"})), ("comment.delete", json!({"id":added[1]["id"]}))]);
+    let reread = fixture.ok("inspect", json!({})).await;
+    fixture.ok("run", json!({"basis":revision(&reread),"steps":[set_opacity(layer, 0.5)]})).await;
+    let listed = on_disk(&fixture.file()).execute("comment.list", json!({})).unwrap();
+    let bodies: Vec<_> = listed["threads"].as_array().unwrap().iter().flat_map(|thread| thread["comments"].as_array().unwrap()).collect();
+    assert_eq!(bodies.iter().map(|comment| comment["body"].as_str().unwrap()).collect::<Vec<_>>(), ["Too bright?", "A little"]);
+    assert_eq!(opacity_on_disk(&fixture.file(), layer), 0.5);
+    fixture.shutdown().await;
+}
+
 #[test]
 fn premise_fork_changes_only_its_copy() {
     let document = MotionDocument::open(FILE, &project(1)).unwrap();

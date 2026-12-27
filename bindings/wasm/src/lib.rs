@@ -1954,7 +1954,12 @@ impl KitDocument for MotionDocument {
                 .unwrap_or("target");
             return Err(format!("deleted or unresolved editor {field} after file reread"));
         }
-        self.session.reconcile_reread(&fresh.session.project).map_err(|error| error.to_string())?;
+        let threads = self.threads()?;
+        // The next save writes the threads held here: they are the file's from here on.
+        self.session.reconcile_reread(&fresh.session.project, fresh.session.file_kdm().as_deref()).map_err(|error| error.to_string())?;
+        if self.threads()? != threads {
+            self.comments_written = self.comments_written.saturating_add(1);
+        }
         self.lend_footage();
         Ok(true)
     }

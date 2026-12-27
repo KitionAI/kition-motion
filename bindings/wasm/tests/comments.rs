@@ -282,6 +282,62 @@ fn a_changed_kmotion_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_
     }
 }
 
+/// A file changed outside is read again into the project that is open: its comment threads are the
+/// project's from then on, as the rest of it is. The next save wrote the threads the project had before
+/// over the reply another copy had saved, and brought back the thread it had deleted.
+// regressions/issue-reread-file-lost-its-comments
+#[test]
+fn a_file_read_again_brings_the_comments_saved_into_it() {
+    let (mut doc, _, layer) = project();
+    let on = |layer: u64, body: &str| json!({ "anchor": { "ids": [layer], "time": 0 }, "body": body });
+    let kept = run(&mut doc, "comment.add", on(layer, "Too bright?"))["id"].clone();
+    let gone = run(&mut doc, "comment.add", on(layer, "Old"))["id"].clone();
+    run(&mut doc, "layer.rename", json!({ "layer": layer, "name": "Red 2" }));
+    let mut file = doc.save(None).unwrap();
+    doc.mark_saved();
+    // As a host does it: the project is saved, for it is what the file holds.
+    let read_again = |doc: &mut MotionDocument, file: &[u8]| {
+        let mut fresh = MotionDocument::open("Review.kmotion", file).unwrap();
+        fresh.restore_editor_state(&doc.editor_state()).unwrap();
+        assert!(doc.reconcile_reread(&fresh).unwrap());
+        let clean = !doc.dirty();
+        doc.mark_saved();
+        clean
+    };
+    let said = |doc: &mut MotionDocument, id: &Value| {
+        let thread = threads(doc).into_iter().find(|thread| thread["id"] == *id).unwrap();
+        thread["comments"].as_array().unwrap().iter().map(|comment| comment["body"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+    };
+
+    // Another copy replies, and deletes a thread; nothing of the project itself changes.
+    let mut other = MotionDocument::open("Review.kmotion", &file).unwrap();
+    run(&mut other, "comment.reply", json!({ "id": kept, "body": "A little" }));
+    run(&mut other, "comment.delete", json!({ "id": gone }));
+    file = other.save(None).unwrap();
+    let before = doc.revision();
+    assert!(read_again(&mut doc, &file), "the file's comments are nothing to save");
+    assert_ne!(doc.revision(), before, "what a read answers is another");
+    assert_eq!((threads(&mut doc).len(), said(&mut doc, &kept)), (1, vec!["Too bright?".to_owned(), "A little".to_owned()]));
+    assert!(doc.undo().unwrap().0 && doc.redo().unwrap().0, "the person's own steps stay");
+
+    // A thread on a layer made there is on that layer here.
+    let blue = run(&mut other, "layer.newSolid", json!({ "name": "Blue", "color": {"rgb": "#0000ff"}, "width": 40, "height": 40 }))["layer"].clone();
+    let there = run(&mut other, "comment.add", on(blue.as_u64().unwrap(), "And this?"))["id"].clone();
+    file = other.save(None).unwrap();
+    read_again(&mut doc, &file);
+    let on_blue = threads(&mut doc).into_iter().find(|thread| thread["id"] == there).unwrap();
+    assert_eq!((&on_blue["layer"], on_blue.get("orphaned")), (&blue, None), "{on_blue}");
+    let before = doc.revision();
+    assert!(read_again(&mut doc, &file));
+    assert_eq!(doc.revision(), before, "the same file read again changes nothing");
+
+    // What the project saves next holds them.
+    run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.5 }));
+    let mut saved = MotionDocument::open("Review.kmotion", &doc.save(None).unwrap()).unwrap();
+    assert_eq!(bodies(&mut saved), ["And this?", "Too bright?"]);
+    assert_eq!(said(&mut saved, &kept), ["Too bright?", "A little"]);
+}
+
 /// A step the editor runs for its person (an agent origin labelled `ai/run`) writes the person's
 /// display name, never `ai/run`; any other agent writes its own name (document-data-1218 R6).
 #[test]

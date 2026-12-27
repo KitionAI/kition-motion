@@ -568,16 +568,24 @@ impl Session {
         true
     }
 
-    /// Keeps the live identities and undo histories while importing a clean file reread. One that
-    /// holds what the project does changes nothing: every state of the history stays one to go to.
-    pub fn reconcile_reread(&mut self, project: &Project) -> Result<()> {
+    /// The KDM state of the `.kmotion` file the project was opened from, whose comment threads are the
+    /// file's. A project opened from any other file, or from none, has none.
+    pub fn file_kdm(&self) -> Option<MutexGuard<'_, MotionSession>> {
+        self.kdm().filter(|_| self.bridge.file_base.is_some())
+    }
+
+    /// Keeps the live identities and undo histories while importing a clean file reread: its
+    /// `project`, and the comment threads of `file` ([`Session::file_kdm`] of the file read again) in
+    /// place of the ones here. One that holds what the project does changes nothing of it: every state
+    /// of the history stays one to go to.
+    pub fn reconcile_reread(&mut self, project: &Project, file: Option<&MotionSession>) -> Result<()> {
         let mut project = project.clone();
         project.next_id = project.next_id.max(self.project.next_id);
         let was = self.project.clone();
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
-        kdm.reread(&project).map_err(kdm_error)?;
-        if kdm.version() == before {
+        kdm.reread(&project, file).map_err(kdm_error)?;
+        if kdm.version() == before || kdm_model::same_content(kdm.project(), &was) {
             kdm.adopt_view(&was);
             return Ok(());
         }
