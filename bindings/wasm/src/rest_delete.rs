@@ -87,11 +87,16 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Result<
         }
         if let Some(comp) = item.as_comp() {
             answer.premises.push(fields(json!(item.id.0), &["~layerMembers"]));
+            let gone: HashSet<_> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|id| doomed.contains(&id))).map(|l| l.id).collect();
             for layer in &comp.layers {
-                if doomed.contains(&item.id) || layer.source.item().is_some_and(|id| doomed.contains(&id)) {
+                if doomed.contains(&item.id) || gone.contains(&layer.id) {
                     answer.premises.push(Premise::on(json!(layer.id.0)));
                 } else {
                     answer.premises.push(fields(json!(layer.id.0), &["attrs.source", "sourceItem", "parent", "matte", "matteLayer"]));
+                    // Project panel deletion re-expresses the child through the old parent chain.
+                    if !raw && layer.parent.is_some_and(|id| gone.contains(&id)) {
+                        crate::rest_geometry::matrix(session, item.id, comp, layer.id, &mut answer);
+                    }
                 }
             }
         }

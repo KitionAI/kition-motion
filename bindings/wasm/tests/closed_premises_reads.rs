@@ -359,6 +359,19 @@ fn deleting_a_source_holds_its_users() {
     ignores(&delete, ids[1], OPACITY, "project.delete");
 }
 
+#[test]
+fn project_delete_parent_holds_transforms() {
+    let (mut doc, _, ids) = two_solids();
+    let item = source_of(&doc, ids[0]);
+    let ancestor = doc.execute("layer.newSolid", json!({"name": "Ancestor"})).unwrap()["layer"].as_u64().unwrap();
+    doc.execute("layer.setParent", json!({"layers": [ids[0]], "parent": ancestor})).unwrap();
+    doc.execute("layer.setParent", json!({"layers": [ids[1]], "parent": ids[0]})).unwrap();
+    let delete = under(&doc, "project.delete", json!({"ids": [item]}));
+    holds(&delete, ids[1], "transform/position", "project.delete");
+    holds(&delete, ancestor, "transform/rotation", "project.delete");
+    ignores(&delete, ancestor, OPACITY, "project.delete");
+}
+
 /// sdk_project_replacement.rs `replacing_a_project_is_refused_to_an_agent_naming_the_kept_way`:
 /// a new project holds the settings it discards, and leaves no items.
 #[test]

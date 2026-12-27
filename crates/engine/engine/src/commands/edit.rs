@@ -224,13 +224,18 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     {
         return Ok(n);
     }
+    remove_layers(s, p, false)
+}
+
+fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
+    let cmd = if cut { "edit.cut" } else { "edit.delete" };
     let (cid, ids) = layers_p(s, p)?;
-    let ids = super::unlocked(s, cid, ids, "edit.delete")?;
-    // Children of deleted layers are unparented where they are (as is usual).
-    let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
-    let orphans: Vec<LayerId> =
-        comp.layers.iter().filter(|l| !ids.contains(&l.id) && l.parent.is_some_and(|p| ids.contains(&p))).map(|l| l.id).collect();
-    let fixes = super::layer::parent_fixes(s, cid, &orphans, None);
+    let ids = super::unlocked(s, cid, ids, cmd)?;
+    let fixes = super::layer::orphan_fixes(s, cid, &ids, cmd)?;
+    // Replace the clipboard only after every surviving child can be unparented.
+    if cut {
+        copy(s, p)?;
+    }
     s.edit("Clear", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         comp.layers.retain(|l| !ids.contains(&l.id));
@@ -560,6 +565,9 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
             copy(s, p)?;
             return super::prop_groups::cut_contents(s, &items);
         }
+    }
+    if p.get("layers").is_some() || (s.state.selected_props.is_empty() && s.state.selected_vertices.is_empty()) {
+        return remove_layers(s, p, true);
     }
     copy(s, p)?;
     delete(s, p)

@@ -178,27 +178,33 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = items_p(s, p, c)?;
     let doomed = doomed_items(&s.project, &ids);
     let n = doomed.len();
+    // As in edit.delete, compensate children before their parents and source items disappear.
+    // Each composition can be parked at a different frame.
+    let mut removals = Vec::new();
+    for (&cid, comp) in s.project.comps().filter(|(cid, _)| !doomed.contains(cid)) {
+        let gone: Vec<_> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
+        if gone.is_empty() {
+            continue;
+        }
+        let fixes = super::layer::orphan_fixes(s, cid, &gone, c)?;
+        removals.push((cid, gone, fixes));
+    }
     s.edit("Delete Items", None, |proj, st| {
         for id in &doomed {
             proj.items.remove(id);
         }
-        let comp_ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
-        for cid in comp_ids {
-            let uses = proj.comp(cid).is_some_and(|c| c.layers.iter().any(|l| l.source.item().is_some_and(|i| doomed.contains(&i))));
-            if !uses {
-                continue;
-            }
-            if let Some(comp) = proj.comp_mut(cid) {
-                let gone: Vec<kition_motion_project::LayerId> =
-                    comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
-                comp.layers.retain(|l| !gone.contains(&l.id));
-                for l in &mut comp.layers {
-                    if l.parent.is_some_and(|x| gone.contains(&x)) {
-                        l.parent = None;
+        for (cid, gone, fixes) in removals {
+            let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            comp.layers.retain(|l| !gone.contains(&l.id));
+            for l in &mut comp.layers {
+                if l.parent.is_some_and(|x| gone.contains(&x)) {
+                    l.parent = None;
+                    if let Some(fix) = fixes.iter().find(|fix| fix.layer == l.id) {
+                        fix.apply(l);
                     }
-                    if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
-                        l.track_matte = None;
-                    }
+                }
+                if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
+                    l.track_matte = None;
                 }
             }
         }

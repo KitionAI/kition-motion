@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-project-delete-parent
+feature: motion.project.items
+intent: >-
+  Deleting a parent layer's source from the Project panel keeps its children in place,
+  just as deleting the layer in the Timeline does. Undo restores the links in one step.
+  The edit accounts for the transforms it uses to unparent the child.
+layer: gate
+source: { kind: synthetic, from: "a parent solid and its child in the Project panel", license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: project_delete_parent_keeps_children_in_place }
+  - cargo-test: { package: kition-motion-kit, test: closed_premises_reads, filter: project_delete_parent_holds_transforms }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

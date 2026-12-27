@@ -1044,6 +1044,142 @@ fn deleting_a_parent_keeps_its_children_in_place() {
 }
 
 #[test]
+fn project_delete_parent_keeps_children_in_place() {
+    let mut s = comp();
+    let parent = solid(&mut s, "#ff0000");
+    let item = layer(&s, parent).source.item().unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    let child = solid(&mut s, "#00ff00");
+    s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [210, 160]})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": child, "matte": parent, "kind": "alpha"})).unwrap();
+    let local = pos(&s, child);
+    assert_ne!(local[..2], [210.0, 160.0]);
+
+    s.execute("project.delete", json!({"ids": [item.0]})).unwrap();
+    let p = pos(&s, child);
+    assert!((p[0] - 210.0).abs() < 1e-6 && (p[1] - 160.0).abs() < 1e-6, "project deletion moved the child to {p:?}");
+    assert!(layer(&s, child).transform().unwrap().get("rotation").unwrap().value.as_f64().abs() < 1e-6);
+    assert_eq!(order(&s), vec![child]);
+    assert_eq!(layer(&s, child).parent, None);
+    assert!(layer(&s, child).track_matte.is_none());
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), local);
+    assert_eq!(layer(&s, child).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, child).track_matte.unwrap().layer.0, parent);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), p);
+}
+
+fn parent_and_runner(s: &mut Session) -> (u64, u64) {
+    let parent = solid(s, "#ff0000");
+    let child = solid(s, "#00ff00");
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    for (time, value) in [(0, 0), (Tick::from_seconds_f64(1.0).0, 200)] {
+        s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionX", "time": time, "value": value})).unwrap();
+    }
+    (parent, child)
+}
+
+fn refuse_parent_removal(s: &mut Session, command: &str, params: Value) {
+    let before = s.project.clone();
+    let Err(error) = s.execute(command, params) else { panic!("{command} lost the child's separated Position keys") };
+    let refused = error.to_string();
+    assert!(refused.contains("Runner") && refused.contains("keys at different times"), "{refused}");
+    assert_eq!(s.project, before);
+}
+
+#[test]
+fn removing_parent_checks_inactive_compositions_before_deleting_any_items() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    let source = layer(&s, parent).source.item().unwrap();
+    let runner = layer(&s, child).source.item().unwrap();
+    let second = Tick::from_seconds_f64(1.0).0;
+    for (time, value) in [(0, 0), (second, 90)] {
+        s.execute("prop.addKey", json!({"layer": parent, "path": "transform/rotation", "time": time, "value": value})).unwrap();
+    }
+    s.execute("time.set", json!({"time": second})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64})).unwrap();
+    let spare = solid(&mut s, "#0000ff");
+    let other = layer(&s, spare).source.item().unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
+    refuse_parent_removal(&mut s, "project.delete", json!({"ids": [other.0, source.0]}));
+    // Deleting both sources leaves no movement to transfer.
+    s.execute("project.delete", json!({"ids": [source.0, runner.0]})).unwrap();
+    assert!(s.project.item(source).is_none() && s.project.item(runner).is_none());
+    assert_eq!(order(&s), vec![spare]);
+}
+
+#[test]
+fn removing_parent_checks_a_locked_child_left_in_the_selection() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionY", "time": 0, "value": 40})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [child], "switch": "locked", "value": true})).unwrap();
+    let spare = solid(&mut s, "#0000ff");
+    refuse_parent_removal(&mut s, "edit.delete", json!({"layers": [spare, parent, child]}));
+}
+
+#[test]
+fn removing_parent_by_cut_keeps_the_clipboard_on_refusal() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    let spare = solid(&mut s, "#0000ff");
+    s.execute("edit.copy", json!({"layers": [spare]})).unwrap();
+    s.execute("layer.select", json!({"layers": [parent]})).unwrap();
+    let before = s.project.clone();
+    refuse_parent_removal(&mut s, "edit.cut", json!({}));
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), vec![spare]);
+    s.execute("edit.cut", json!({"layers": [parent, child]})).unwrap();
+    assert_eq!(order(&s), vec![spare]);
+    assert_eq!(s.state.clipboard.len(), 2);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project, before);
+}
+
+#[test]
+fn removing_parent_preserves_aligned_keys_and_independent_axes() {
+    for aligned in [true, false] {
+        let mut s = comp();
+        let (parent, child) = parent_and_runner(&mut s);
+        let second = Tick::from_seconds_f64(1.0);
+        if aligned {
+            for (time, value) in [(0, 10), (second.0, 60)] {
+                s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionY", "time": time, "value": value})).unwrap();
+            }
+        } else {
+            s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 0})).unwrap();
+        }
+        let cid = s.active_comp_id().unwrap();
+        let positions = |s: &Session| {
+            let c = s.project.comp(cid).unwrap();
+            let l = c.layer(kition_motion_project::LayerId(child)).unwrap();
+            [Tick::ZERO, second].map(|time| {
+                let (m, _) = kition_motion_render::EvalCtx::new(&s.project, cid, c, time).layer_to_comp(l);
+                m.apply(kition_motion_geom::vec2(0.0, 0.0))
+            })
+        };
+        let before = positions(&s);
+        if aligned {
+            let source = layer(&s, parent).source.item().unwrap();
+            s.execute("project.delete", json!({"ids": [source.0]})).unwrap();
+        } else {
+            s.execute("edit.delete", json!({"layers": [parent]})).unwrap();
+        }
+        assert_eq!(layer(&s, child).parent, None);
+        for (was, now) in before.into_iter().zip(positions(&s)) {
+            assert!((was.x - now.x).abs() < 1e-6 && (was.y - now.y).abs() < 1e-6, "{was:?} -> {now:?}");
+        }
+    }
+}
+
+#[test]
 fn bring_forward_and_send_backward_move_each_layer_one_step() {
     let mut s = comp();
     let ids: Vec<u64> = (0..4).map(|_| solid(&mut s, "#ffffff")).collect();
