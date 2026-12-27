@@ -60,6 +60,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kdm_model::MotionSession;
+use kdm_model::kition_kit::kdm::comment::{self, CommentThread};
 use kdm_model::kition_kit::kdm::{Origin, UndoScope, Version};
 use kdm_model::kition_kit::session::Damage;
 use kition_motion_project::Project;
@@ -373,14 +374,29 @@ impl Session {
     /// Writes the project's comment threads (`kdm_model::comments`) as one transaction of
     /// `principal` that is no undo step: comments are not part of undo, so Undo and Redo, the
     /// engine's history and the KDM state's, take back project changes only. The project is
-    /// unchanged; its KDM state is made first when it has none.
+    /// unchanged; its KDM state is made first when it has none. The file keeps the threads: there is
+    /// something to save then.
     pub fn write_comments<R>(
         &mut self,
         principal: &str,
         f: impl FnOnce(&kdm_model::MotionModel, &mut kdm_model::kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
     ) -> std::result::Result<R, String> {
         let kdm = self.ensure_kdm().ok_or_else(|| no_kdm_state().to_string())?;
-        kdm.write_comments(principal, f)
+        let written = kdm.write_comments(principal, f)?;
+        self.comments_unsaved = true;
+        Ok(written)
+    }
+
+    /// The project's comment threads: its KDM state's, or those of the one it left.
+    pub(crate) fn threads(&self) -> Vec<CommentThread> {
+        let kdm = self.bridge.kdm_state.as_ref().or(self.bridge.left.as_ref()).map(|m| m.lock().unwrap_or_else(PoisonError::into_inner));
+        kdm.and_then(|kdm| comment::threads(kdm.kdm_state()).ok()).unwrap_or_default()
+    }
+
+    /// The threads were `before` until a step of the history, a draft, a version or others' changes
+    /// came: one that came back, changed or went is something to save, as one written here is.
+    pub(crate) fn threads_since(&mut self, before: &[CommentThread]) {
+        self.comments_unsaved = self.comments_unsaved || self.threads() != before;
     }
 
     /// The KDM state's version (its line of changes and their count).
@@ -414,11 +430,13 @@ impl Session {
             self.record_steps(mark);
         }
         self.flush_kdm();
+        let threads = self.threads();
         let kdm = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_kdm_state)?;
         let (before, was) = (kdm.version(), self.project.clone());
         match kdm.import_changes(bytes) {
             Ok(damage) => {
                 if kdm.version() != before {
+                    self.threads_since(&threads);
                     self.follow_kdm();
                     self.history.others_changed(Some(&was));
                 }
@@ -427,6 +445,7 @@ impl Session {
             Err(error) => {
                 if kdm.version() != before {
                     if kdm.view_loaded() {
+                        self.threads_since(&threads);
                         self.follow_kdm();
                         self.history.others_changed(Some(&was));
                     } else {
@@ -454,6 +473,7 @@ impl Session {
             _ => ChangeList::default(),
         };
         let accept = matches!(&request, LiveRequest::Accept(..));
+        let threads = if receive { self.threads() } else { vec![] };
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         let held = depths(kdm);
@@ -486,6 +506,7 @@ impl Session {
             }
         }
         if receive {
+            self.threads_since(&threads);
             self.follow_kdm();
             self.history.merge_key = merge;
             if let Some((edit, old)) = anchor
@@ -534,6 +555,7 @@ impl Session {
     pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
         self.flush_kdm();
         let mut owed = self.history.worth(undo);
+        let threads = self.threads();
         let Some(mut kdm) = self.kdm() else { return false };
         let (mut taken, mut made, mut redone) = (0usize, 0u32, vec![]);
         while owed > 0 {
@@ -574,6 +596,7 @@ impl Session {
         self.follow_kdm();
         self.align_live_history();
         self.settle_saved();
+        self.threads_since(&threads);
         true
     }
 
@@ -616,6 +639,7 @@ impl Session {
         self.project = project.clone();
         self.bridge.synced = project.clone();
         self.saved_project = Some(project);
+        self.comments_unsaved = false;
         self.bridge.kdm_state = Some(Mutex::new(kdm));
         self.bridge.resets = 0;
         self.bridge.live = false;
@@ -1078,12 +1102,14 @@ impl Session {
         }
         self.flush_kdm();
         self.open_or_close_kdm_group(false);
+        let threads = self.threads();
         let kdm = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         let result = write(&mut *kdm);
         let changed = kdm.version() != before;
         let loaded = changed && (result.is_ok() || kdm.view_loaded());
         if loaded {
+            self.threads_since(&threads);
             let previous = self.project.clone();
             self.follow_kdm();
             // In another scope, or in none, it is someone else's change to this history.

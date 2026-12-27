@@ -15,6 +15,8 @@
 - A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of
   the agent's cut the drag in two. While the project is edited live that holds whatever the server has accepted of the
   drag, and an Undo of it takes nothing of the step before it.
+- A comment that an Undo, a Redo, a draft or a restored version brings back is something to save. It was lost when the
+  project closed.
 - A change a project cannot hold is refused with the reason while the project is edited live, and changes nothing. An
   agent's Undo after one took back what the person had done since the agent's step. In a project open here alone such
   an Undo is refused.

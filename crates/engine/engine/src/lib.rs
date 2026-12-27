@@ -456,6 +456,9 @@ pub struct Session {
     /// snapshot, so undoing back to the saved state clears the modified mark. None when no file
     /// holds it ([`Session::mark_unsaved`]).
     pub saved_project: Option<Arc<Project>>,
+    /// The comment threads changed since the project was opened or saved: the file keeps them, so there
+    /// is something to save although the project itself may be the saved one.
+    pub(crate) comments_unsaved: bool,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
@@ -667,6 +670,7 @@ impl Default for Session {
             history_scope: UndoScope::Person,
             revision: 0,
             saved_revision: 0,
+            comments_unsaved: false,
             path: None,
             state: EditorState { snapping: true, view_layout: 1, ..Default::default() },
             services: Arc::new(FsServices),
@@ -972,7 +976,7 @@ impl Session {
     /// anew: holding what was saved, it is saved ([`Session::bump`] knows only the very project that
     /// was).
     pub(crate) fn settle_saved(&mut self) {
-        if self.is_dirty() && self.saved_project.as_ref().is_some_and(|saved| kdm_model::same_content(&self.project, saved)) {
+        if self.revision != self.saved_revision && self.saved_project.as_ref().is_some_and(|saved| kdm_model::same_content(&self.project, saved)) {
             self.saved_revision = self.revision;
         }
     }
@@ -993,12 +997,13 @@ impl Session {
         let Some((label, p)) = self.history.undo.pop() else { return false };
         let steps = self.history.kdm.take_undo(&p);
         let floor = self.project.next_id;
-        let before = self.active_layer_ids();
+        let (before, threads) = (self.active_layer_ids(), self.threads());
         let cur = std::mem::replace(&mut self.project, p);
         self.history.kdm.set_redo(&cur, steps);
         self.history.redo.push((label, cur.clone()));
         self.history.merge_key = None;
         self.step_kdm(steps, true, floor, &cur);
+        self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
         self.sanitize_state();
         self.select_returned_layers(&before);
@@ -1029,12 +1034,13 @@ impl Session {
         let Some((label, p)) = self.history.redo.pop() else { return false };
         let steps = self.history.kdm.take_redo(&p);
         let floor = self.project.next_id;
-        let before = self.active_layer_ids();
+        let (before, threads) = (self.active_layer_ids(), self.threads());
         let cur = std::mem::replace(&mut self.project, p);
         self.history.kdm.set_undo(&cur, steps);
         self.history.undo.push((label, cur.clone()));
         self.history.merge_key = None;
         self.step_kdm(steps, false, floor, &cur);
+        self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
         self.sanitize_state();
         self.select_returned_layers(&before);
@@ -1131,14 +1137,16 @@ impl Session {
         commands::text_edit::sanitize(self);
     }
 
+    /// Whether the project, or its comment threads, are not as they were opened or saved.
     pub fn is_dirty(&self) -> bool {
-        self.revision != self.saved_revision
+        self.revision != self.saved_revision || self.comments_unsaved
     }
 
     /// The project as it is now is the saved one (after opening or saving it).
     pub fn mark_saved(&mut self) {
         self.saved_project = Some(self.project.clone());
         self.saved_revision = self.revision;
+        self.comments_unsaved = false;
     }
 
     /// The project has changes its file doesn't (a session restored with unsaved changes): it

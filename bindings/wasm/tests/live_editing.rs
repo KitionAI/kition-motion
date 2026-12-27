@@ -183,6 +183,45 @@ fn anothers_comment_is_unsaved_whatever_is_undone() {
     assert!(!ann.dirty());
 }
 
+/// A thread that comes back, or goes, with a step of the history is something to save: a version restored
+/// without it, saved and undone left the project "saved", for the project itself is the same.
+// regressions/issue-restored-comment-not-saved
+#[test]
+fn a_comment_that_comes_back_is_something_to_save() {
+    let person = Origin::person("person:local");
+    let threads = |doc: &mut MotionDocument| run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().len();
+    for live in [false, true] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        let (version, earlier) = (doc.version().unwrap(), doc.snapshot().unwrap());
+        let on = |body: &str| json!({"anchor":{"ids":[layer]},"body":body});
+        let mut draft = MotionDocument::open_with_kdm_state("Live.kmotion", &[], &earlier, &[]).unwrap();
+        run(&mut draft, "comment.add", on("From a draft"));
+        let draft = draft.export_changes(&version).unwrap();
+        run(&mut doc, "comment.add", on("Slower"));
+        if live {
+            start(&mut doc, 0);
+        }
+        // What `step` does leaves `count` threads, and is saved.
+        let unsaved = |doc: &mut MotionDocument, step: &dyn Fn(&mut MotionDocument), count: usize| {
+            doc.save(None).unwrap();
+            doc.mark_saved();
+            assert!(!doc.dirty());
+            step(doc);
+            assert_eq!(threads(doc), count);
+            assert!(doc.dirty(), "live {live}: {count} threads");
+        };
+        let undo = |doc: &mut MotionDocument| assert!(doc.undo().unwrap().0);
+        let redo = |doc: &mut MotionDocument| assert!(doc.redo().unwrap().0);
+        unsaved(&mut doc, &|doc| assert_eq!(doc.merge_changes(&draft, &person).unwrap()["scope"], "person"), 2);
+        unsaved(&mut doc, &undo, 1);
+        unsaved(&mut doc, &redo, 2);
+        unsaved(&mut doc, &|doc| assert!(doc.restore_state(&earlier, &person).is_ok()), 0);
+        unsaved(&mut doc, &undo, 2);
+        unsaved(&mut doc, &redo, 0);
+    }
+}
+
 /// A saved project without a single item is a saved one as well: it was taken for one that no file
 /// holds. One that no file holds is unsaved whatever is undone, with items or without.
 // regressions/issue-saved-empty-project

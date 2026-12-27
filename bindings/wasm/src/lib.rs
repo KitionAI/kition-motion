@@ -333,9 +333,6 @@ pub struct MotionDocument {
     /// What the canvas tools name a new shape layer (`形状图层` in Chinese), numbered; `None`: the
     /// engine's English name. The editor sets it in its language (`setLayerNames`).
     pub(crate) shape_layer_name: Option<String>,
-    /// A comment was written since the last save: the file has unsaved changes although the
-    /// project itself is as it was.
-    pub(crate) comments_unsaved: bool,
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
@@ -535,7 +532,6 @@ impl MotionDocument {
             pen_masks: false,
             render_snapshot: None,
             shape_layer_name: None,
-            comments_unsaved: false,
             comments_written: 0,
             writing: RefCell::default(),
             writes_later: cfg!(target_arch = "wasm32"),
@@ -1789,7 +1785,7 @@ impl KitDocument for MotionDocument {
         let undone_while_saved = |(taken, saved): &(u64, Option<Arc<kition_motion_project::Project>>)| {
             *taken != self.session.revision && saved.as_ref().map(Arc::as_ptr) == self.session.saved_project.as_ref().map(Arc::as_ptr)
         };
-        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().iter().flatten().any(undone_while_saved)
+        self.session.is_dirty() || self.writing.borrow().iter().flatten().any(undone_while_saved)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -2164,7 +2160,6 @@ impl KitDocument for MotionDocument {
     }
 
     fn mark_saved(&mut self) {
-        self.comments_unsaved = false;
         self.writing.get_mut().clear();
         self.session.mark_saved();
         if self.session.path.is_none() {

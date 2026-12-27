@@ -84,8 +84,6 @@ impl MotionDocument {
         let served = self.comment_name.as_deref().filter(|_| local || origin.kind == kition_kit::kdm::OriginKind::Agent);
         let caller = Caller { person: local, ..Caller::serving(origin, self.comment_role, served) };
         let written = self.session.write_comments(&caller.principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
-        // The file keeps the threads: it has something to save now.
-        self.comments_unsaved = true;
         self.comments_written = self.comments_written.saturating_add(1);
         Ok(written)
     }
