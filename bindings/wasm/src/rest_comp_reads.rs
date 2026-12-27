@@ -102,7 +102,8 @@ fn reads(command: &str, params: &Value) -> Option<&'static [&'static str]> {
         "layer.align" if params.get("to").and_then(Value::as_str).is_none_or(|to| to == "composition") => {
             &["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]
         }
-        "layer.align" | "layer.distribute" => &["comp.attrs.pixelAspect"],
+        // layer_menu.rs centering: a source whose pixels are not the composition's is stretched.
+        "layer.align" | "layer.distribute" | "layer.centerOrigin" => &["comp.attrs.pixelAspect"],
         // Work-area edits consume the span even when each affected layer is explicit.
         "edit.liftWorkArea" | "edit.extractWorkArea" => &["comp.attrs.workArea"],
         // responsive_time.rs marks a frame-snapped duration or the current work-area span.

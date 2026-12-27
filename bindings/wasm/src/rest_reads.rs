@@ -666,8 +666,9 @@ fn has_expression(property: Option<&kition_motion_project::Property>) -> bool {
 /// Commands that evaluate a property through its expression: prop.convertExpressionToKeyframes
 /// samples it at every frame (prop.rs:13, 107), freezeFrame / freezeOnLastFrame evaluate Time
 /// Remap (layer_time.rs:163), light.controlWithCamera bakes the light's world frame from its and
-/// the camera's transforms (rig3d.rs:375-401). The closure is held only when an expression is
-/// enabled on what they evaluate.
+/// the camera's transforms (rig3d.rs:375-401), and layer.centerOrigin finds the centre of a text or
+/// shape as its expressions make it (layer_menu.rs center_anchor). The closure is held only when
+/// an expression is enabled on what they evaluate.
 fn expression_inputs(session: &Session, command: &str, params: &Value, comp: &Comp, answer: &mut Under) {
     let evaluated = match command {
         "prop.convertExpressionToKeyframes" => {
@@ -690,6 +691,13 @@ fn expression_inputs(session: &Session, command: &str, params: &Value, comp: &Co
             }
             layers_of(session, comp, params).iter().filter_map(|id| comp.layer(*id)).any(|layer| has_expression(layer.props.get("timeRemap")))
         }
+        "layer.centerOrigin" => layers_of(session, comp, params).iter().filter_map(|id| comp.layer(*id)).any(|layer| {
+            let mut found = false;
+            for group in ["text", "contents"].into_iter().filter_map(|name| layer.props.sub(name)) {
+                group.walk("", &mut |_, property| found |= property.has_expression());
+            }
+            found
+        }),
         "light.controlWithCamera" => {
             let mut layers = layers_of(session, comp, params);
             layers.extend(params.get("camera").and_then(|value| resolve_layer(comp, value)));

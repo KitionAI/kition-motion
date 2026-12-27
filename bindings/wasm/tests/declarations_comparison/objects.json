@@ -6381,13 +6381,13 @@
    ]
   },
   "target": "fields",
-  "comp": "none",
+  "comp": "fields",
   "layers": false,
   "items": true,
   "project": false,
   "queue": false,
   "host": false,
-  "evidence": "resolves 'source items for bounds'; reads 'switches.locked', 'text/shape evaluated geometry or source dimensions', 'anchor/scale/rotation evaluated at CTI', 'stored position and all keys'; writes 'anchor value/key', 'position stored and all key values shifted' (layer_menu.rs:251; render/lib.rs:2204)",
+  "evidence": "resolves 'source items for bounds'; reads 'switches.locked', 'text/shape evaluated geometry or source dimensions', 'anchor evaluated at CTI', 'scale/rotations/orientation keys and expressions over the time shown', 'stored position and all keys', 'comp.pixel_aspect' (par_ratio); writes 'anchor stored and all key values shifted', 'position stored and all key values shifted' (layer_menu.rs centering, center_anchor; render/lib.rs content_bounds; render/eval.rs par_ratio)",
   "note": "items=true: the solid's dimensions come from its source item (solidItem)"
  },
  {

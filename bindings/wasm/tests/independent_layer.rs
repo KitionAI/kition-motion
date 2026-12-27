@@ -877,7 +877,7 @@ pub(crate) const ROWS: &[(&str, &str)] = &[
     ),
     (
         "layer.centerOrigin",
-        "path=content-center; resolves=comp,layers; reads=layer.locked,source/content bounds,timing,anchor/scale/rotation evaluated,position values/all keys/separation; holds=editor.currentTime,selectedLayers; checks=not all locked,content bounds available; writes=anchor at time,position values/all keys shifted,result count; source=layer_menu.rs:center_anchor; render:content_bounds",
+        "path=content-center; resolves=comp,layers; reads=layer.locked,source/content bounds,timing/in/out/motion blur,anchor evaluated,scale/rotations/orientation keys/expressions,autoOrient,position values/all keys/separation,comp and source pixel aspect,dependents; holds=editor.currentTime,selectedLayers; checks=not all locked,content bounds available,shift the same at every time shown; writes=anchor values/all keys shifted,position values/all keys shifted,result count; source=layer_menu.rs:center_anchor,centering; render:content_bounds",
     ),
     (
         "layer.mask.shape",

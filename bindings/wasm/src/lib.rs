@@ -1274,6 +1274,7 @@ impl MotionDocument {
             state: self.session.state.clone(),
             services: self.session.services.clone(),
             footage: self.session.footage.clone(),
+            expr: self.session.expr.clone(),
             ..Session::default()
         };
         let before = scratch.project.clone();
