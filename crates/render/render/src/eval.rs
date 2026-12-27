@@ -122,7 +122,9 @@ impl<'a> EvalCtx<'a> {
         let t = self.source_time(layer);
         match layer.source {
             LayerSource::Comp { item } => match self.project.comp(item) {
-                Some(nc) if nc.preserve_frame_rate => nc.frame_rate.tick_of(crate::frame_position(t, nc.frame_rate).0),
+                // A rate change can put the end between frames. Leave out-of-range times
+                // outside the comp so flooring cannot bring its last picture back.
+                Some(nc) if nc.preserve_frame_rate && nc.covers(t) => nc.frame_rate.tick_of(crate::frame_position(t, nc.frame_rate).0),
                 _ => t,
             },
             _ => t,

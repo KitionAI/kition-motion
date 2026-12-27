@@ -23,6 +23,8 @@
 - Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
 - A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+- A nested composition that preserves its frame rate stops at its exact end, even when a frame rate change
+  leaves part of a frame. Extending the layer or remapping to the end could show an extra frame.
 - A GIF of a composition faster than 50 frames a second lasts as long as the composition.
 - A file larger than 1 GB is refused at import with its size, and a refused file is not kept in memory. Footage a project
   has already is read whatever its size.
