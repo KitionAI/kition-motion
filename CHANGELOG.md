@@ -42,6 +42,8 @@
 - Duplicating a composition in the Project panel keeps its Controls connected to the copied layers, including linked
   properties and media slots. Nested compositions keep their instance overrides when copying the composition or
   duplicating, pasting or splitting a layer in the timeline.
+- Converting a marker respects Lock Markers on the source and every destination. If one of the selected layers
+  has its markers locked, the composition marker stays in place and no layer receives a copy.
 - Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
   proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
 - Collect Files writes over nothing in the folder it collects into: a file whose name is taken gets a number.
