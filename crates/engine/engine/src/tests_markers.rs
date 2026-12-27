@@ -16,6 +16,48 @@ fn secs(v: &serde_json::Value) -> f64 {
 }
 
 #[test]
+fn marker_convert_lock_protects_the_source() {
+    let (mut s, layer) = setup();
+    s.execute("marker.set", json!({"layer": layer, "new": true, "comment": "cue", "time": ticks(1.0)})).unwrap();
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": true})).unwrap();
+    let before = s.execute("marker.list", json!({"layer": layer})).unwrap();
+    let result = s.execute("marker.convert", json!({"layer": layer, "index": 0}));
+    assert_eq!(s.execute("marker.list", json!({"layer": layer})).unwrap(), before, "conversion removed a locked marker");
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), json!([]));
+    assert!(result.unwrap_err().to_string().contains("locked"));
+    // A refused conversion did not add an undo step. Undo unlocks the layer.
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("marker.convert", json!({"layer": layer, "index": 0})).unwrap();
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), before);
+}
+
+#[test]
+fn marker_convert_lock_protects_explicit_and_selected_targets() {
+    let (mut s, layer) = setup();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#000000"}, "width": 100, "height": 100})).unwrap();
+    let other = solid["layer"].as_u64().unwrap();
+    s.execute("comp.addMarker", json!({"comment": "beat"})).unwrap();
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": true})).unwrap();
+    s.execute("layer.select", json!({"layers": [other, layer]})).unwrap();
+    let before = s.execute("marker.list", json!({})).unwrap();
+    for params in [json!({"index": 0, "toLayer": layer}), json!({"index": 0})] {
+        let result = s.execute("marker.convert", params);
+        assert_eq!(s.execute("marker.list", json!({})).unwrap(), before, "a locked target took the composition marker");
+        assert!(result.unwrap_err().to_string().contains("locked"));
+        for id in [other, layer] {
+            assert_eq!(s.execute("marker.list", json!({"layer": id})).unwrap(), json!([]));
+        }
+    }
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": false})).unwrap();
+    s.execute("marker.convert", json!({"index": 0})).unwrap();
+    for id in [other, layer] {
+        assert_eq!(s.execute("marker.list", json!({"layer": id})).unwrap(), before);
+    }
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), before);
+}
+
+#[test]
 fn comp_marker_dialog_fields_and_undo() {
     let (mut s, _) = setup();
     s.execute("time.set", json!({"time": kition_media_time::Tick::from_seconds_f64(1.0).0})).unwrap();
