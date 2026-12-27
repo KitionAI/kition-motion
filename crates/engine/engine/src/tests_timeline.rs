@@ -1354,7 +1354,7 @@ fn reversed_slip_after_a_new_frame_rate_stays_on_the_source() {
     s.execute("comp.settings", json!({"name": "Inner", "frameRate": 10})).unwrap();
     let inner = s.active_comp_id().unwrap();
     s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 10, "duration": at(8.0).0})).unwrap();
-    let id = s.execute("layer.addItem", json!({"item": inner.0, "time": at(0.3).0})).unwrap()["layer"].as_u64().unwrap();
+    let id = s.execute("layer.addItem", json!({"source": inner.0, "time": at(0.3).0})).unwrap()["layer"].as_u64().unwrap();
     s.execute("layer.timeReverse", json!({"layers": [id]})).unwrap();
     s.execute("layer.timing", json!({"layers": [id], "outPoint": at(4.1).0})).unwrap();
     s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
