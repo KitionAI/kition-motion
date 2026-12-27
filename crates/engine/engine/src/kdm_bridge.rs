@@ -477,6 +477,7 @@ impl Session {
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         let held = depths(kdm);
+        let waited = if receive { Waiting::read(kdm) } else { vec![] };
         let damage = request.through(|key| kdm.ordered_import(key), |e| kdm_model::kition_kit::session::KitError::new(e)).map_err(kdm_error)?;
         if start {
             self.bridge.live = true;
@@ -487,16 +488,23 @@ impl Session {
         let mut merge = self.history.merge_key.clone();
         if receive && now != before {
             self.history.others_changed(None);
-            let changes = list.changes.len() as u64;
-            let whole = change_number(&now).checked_sub(change_number(&before)) == Some(changes);
-            if !whole {
+            let by = list.changes.len() as u64;
+            // All that waited waits still, behind what came; else what is left of it.
+            let whole = change_number(&now).checked_sub(change_number(&before)) == Some(by);
+            let left = if whole { vec![] } else { self.kdm().map(|kdm| Waiting::read(&kdm)).unwrap_or_default() };
+            let (own, mut parted) = (self.history_scope, false);
+            for (scope, history) in self.histories() {
+                let changes = if whole {
+                    waited.iter().filter(|change| change.scope() == Some(scope)).map(|change| (change.seq, Some(change.seq + by))).collect()
+                } else {
+                    Waiting::carried(&waited, &left, scope)
+                };
+                parted |= history.carried_over(&changes, of_scope(holds, scope).1 < of_scope(held, scope).1) && scope == own;
+            }
+            if parted {
                 // Something of the gesture may be gone: what it does next is a step of its own.
                 merge = None;
                 self.open_or_close_kdm_group(false);
-            }
-            for (scope, history) in self.histories() {
-                let ((undo, redo), (undo_now, redo_now)) = (of_scope(held, scope), of_scope(holds, scope));
-                history.carried_over(if whole { Ok(changes) } else { Err((undo.saturating_sub(undo_now), redo_now < redo)) });
             }
         }
         if accept {
@@ -1183,6 +1191,58 @@ impl ChangeList {
     /// (Bytes that are no such list are refused by the KDM state.)
     fn read(bytes: &[u8]) -> Self {
         serde_json::from_slice(bytes).unwrap_or_default()
+    }
+}
+
+/// A change that waits for the server: its number, whose it is ([`Origin::encode`]), and the objects and
+/// fields it writes.
+#[derive(serde::Deserialize)]
+struct Waiting {
+    seq: u64,
+    origin: serde_json::Value,
+    ops: Vec<Write>,
+}
+
+#[derive(Default, PartialEq, Eq, Hash, serde::Deserialize)]
+#[serde(default)]
+struct Write {
+    id: String,
+    field: String,
+}
+
+impl Waiting {
+    /// The changes of `kdm` that wait, in order.
+    fn read(kdm: &MotionSession) -> Vec<Self> {
+        #[derive(serde::Deserialize)]
+        struct List {
+            changes: Vec<Waiting>,
+        }
+        let list = kdm.kdm_state().export_live().ok().and_then(|bytes| serde_json::from_slice::<List>(&bytes).ok());
+        list.map(|list| list.changes).unwrap_or_default()
+    }
+
+    fn scope(&self) -> Option<UndoScope> {
+        Origin::decode(&self.origin.to_string()).and_then(|origin| UndoScope::of(origin.kind))
+    }
+
+    /// The number each change of `scope` had among those that `waited`, and the one it has among those
+    /// `left`, which are in the same order: none where it is not one of them.
+    fn carried(waited: &[Self], left: &[Self], scope: UndoScope) -> Vec<(u64, Option<u64>)> {
+        let of = |change: &&Self| change.scope() == Some(scope);
+        let (waited, left): (Vec<_>, Vec<_>) = (waited.iter().filter(of).collect(), left.iter().filter(of).collect());
+        let mut next = 0;
+        let carried = waited.iter().enumerate().map(|(n, change)| {
+            let there = left.get(next).filter(|there| waited.len() - n == left.len() - next || there.is_left_of(change));
+            next += usize::from(there.is_some());
+            (change.seq, there.map(|there| there.seq))
+        });
+        carried.collect()
+    }
+
+    /// Whether this may be what is left of `change`: the same caller's, on something it wrote.
+    fn is_left_of(&self, change: &Self) -> bool {
+        let wrote: std::collections::HashSet<&Write> = change.ops.iter().collect();
+        self.origin == change.origin && self.ops.iter().any(|write| wrote.contains(write))
     }
 }
 

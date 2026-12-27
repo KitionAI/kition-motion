@@ -434,35 +434,40 @@ impl History {
         self.kdm.joins &= !self.kdm.waiting.is_empty();
     }
 
-    /// Others' changes went in under the ones that wait: `Ok` when all of these are still there, with
-    /// numbers so much higher. `Err` when some have nothing left to change: how many undo steps are
-    /// gone, and whether redo steps are. Which ones, the KDM state does not say: the newest entries
-    /// go, and one that waited counts as one step, so that no Undo takes a step below it.
-    pub(crate) fn carried_over(&mut self, moved: std::result::Result<u64, (usize, bool)>) {
-        let (mut gone, redo) = match moved {
-            Ok(by) => {
-                self.kdm.waiting.iter_mut().for_each(|step| *step = (step.0 + by, step.1 + by));
-                return;
-            }
-            Err(lost) => lost,
-        };
-        let mut waited = std::mem::take(&mut self.kdm.waiting).len();
-        self.kdm.joins = false;
+    /// Others' changes went in under the ones that wait. `changes` gives the number each of this scope's
+    /// had and the one it has now, none where nothing is left of it. A step with nothing left is gone:
+    /// its entry is worth one less, and leaves when that was all of it; every other entry keeps its
+    /// steps. `redo`: whether an undone step is gone. Which one, the KDM state does not say: each counts
+    /// as one. Answers whether a step that waited is gone.
+    pub(crate) fn carried_over(&mut self, changes: &[(u64, Option<u64>)], redo: bool) -> bool {
+        let steps: Vec<Option<(u64, u64)>> = self
+            .kdm
+            .waiting
+            .iter()
+            .map(|(first, last)| {
+                let left = changes.iter().filter(|(was, _)| (first..=last).contains(&was)).filter_map(|(_, now)| *now);
+                left.fold(None, |step, now| Some(step.map_or((now, now), |(first, _)| (first, now))))
+            })
+            .collect();
+        let mut step = steps.len();
         for at in (0..self.undo.len()).rev() {
-            let Some((_, state)) = self.undo.get(at).filter(|_| waited > 0) else { break };
+            let Some((_, state)) = self.undo.get(at).filter(|_| step > 0) else { break };
             let worth = KdmSteps::worth(&self.kdm.undo, state);
-            let own = worth.min(waited);
-            let lost = own.min(gone);
-            (waited, gone) = (waited - own, gone - lost);
-            if lost < worth {
-                KdmSteps::put(&mut self.kdm.undo, state, 1);
-            } else {
+            let from = step.saturating_sub(worth);
+            let gone = steps.get(from..step).map_or(0, |own| own.iter().filter(|left| left.is_none()).count());
+            step = from;
+            if gone == worth {
                 self.undo.remove(at);
+            } else if gone > 0 {
+                KdmSteps::put(&mut self.kdm.undo, state, u32::try_from(worth - gone).unwrap_or(1));
             }
         }
+        let waited = steps.len();
+        self.kdm.waiting = steps.into_iter().flatten().collect();
         if redo {
             self.kdm.redo.iter_mut().for_each(|entry| entry.1 = 1);
         }
+        self.kdm.waiting.len() < waited
     }
 
     /// Whether someone else changed the project after it was `state`, a state of the history.

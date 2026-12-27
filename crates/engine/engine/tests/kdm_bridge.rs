@@ -881,6 +881,58 @@ fn a_drag_whose_layer_a_colleague_deleted_takes_no_step_before_it() {
     }
 }
 
+/// A colleague deletes the layer that the agent renamed in the middle of the person's drag, or that the
+/// person renamed before it: what waited of the rename is gone, and the drag is what it was. It counted
+/// as one step of the two the agent's edit had parted it into, and one Undo left the first move.
+// regressions/issue-lost-edit-parted-the-drag
+#[test]
+fn a_drag_keeps_its_steps_when_another_edit_that_waited_is_lost() {
+    let agent = Origin::agent("test");
+    // Whose edit is lost, what the drag does after that, and whether the server accepts it before the Undo.
+    for (agents, goes_on, accepted) in
+        [(true, false, false), (true, false, true), (true, true, false), (true, true, true), (false, false, false), (false, false, true)]
+    {
+        let case = format!("agent's {agents}, on {goes_on}, accepted {accepted}");
+        let mut live = Live::new();
+        let (red, green, blue) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"), layer(&live.mine, "Blue"));
+        live.mine.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+        let waits = Live::waiting(&mut live.mine);
+        live.accept(waits);
+        let steps = live.mine.history.undo.len();
+        let rotation =
+            |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        let turn = |live: &mut Live, to: u64| {
+            live.mine.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        };
+        if !agents {
+            live.mine.execute("layer.rename", json!({"layer": green, "name": "Lost"})).unwrap();
+        }
+        turn(&mut live, 10);
+        let named = if agents { green } else { blue };
+        live.mine.execute_as("layer.rename", json!({"layer": named, "name": "Agent"}), &agent).unwrap();
+        turn(&mut live, 20);
+        live.colleague("edit.delete", json!({"layers": [green]}));
+        assert_eq!((names(&live.mine).len(), rotation(&live.mine)), (2, 20.0), "{case}");
+        let mut turned = 20.0;
+        if goes_on {
+            turn(&mut live, 30);
+            turned = 30.0;
+        }
+        assert_eq!(live.mine.history.undo.len(), steps + 1, "{case}: the drag is one step");
+        if accepted {
+            let waits = Live::waiting(&mut live.mine);
+            live.accept(waits);
+        }
+        let s = &mut live.mine;
+        for (undo, to, name) in [(true, 0.0, "Mine"), (true, 0.0, "Red"), (false, 0.0, "Mine"), (false, turned, "Mine")] {
+            assert!(if undo { s.undo() } else { s.redo() }, "{case}");
+            assert_eq!((rotation(s), names(s)[0].as_str()), (to, name), "{case}: undo {undo}");
+            assert!(holds(s), "{case}");
+        }
+        assert!(!s.redo(), "{case}");
+    }
+}
+
 /// A step the KDM state holds nothing of (a jump to another branch made its line) is refused, with the
 /// reason, once someone else has changed the project: it was taken off the history and changed nothing.
 // regressions/issue-history-jump-past-others
