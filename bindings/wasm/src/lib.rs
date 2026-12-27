@@ -1129,8 +1129,10 @@ impl MotionDocument {
         let mut project = (*self.session.project).clone();
         let mut collected = collect::Collected::new(folder);
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
-            Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(path)),
-            Source::Link(path) => collected.keep(path),
+            Source::Footage(footage) => {
+                std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(&*self.services, path));
+            }
+            Source::Link(path) => collected.keep(&*self.services, path),
         });
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) if footage.sequence.is_empty() => collected.file(&*self.services, &mut footage.path),
@@ -3254,6 +3256,35 @@ mod tests {
         let asked = doc.take_file("Again/Motion.kmotion").unwrap();
         let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
         assert!(refused.contains("(Footage)/shot/0001 2.png") && refused.contains("another folder"), "{refused}");
+    }
+
+    /// A file that is missing in the project's own `(Footage)` stays missing: a readable one of the same
+    /// name was copied to that very path and stood for both, and where a host wrote it under another
+    /// name both were pointed there.
+    #[test]
+    fn a_missing_file_does_not_become_a_collected_one() {
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| ItemKind::Footage(Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() });
+        for path in ["src/logo.svg", "(Footage)/kept.svg"] {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let project = Arc::make_mut(&mut doc.session.project);
+        let items =
+            ["src/logo.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"].map(|path| project.add_item(path, Default::default(), None, clip(path)));
+        let answer = doc.collect_files("Collected").unwrap();
+        assert_eq!(answer["missing"], json!(["(Footage)/logo.svg"]), "{answer}");
+        let asked = doc.take_file("Collected/Motion.kmotion").unwrap();
+        let paths = |bytes: &[u8]| {
+            let copy = kdm_model::file::decode(bytes).unwrap();
+            items.map(|id| match &copy.items.get(&id).unwrap().kind {
+                ItemKind::Footage(footage) => footage.path.clone(),
+                _ => panic!("footage"),
+            })
+        };
+        assert_eq!(paths(&asked), ["(Footage)/logo 2.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"]);
+        let moved = HashMap::from([("(Footage)/logo 2.svg".to_owned(), "(Footage)/logo 3.svg".to_owned())]);
+        let written = MotionDocument::collected_at(&asked, &moved).unwrap();
+        assert_eq!(paths(&written), ["(Footage)/logo 3.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"]);
     }
 
     /// A proxy's file and a file an effect links are the project's too: collected and pointed at,

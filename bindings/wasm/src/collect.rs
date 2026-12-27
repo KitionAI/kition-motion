@@ -36,11 +36,14 @@ impl Collected {
     }
 
     /// Keeps the name of `path`, a file of the project, from the copies when it lies in the folder
-    /// they go to: a file that is missing there does not become another one.
-    pub fn keep(&mut self, path: &str) {
-        let inside = path.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')?.strip_prefix(FOLDER)?.strip_prefix('/'));
-        if let Some(name) = inside.and_then(|inside| inside.split('/').next()) {
-            self.taken.insert(name.to_lowercase());
+    /// they go to: a file that is missing there does not become another one. One that is missing in
+    /// the project's own [`FOLDER`] keeps its path, which names a file among the copies then.
+    pub fn keep(&mut self, services: &dyn Services, path: &str) {
+        let named = |path: &str| Some(path.strip_prefix(FOLDER)?.strip_prefix('/')?.split('/').next()?.to_lowercase());
+        let there = path.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
+        let missing = || named(path).filter(|_| self.bytes(services, path).is_none());
+        if let Some(name) = there.or_else(missing) {
+            self.taken.insert(name);
         }
     }
 
