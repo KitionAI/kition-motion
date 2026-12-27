@@ -118,7 +118,13 @@ pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, la
     // The layer's source time at every frame of its range; each marker at the first frame that
     // reaches it (within rounding: a thousandth of a nested frame).
     let fr = comp.frame_rate;
-    let (f0, f1) = (fr.frame_at(layer.in_point), fr.frame_at(layer.out_point));
+    // A frame rate change can leave either cut between frames. Only sample
+    // frames starting in [In, Out), including a partial last frame.
+    let ceil_frame = |t| {
+        let f = fr.frame_at(t);
+        if fr.tick_of(f) < t { f.saturating_add(1) } else { f }
+    };
+    let (f0, f1) = (ceil_frame(layer.in_point), ceil_frame(layer.out_point));
     let frames: Vec<(Tick, Tick)> = (f0..f1.min(f0.saturating_add(100_000)))
         .map(|f| {
             let t = fr.tick_of(f);

@@ -4,6 +4,7 @@
 
 - Nested markers on a time-remapped layer follow the first frame that reaches them, including during
   backward playback. Earlier markers used to pile up at the In point on trimmed or frozen layers.
+  Changing the composition frame rate keeps markers on the first visible frame and the last partial frame.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
