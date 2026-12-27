@@ -90,16 +90,26 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec
     let mut answer = Vec::new();
     let mut mask_budget = 65_536usize;
     for item in session.project.items.values() {
-        let Some(comp) = item.as_comp() else { continue };
-        if requested(item.id.0) && named("layerMembers") {
-            let mut members: Vec<_> = comp.layers.iter().map(|layer| layer.id.0).collect();
-            members.sort_unstable();
-            answer.push(DerivedValues { id: json!(item.id.0), values: serde_json::Map::from_iter([("layerMembers".to_owned(), json!(members))]) });
+        let comp = item.as_comp();
+        // Every item declares these values. Only a composition has layers and masks.
+        if requested(item.id.0) {
+            let mut values = serde_json::Map::new();
+            if named("layerMembers") {
+                let members = comp.map(|comp| {
+                    let mut ids: Vec<_> = comp.layers.iter().map(|layer| layer.id.0).collect();
+                    ids.sort_unstable();
+                    ids
+                });
+                values.insert("layerMembers".to_owned(), json!(members));
+            }
+            if named("maskMembers") {
+                values.insert("maskMembers".to_owned(), comp.map_or(Value::Null, |comp| crate::rest_masks::snapshot(comp, &mut mask_budget)));
+            }
+            if !values.is_empty() {
+                answer.push(DerivedValues { id: json!(item.id.0), values });
+            }
         }
-        if requested(item.id.0) && named("maskMembers") {
-            let members = crate::rest_masks::snapshot(comp, &mut mask_budget);
-            answer.push(DerivedValues { id: json!(item.id.0), values: serde_json::Map::from_iter([("maskMembers".to_owned(), members)]) });
-        }
+        let Some(comp) = comp else { continue };
         if named("dependents") {
             // The layers a deletion of this layer rewrites (edit.rs clear: orphans it unparents
             // and compensates, mattes it drops), by id; a layer tied to none has none.

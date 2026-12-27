@@ -1677,18 +1677,21 @@ impl MotionDocument {
     }
 
     pub(crate) fn editor_derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values = rest_animation::derived(&self.session, ids, names);
-        for derived in rest_comp::derived(&self.session, ids, names)
+        let mut values: Vec<kition_kit::DerivedValues> = Vec::new();
+        let mut rows = HashMap::<Value, usize>::new();
+        for derived in rest_animation::derived(&self.session, ids, names)
             .into_iter()
+            .chain(rest_comp::derived(&self.session, ids, names))
             .chain(rest_effect::derived(&self.session, ids, names))
             .chain(rest_reads::derived(&self.session, ids, names))
             .chain(rest_styles::derived(&self.session, ids, names)?)
             .chain(raw_keys::derived(&self.session, ids, names)?)
             .chain(raw_sequences::derived(&self.session, ids, names)?)
         {
-            if let Some(existing) = values.iter_mut().find(|value| value.id == derived.id) {
+            if let Some(existing) = rows.get(&derived.id).and_then(|&index| values.get_mut(index)) {
                 existing.values.extend(derived.values);
             } else {
+                rows.insert(derived.id.clone(), values.len());
                 values.push(derived);
             }
         }

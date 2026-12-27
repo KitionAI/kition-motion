@@ -41,7 +41,7 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
     if !named("container") && !named("keyOrder") {
         return Ok(Vec::new());
     }
-    let Some(kdm_state) = session.kdm() else { return Ok(Vec::new()) };
+    let kdm = session.kdm();
     let mut answer = Vec::new();
     let mut budget = LIMIT;
     for item in session.project.items.values() {
@@ -56,8 +56,9 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
                 values.insert("container".to_owned(), json!(item.id.0));
             }
             if named("keyOrder") {
-                let mut orders = serde_json::Map::new();
-                if let Some(objects) = kdm_state.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) {
+                let key = kdm_model::LayerKey { id: layer.id, nth: 0 };
+                let order = if let Some(objects) = kdm.as_ref().and_then(|kdm| kdm.ids().layers.get(&key)) {
+                    let mut orders = serde_json::Map::new();
                     for (node, keys) in &objects.keys {
                         if keys.is_empty() {
                             continue;
@@ -67,8 +68,11 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
                         let packed = pack(&keys).ok_or("raw key identity cannot be retained")?;
                         orders.insert(node.uid.to_string(), packed);
                     }
-                }
-                values.insert("keyOrder".to_owned(), json!(orders));
+                    Value::Object(orders)
+                } else {
+                    Value::Null
+                };
+                values.insert("keyOrder".to_owned(), order);
             }
             answer.push(DerivedValues { id: json!(layer.id.0), values });
         }

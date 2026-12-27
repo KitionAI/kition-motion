@@ -1360,20 +1360,18 @@ fn effect_nodes(layer: &Layer) -> Value {
     )
 }
 
-/// The private derived facts content premises compare: `~effectNodes` of each layer and
-/// `~markerList` of each layer and composition item.
+/// A layer has effects and markers. Of the project items, only compositions have markers.
 pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
     let requested = |id: u64| ids.is_empty() || ids.iter().any(|value| value.as_u64().or_else(|| value.as_str()?.parse().ok()) == Some(id));
     let named = |name: &str| names.is_empty() || names.iter().any(|value| value == name);
     let mut answer = Vec::new();
     for item in session.project.items.values() {
-        let Some(comp) = item.as_comp() else { continue };
+        let comp = item.as_comp();
         if requested(item.id.0) && named("markerList") {
-            answer.push(kition_kit::DerivedValues {
-                id: json!(item.id.0),
-                values: serde_json::Map::from_iter([("markerList".to_owned(), serde_json::to_value(&comp.markers).unwrap_or(Value::Null))]),
-            });
+            let markers = serde_json::to_value(comp.map(|comp| &comp.markers)).unwrap_or(Value::Null);
+            answer.push(kition_kit::DerivedValues { id: json!(item.id.0), values: serde_json::Map::from_iter([("markerList".to_owned(), markers)]) });
         }
+        let Some(comp) = comp else { continue };
         for layer in comp.layers.iter().filter(|layer| requested(layer.id.0)) {
             let mut values = serde_json::Map::new();
             if named("markerList") {
