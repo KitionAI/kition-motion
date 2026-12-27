@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Nested markers follow an expression on Time Remap, and a nested composition that preserves its frame rate.
 - Slip Edit keeps a reversed layer on its source after a change of the composition's frame rate. A slip by zero
   frames could move it.
 - layer.addMarker, marker.set and the other commands that take a time of a composition also take a `frame`. It was

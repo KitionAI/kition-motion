@@ -104,7 +104,15 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
 /// `(comp time, index in the nested comp, marker)`. The layer's start time and stretch map them;
 /// with time remapping, or a stretch over protected regions (Responsive Design), a marker sits at
 /// the first frame the layer shows its time.
-pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, layer: &Layer) -> Vec<(Tick, usize, &'a Marker)> {
+/// The frames are the ones the renderer shows: `expr` evaluates an expression on Time Remap, and a
+/// nested comp that keeps its frame rate stays on its own frames.
+fn nested_markers<'a>(
+    project: &'a Project,
+    comp_id: ItemId,
+    comp: &Comp,
+    layer: &Layer,
+    expr: Option<&dyn kition_motion_render::ExprHost>,
+) -> Vec<(Tick, usize, &'a Marker)> {
     let LayerSource::Comp { item } = layer.source else { return vec![] };
     let Some(nc) = project.comp(item) else { return vec![] };
     if nc.markers.is_empty() || item == comp_id {
@@ -125,13 +133,21 @@ pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, la
         if fr.tick_of(f) < t { f.saturating_add(1) } else { f }
     };
     let (f0, f1) = (ceil_frame(layer.in_point), ceil_frame(layer.out_point));
-    let frames: Vec<(Tick, Tick)> = (f0..f1.min(f0.saturating_add(100_000)))
-        .map(|f| {
-            let t = fr.tick_of(f);
-            (t, kition_motion_render::EvalCtx::new(project, comp_id, comp, t).source_time(layer))
-        })
-        .collect();
+    let at = |t| kition_motion_render::EvalCtx { expr, ..kition_motion_render::EvalCtx::new(project, comp_id, comp, t) }.nested_time(layer);
+    let frames: Vec<(Tick, Tick)> = (f0..f1.min(f0.saturating_add(100_000))).map(|f| fr.tick_of(f)).map(|t| (t, at(t))).collect();
     let Some(&(_, first)) = frames.first() else { return vec![] };
+    // How far the layer has played forward and backward by each frame: sorted, so that a marker's
+    // first crossing is a binary search, however long the layer stands still.
+    let reached = |step: fn(Tick, Tick) -> Tick| -> Vec<Tick> {
+        frames
+            .iter()
+            .scan(first, |so_far, (_, source)| {
+                *so_far = step(*so_far, *source);
+                Some(*so_far)
+            })
+            .collect()
+    };
+    let (latest, earliest) = (reached(Tick::max), reached(Tick::min));
     let eps = nc.frame_duration().0 / 1000;
     nc.markers
         .iter()
@@ -140,11 +156,11 @@ pub fn nested_markers<'a>(project: &'a Project, comp_id: ItemId, comp: &Comp, la
             // A marker before the first source sample can only be reached by
             // crossing it backwards, even if playback changes direction later.
             let hit = if m.time < first {
-                frames.iter().find(|(_, src)| src.0.saturating_sub(eps) <= m.time.0)
+                earliest.partition_point(|source| source.0.saturating_sub(eps) > m.time.0)
             } else {
-                frames.iter().find(|(_, src)| src.0.saturating_add(eps) >= m.time.0)
+                latest.partition_point(|source| source.0.saturating_add(eps) < m.time.0)
             };
-            hit.map(|(t, _)| (*t, i, m))
+            frames.get(hit).map(|(t, _)| (*t, i, m))
         })
         .filter(|(t, _, _)| shown(*t))
         .collect()
@@ -158,7 +174,7 @@ fn nested(s: &mut Session, p: &Value) -> Result<Value> {
     let lid = p.get("layer").and_then(|v| resolve_layer(c, v)).ok_or_else(|| bad(cmd, "missing `layer` (a precomp layer)"))?;
     let l = c.layer(lid).ok_or_else(|| bad(cmd, "no such layer"))?;
     let LayerSource::Comp { item } = l.source else { return Err(bad(cmd, "not a precomp layer")) };
-    let v: Vec<Value> = nested_markers(&s.project, cid, c, l)
+    let v: Vec<Value> = nested_markers(&s.project, cid, c, l, s.expr.as_deref())
         .into_iter()
         .map(|(t, i, m)| json!({"time": tick_json(t), "comp": item.0, "index": i, "nestedTime": tick_json(m.time), "duration": tick_json(m.duration), "comment": m.comment, "label": m.label.name()}))
         .collect();

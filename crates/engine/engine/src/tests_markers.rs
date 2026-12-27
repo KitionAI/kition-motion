@@ -514,6 +514,28 @@ fn remapped_nested_markers_follow_a_freeze() {
     assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the frozen layer showed an earlier marker");
 }
 
+/// A nested composition that keeps its frame rate shows its frame before the frozen time: the
+/// marker is at that frame, and not at the time between two of them.
+#[test]
+fn remapped_nested_markers_follow_a_preserved_frame_rate() {
+    let (mut s, layer) = precomp_with_beats();
+    let beats = s.project.items.iter().find(|(_, item)| item.name == "Beats").map(|(id, _)| id.0).unwrap();
+    s.execute("comp.settings", json!({"comp": beats, "preserveFrameRate": true})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 20})).unwrap();
+    s.execute("time.set", json!({"time": ticks(1.55)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))]);
+}
+
+#[test]
+fn remapped_nested_markers_follow_an_expression() {
+    let (mut s, layer) = precomp_with_beats();
+    s.expr = Some(std::sync::Arc::new(crate::tests_timeline::TestExpressions));
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    s.execute("prop.setExpression", json!({"layer": layer, "path": "timeRemap", "expression": "still"})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the expression stands at 1.5 s");
+}
+
 #[test]
 fn remapped_nested_markers_use_the_first_backward_crossing() {
     let (mut s, layer) = precomp_with_beats();

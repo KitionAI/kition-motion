@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-nested-markers-as-shown
+feature: motion.markers.manage
+intent: >-
+  The markers of a nested composition sit at the first frame that shows them, also where an expression
+  drives Time Remap or the nested composition preserves its frame rate.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: remapped_nested_markers_follow_a }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
