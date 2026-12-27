@@ -1033,16 +1033,17 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let Some(dur) = dur else { continue };
         let (a, b) = (l.comp_time(Tick::ZERO), l.comp_time(dur));
-        // Source time runs from zero (included) to duration (excluded). Reversing
-        // maps that range to (b, a]. Use the first comp frame after each boundary
-        // to express it as [lo, hi), even when stretch puts b between frames.
-        let (lo, hi) = if l.stretch < 0.0 {
-            let after = |t| fr.tick_of(fr.frame_at(t) + 1);
-            (after(b), after(a))
+        let (min_d, max_d) = if l.stretch < 0.0 {
+            // Source time runs from zero (included) to the duration (excluded). Played backwards,
+            // the last comp frame shown is the one that must not come before the source's start and
+            // the first one must stay before its end. They need not be the in and out points: a new
+            // frame rate leaves those between two frames.
+            let next = |t| fr.frame_at(t) + i64::from(fr.tick_of(fr.frame_at(t)) < t);
+            let (first, last) = (fr.tick_of(next(l.in_point)), fr.tick_of(next(l.out_point) - 1));
+            (fr.tick_of(next(last - a)), fr.tick_of(next(first - b) - 1))
         } else {
-            (a, b)
+            (l.out_point - b, l.in_point - a)
         };
-        let (min_d, max_d) = (l.out_point - hi, l.in_point - lo);
         if min_d > max_d {
             continue;
         }

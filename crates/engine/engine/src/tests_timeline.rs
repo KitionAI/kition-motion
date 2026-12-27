@@ -1345,6 +1345,34 @@ fn reversed_slip_reaches_both_source_edges_after_a_trim() {
     );
 }
 
+/// A new frame rate leaves the trims of a reversed layer between two frames. Slipping it by nothing
+/// moved it, and any slip took its last frame out of the source.
+#[test]
+fn reversed_slip_after_a_new_frame_rate_stays_on_the_source() {
+    let at = kition_media_time::Tick::from_seconds_f64;
+    let (mut s, _) = setup();
+    s.execute("comp.settings", json!({"name": "Inner", "frameRate": 10})).unwrap();
+    let inner = s.active_comp_id().unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 400, "height": 300, "frameRate": 10, "duration": at(8.0).0})).unwrap();
+    let id = s.execute("layer.addItem", json!({"item": inner.0, "time": at(0.3).0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [id]})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "outPoint": at(4.1).0})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let layer = |s: &Session| s.active_comp().unwrap().layers[0].clone();
+    let before = layer(&s);
+    assert_eq!((before.in_point, before.out_point, before.stretch), (at(0.3), at(4.1), -1.0));
+    for frames in [0, -1, 1, -20, 20] {
+        s.execute("layer.slip", json!({"layers": [id], "frames": frames})).unwrap();
+        for seconds in [0.5, 4.0] {
+            let source = layer(&s).layer_time(at(seconds));
+            assert!(source >= at(0.0) && source < at(4.0), "{frames} frames put {seconds} s at {} s of the source", source.seconds());
+        }
+        if frames == 0 {
+            assert_eq!(layer(&s), before);
+        }
+    }
+}
+
 #[test]
 fn time_stretch_holds_in_current_or_out() {
     let (mut s, l) = precomp_setup();

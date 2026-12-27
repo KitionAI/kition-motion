@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Slip Edit keeps a reversed layer on its source after a change of the composition's frame rate. A slip by zero
+  frames could move it.
 - layer.addMarker, marker.set and the other commands that take a time of a composition also take a `frame`. It was
   ignored, and a layer marker given a frame replaced the one at the playhead.
 - Separate Dimensions keeps the movement of automatic keyframes next to a Hold. The layer could still leave its path
