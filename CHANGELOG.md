@@ -108,6 +108,8 @@
   such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
 - `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
   through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
+- Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
+  A refusal to lose separate Position keys could leave the layer cut and add undo steps.
 
 ## 0.2.2026122601
 
