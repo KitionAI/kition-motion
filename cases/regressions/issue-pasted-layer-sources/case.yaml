@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-pasted-layer-sources
+feature: motion.edit.history
+intent: >-
+  Paste refuses the whole set of layers if a source item has been deleted or
+  a composition would contain itself, even through another composition.
+  The clipboard still works in a valid destination or after Undo restores the item.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: pasted_layer_sources_cannot_include_the_destination }
+  - cargo-test: { package: kition-motion-engine, filter: pasted_layer_sources_cannot_contain_the_destination_indirectly }
+  - cargo-test: { package: kition-motion-engine, filter: pasted_layer_sources_must_still_exist }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
