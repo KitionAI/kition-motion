@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pressing Enter as you release the expression pick whip now keeps text typed after the link.
+  Escape discards that text and leaves focus outside the field. The next edit can be committed normally.
 - Center Anchor Point leaves an animated layer looking the same at every time, not at the playhead alone. A keyframed
   anchor point and position move as a whole, with their timing, easing and paths, and no keyframe is added. It works
   for 3D layers and for footage whose pixels are not square. Where the layer would have to move (scale or rotation

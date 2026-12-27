@@ -368,6 +368,12 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     const under = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-pick-path], [data-pick-layer]') ?? null
     light(under)
   }
+  // The whip normally keeps the field focused. Let an immediate Enter or Escape commit or
+  // discard the draft on blur, without a timer that would take the focus back afterwards.
+  const releaseWhip = () => {
+    if (caret.current && document.activeElement !== field.current) refocus()
+    else held.current = false
+  }
   /** Let go over a property: the engine writes the reference where the cursor was (one undo step); over a layer, `thisComp.layer("name")`. */
   const whipUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!whip) return
@@ -376,16 +382,10 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     const target = pickTarget(event.clientX, event.clientY)
     // In the text being edited the reference goes at the cursor (in place of the selection);
     // otherwise it replaces the whole expression.
-    const editingText = caret.current !== null
     const [from, to] = caret.current ?? [0, draft.length]
     const unchanged = !target || (target.path !== undefined && target.layer === layer && target.path === path)
-    if (unchanged) {
-      if (editingText) refocus()
-      else held.current = false
-      return
-    }
-    if (editingText) refocus()
-    else held.current = false
+    releaseWhip()
+    if (unchanged) return
     if (target.path) {
       // The engine counts characters, not UTF-16 units.
       const chars = (end: number) => [...draft.slice(0, end)].length
@@ -477,8 +477,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
             onPointerCancel={() => {
               setWhip(null)
               light(null)
-              if (caret.current !== null) refocus()
-              else held.current = false
+              releaseWhip()
             }}
             // The field keeps the focus (and its cursor) while the whip is pressed.
             onMouseDown={(event) => event.preventDefault()}
