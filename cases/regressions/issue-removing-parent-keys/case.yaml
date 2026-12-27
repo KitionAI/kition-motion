@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-removing-parent-keys
+feature: motion.project.items
+intent: >-
+  When deleting or cutting a parent would lose its child's movement on separated Position
+  dimensions, leave the project and clipboard unchanged. Check every surviving composition
+  at its own time. Allow removing both layers or keeping a movement that can be transferred.
+layer: gate
+source: { kind: synthetic, from: "a rotated solid with a child animated on separate axes", license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: removing_parent_ }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

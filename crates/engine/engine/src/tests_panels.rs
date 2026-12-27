@@ -465,6 +465,41 @@ fn scene_edit_detection_finds_cuts() {
 }
 
 #[test]
+fn split_precompose_checks_dependents_before_splitting() {
+    use crate::tests_timeline::animate;
+
+    for role in ["parent", "child", "matte"] {
+        let (mut s, _, clip, _) = setup(80, 48, 1.0, shot_frame);
+        let other = s.execute("layer.newSolid", json!({"name": "Follower"})).unwrap()["layer"].as_u64().unwrap();
+        if role == "matte" {
+            s.execute("layer.setTrackMatte", json!({"layer": other, "matte": clip.0})).unwrap();
+        } else {
+            // When the clip is the child the first piece can move, but at the first cut
+            // its parent has turned and the separated X keys would be lost.
+            let (parent, child) = if role == "parent" { (clip.0, other) } else { (other, clip.0) };
+            let angle = if role == "parent" { 90 } else { 0 };
+            animate(&mut s, parent, "transform/rotation", &[(0.0, json!(angle)), (0.4, json!(90))]);
+            s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+            s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+            animate(&mut s, child, "transform/positionX", &[(0.0, json!(0)), (0.8, json!(50))]);
+        }
+        let before = s.project.to_json();
+        let undo = s.history.undo.len();
+        let selected = s.state.selected_layers.clone();
+        let request = json!({"layer": clip.0, "mode": "splitPrecompose", "wait": true});
+        let message = s.execute("layer.sceneEditDetection", request).unwrap_err().to_string();
+        let reason = if role == "matte" { "track matte" } else { "keys at different times" };
+        assert!(message.contains(reason), "{message}");
+        if role != "child" {
+            assert!(message.contains("Follower"), "{message}");
+        }
+        assert_eq!(s.history.undo.len(), undo, "a refused precomposition left a split in history ({role})");
+        assert_eq!(s.project.to_json(), before);
+        assert_eq!(s.state.selected_layers, selected);
+    }
+}
+
+#[test]
 fn deferred_scene_detection_refuses_changed_input() {
     for change_input in [true, false] {
         let (mut s, cid, clip, _) = setup(80, 48, 1.0, shot_frame);

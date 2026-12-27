@@ -146,6 +146,41 @@ async fn the_start_example_runs_as_written_through_the_tools() {
 // ---------------------------------------------------------------------------------------------
 // Written forms
 
+/// The settings answer, like inspect, can be used for the next edit. At 30000/1001 fps
+/// a two-second duration snaps to 60 frames, so echoing the request would be wrong too.
+#[tokio::test(flavor = "multi_thread")]
+async fn comp_settings_answers_reusable_duration_and_frame_rate() {
+    let f = Fixture::new(0);
+    for (numerator, denominator) in [(24, 1), (30000, 1001)] {
+        let (_, cid, basis) = f.inspect().await;
+        let rate = json!({ "numerator": numerator, "denominator": denominator });
+        let mut params = json!({ "id": item(cid), "duration": 2, "frameRate": rate });
+        if denominator != 1 {
+            params["bitDepth"] = json!(16);
+        }
+        let ran = run(&f, &basis, json!([{ "command": "comp.settings", "params": params }])).await.unwrap();
+        let answer = &results(&ran)[0];
+        let (saved, _, _) = f.inspect().await;
+        assert_eq!(answer["duration"], saved["duration"], "comp.settings returned a duration unlike inspect");
+        assert_eq!(answer["frameRate"], rate);
+        assert_eq!(answer["frameRate"], saved["frameRate"]);
+        assert_eq!(answer["width"], saved["width"]);
+        assert_eq!(answer["height"], saved["height"]);
+        if denominator == 1 {
+            assert_eq!(answer["duration"], 2);
+        } else {
+            assert_eq!(answer["duration"], json!(2.002));
+        }
+        for member in ["duration", "frameRate"] {
+            let (_, _, basis) = f.inspect().await;
+            let params = json!({ "id": item(cid), (member): answer[member] });
+            run(&f, &basis, json!([{ "command": "comp.settings", "params": params }])).await.unwrap();
+            assert_eq!(f.inspect().await.0, saved, "writing back {member} changed the composition");
+        }
+    }
+    f.shutdown().await;
+}
+
 /// Every member of the written types is taken in its one form.
 #[tokio::test(flavor = "multi_thread")]
 async fn every_member_of_the_written_types_is_taken() {

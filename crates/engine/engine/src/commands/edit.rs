@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
-use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte, Uid};
+use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, comp_id, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
@@ -113,6 +113,20 @@ fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
         l.parent = l.parent.and_then(link);
         l.track_matte = l.track_matte.and_then(|m| link(m.layer).map(|layer| TrackMatte { layer, ..m }));
     }
+}
+
+/// A targeted layer wholly on the later side of the cut is its own tail. Include
+/// it when relinking, but keep it out of the list of newly created layers.
+fn relink_tails(comp: &mut Comp, mut map: Vec<(LayerId, LayerId)>, targets: &[LayerId], start: Tick) {
+    if map.is_empty() {
+        return;
+    }
+    for l in &comp.layers {
+        if targets.contains(&l.id) && !l.switches.locked && l.in_point >= start {
+            map.push((l.id, l.id));
+        }
+    }
+    relink_copies(comp, &map);
 }
 
 /// Fresh ids for a copied layer (and its property uids).
@@ -266,14 +280,19 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         }
         refuse_fixed(s, "edit.delete", "delete", "deleted", &[])?;
     }
+    remove_layers(s, p, false)
+}
+
+/// Clear, or Cut with `cut`, of layers. Children of deleted layers are unparented where they are (as is usual).
+fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
+    let cmd = if cut { "edit.cut" } else { "edit.delete" };
     let (cid, ids) = layers_p(s, p)?;
-    let ids = super::unlocked(s, cid, ids, "edit.delete")?;
-    // Children of deleted layers are unparented where they are (as is usual).
-    let comp = s.project.comp(cid).ok_or(crate::EngineError::NoComp)?;
-    let orphans: Vec<LayerId> =
-        comp.layers.iter().filter(|l| !ids.contains(&l.id) && l.parent.is_some_and(|p| ids.contains(&p))).map(|l| l.id).collect();
-    let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`), or delete it too";
-    let fixes = super::layer::parent_fixes(s, cid, &orphans, None, s.time_of(cid), ("edit.delete", instead))?;
+    let ids = super::unlocked(s, cid, ids, cmd)?;
+    let fixes = super::layer::orphan_fixes(s, cid, &ids, cmd)?;
+    // Replace the clipboard only after every surviving child can be unparented.
+    if cut {
+        copy(s, p)?;
+    }
     s.edit("Clear", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         comp.layers.retain(|l| !ids.contains(&l.id));
@@ -425,6 +444,28 @@ fn copy_properties(s: &mut Session) -> Result<Option<Value>> {
     Ok(Some(if v == 0 { json!(n) } else { json!({"keys": n, "values": v}) }))
 }
 
+/// Clipboard paths come from `match_path_of`. Only slashes separate the match ids:
+/// `effects/ec.blur.gaussian#2/blurriness` means the second Gaussian Blur, regardless of
+/// its display name or stack position. The command path parser also splits on dots.
+pub(super) fn clipboard_prop<'a>(group: &'a PropGroup, path: &str) -> Option<&'a Property> {
+    let mut parts = path.splitn(2, '/');
+    let segment = parts.next()?;
+    let (id, index) = match segment.rsplit_once('#') {
+        Some((id, n)) => (id, n.parse::<usize>().ok()?.checked_sub(1)?),
+        None => (segment, 0),
+    };
+    let node = group.children.iter().filter(|c| c.match_id() == id).nth(index)?;
+    match parts.next() {
+        Some(rest) => clipboard_prop(node.as_group()?, rest),
+        None => node.as_prop(),
+    }
+}
+
+fn clipboard_prop_mut<'a>(group: &'a mut PropGroup, path: &str) -> Option<&'a mut Property> {
+    let uid = clipboard_prop(group, path)?.uid;
+    group.find_mut(uid)
+}
+
 /// Paste copied property values (and keyframes, at the CTI) onto the same properties of the
 /// selected layers, as one undo step.
 fn paste_properties(s: &mut Session, p: &Value) -> Result<Value> {
@@ -448,7 +489,7 @@ fn paste_properties(s: &mut Session, p: &Value) -> Result<Value> {
             }
             let lt = l.layer_time(t);
             for (path, v) in &values {
-                if let Some(pr) = l.props.prop_mut(path)
+                if let Some(pr) = clipboard_prop_mut(&mut l.props, path)
                     && let Some(v) = pr.value.coerce_json(&v.to_json())
                 {
                     pr.set_value_at(lt, v);
@@ -476,24 +517,21 @@ pub(crate) fn link_expression(s: &Session, lid: LayerId, uid: kition_motion_proj
     let cid = s.active_comp_id()?;
     let comp = s.project.comp(cid)?;
     let l = comp.layer(lid)?;
-    let names = l.props.name_path_of(uid)?;
-    let matches = match_path_of(&l.props, uid)?;
-    let names: Vec<&str> = names.split('/').collect();
-    let first = matches.split('/').next()?.to_string();
+    // A display name such as Shadow/Highlight can itself contain the path separator.
+    let mut nodes = l.props.node_chain(uid)?.into_iter();
     let q = |x: &str| serde_json::to_string(x).unwrap_or_default();
     let base =
         if relative { format!("thisComp.layer({})", q(&l.name)) } else { format!("comp({}).layer({})", q(&s.project.item(cid)?.name), q(&l.name)) };
-    let mut out = match first.as_str() {
+    let mut out = match nodes.next()?.match_id() {
         "transform" => format!("{base}.transform"),
-        "effects" => format!("{base}.effect({})", q(names.get(1)?)),
-        "masks" => format!("{base}.mask({})", q(names.get(1)?)),
+        "effects" => format!("{base}.effect({})", q(nodes.next()?.name())),
+        "masks" => format!("{base}.mask({})", q(nodes.next()?.name())),
         "text" => format!("{base}.text"),
-        "contents" => format!("{base}.content({})", q(names.get(1)?)),
+        "contents" => format!("{base}.content({})", q(nodes.next()?.name())),
         _ => return None,
     };
-    let skip = if matches!(first.as_str(), "effects" | "masks" | "contents") { 2 } else { 1 };
-    for n in names.iter().skip(skip) {
-        out.push_str(&format!("({})", q(n)));
+    for node in nodes {
+        out.push_str(&format!("({})", q(node.name())));
     }
     Some(out)
 }
@@ -563,7 +601,7 @@ fn copy_expression_only(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(json!({"expressions": n}))
 }
 
-/// Paste the keyframe clipboard at the CTI onto the selected layers (same property paths).
+/// Paste links or expressions onto matching properties of the selected layers.
 fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     let ids = s.state.selected_layers.clone();
@@ -579,7 +617,7 @@ fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
         for lid in &ids {
             let l = super::layer_mut(proj, cid, *lid)?;
             for (path, e) in &pairs {
-                if let Some(pr) = l.props.prop_mut(path) {
+                if let Some(pr) = clipboard_prop_mut(&mut l.props, path) {
                     pr.expr = Some(e.clone());
                     n += 1;
                 }
@@ -667,8 +705,12 @@ fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("edit.cut", format!("{} can't be cut, only deleted; to cut the layer, select it by its name", g.name)));
         }
     }
-    copy(s, p)?;
-    let done = delete(s, p)?;
+    let done = if p.get("layers").is_some() || (s.state.selected_props.is_empty() && s.state.selected_vertices.is_empty()) {
+        remove_layers(s, p, true)?
+    } else {
+        copy(s, p)?;
+        delete(s, p)?
+    };
     // A locked layer selected with others stays, so Paste must not make a second one of it.
     if let Some(comp) = comp_id(s, p).ok().and_then(|cid| s.project.comp(cid)) {
         s.state.clipboard.retain(|cut| comp.layer(cut.id).is_none());
@@ -696,6 +738,17 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         return super::prop_groups::paste_contents(s, p);
     }
     let cid = comp_id(s, p)?;
+    // The destination and the project can both change between Copy and Paste.
+    // Check every source before adding any layer, as when adding an item directly.
+    for layer in &s.state.clipboard {
+        let Some(item) = layer.source.item() else { continue };
+        if s.project.item(item).is_none() {
+            return Err(bad("edit.paste", format!("the source of layer `{}` no longer exists", layer.name)));
+        }
+        if matches!(layer.source, LayerSource::Comp { .. }) && s.project.comp_contains(item, cid) {
+            return Err(bad("edit.paste", format!("layer `{}` would make the composition contain itself", layer.name)));
+        }
+    }
     let clip = s.state.clipboard.clone();
     let new = s.edit("Paste", None, |proj, st| {
         let mut next = proj.next_id;
@@ -727,7 +780,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let new = s.edit("Split Layer", None, |proj, st| {
         let mut next = proj.next_id;
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
-        let mut created = vec![];
+        let mut map = vec![];
         for id in &ids {
             let Some(i) = comp.layers.iter().position(|l| l.id == *id) else { continue };
             if !(t > comp.layers[i].in_point && t < comp.layers[i].out_point) {
@@ -737,9 +790,12 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
             reid(&mut b, &mut next);
             b.in_point = t;
             comp.layers[i].out_point = t;
-            created.push(b.id);
+            map.push((*id, b.id));
             comp.layers.insert(if above { i } else { i + 1 }, b);
         }
+        // Wait for every tail so a parent or matte can be split after its dependent.
+        let created: Vec<_> = map.iter().map(|(_, tail)| *tail).collect();
+        relink_tails(comp, map, &ids, t);
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)
@@ -778,36 +834,6 @@ fn label(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Edit ▸ Paste Reversed Keyframes: the copied keys mirrored in time over their whole span (the
-/// last key first, incoming and outgoing eases swapped), pasted like Edit ▸ Paste
-/// (`keyframe.paste`: at the current time, into the selected or the same properties).
-fn paste_reversed(s: &mut Session, p: &Value) -> Result<Value> {
-    let original = s.state.key_clipboard.clone();
-    let span = original.iter().flat_map(|c| c.keys.iter().map(|k| k.time)).max().unwrap_or(Tick::ZERO);
-    s.state.key_clipboard = original
-        .iter()
-        .map(|c| crate::KeyClip {
-            keys: c
-                .keys
-                .iter()
-                .rev()
-                .map(|k| {
-                    let mut k = k.clone();
-                    k.time = span - k.time;
-                    std::mem::swap(&mut k.in_interp, &mut k.out_interp);
-                    std::mem::swap(&mut k.in_ease, &mut k.out_ease);
-                    std::mem::swap(&mut k.spatial_in, &mut k.spatial_out);
-                    k
-                })
-                .collect(),
-            ..c.clone()
-        })
-        .collect();
-    let r = s.execute("keyframe.paste", p.clone());
-    s.state.key_clipboard = original;
-    r
-}
-
 /// Lift (leave a gap) or extract (close the gap) the work area from the selected layers (all
 /// unlocked layers when none are selected).
 fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
@@ -827,6 +853,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
             l.in_point += d;
             l.out_point += d;
         };
+        let mut map = vec![];
         let mut i = 0;
         while i < c.layers.len() {
             if !ids.contains(&c.layers[i].id) || c.layers[i].switches.locked {
@@ -847,6 +874,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 // Split around the work area: the layer keeps the head, a copy takes the tail.
                 let mut tail = c.layers[i].clone();
                 reid(&mut tail, &mut next);
+                map.push((c.layers[i].id, tail.id));
                 tail.in_point = b;
                 if extract {
                     shift(&mut tail, Tick::ZERO - gap);
@@ -865,6 +893,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 i += 1;
             }
         }
+        relink_tails(c, map, &ids, if extract { a } else { b });
         let alive: Vec<LayerId> = c.layers.iter().map(|l| l.id).collect();
         st.selected_layers.retain(|l| alive.contains(l));
         proj.next_id = next;
@@ -1027,7 +1056,7 @@ pub fn specs() -> Vec<CommandSpec> {
             None,
             "{layers?, prop?|path?, time?: ticks (comp time)}",
             has_key_clip,
-            paste_reversed
+            |s, p| super::anim::paste_keys(s, p, true)
         ),
         cmd!("edit.delete", "Clear", ["Edit"], Some("Delete"), "{layers?}", layers_or_keys, delete),
         cmd!(

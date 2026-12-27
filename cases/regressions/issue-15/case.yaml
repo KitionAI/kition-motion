@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-15
+feature: motion.agent.one-way
+intent: >-
+  The duration and frame rate in a comp.settings result match the reopened
+  composition. An agent can write each back unchanged at 24 and 30000/1001 fps,
+  including when it changes the project bit depth in the same step.
+layer: gate
+tags: [headless]
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: one_way, filter: comp_settings_answers_reusable_duration_and_frame_rate }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

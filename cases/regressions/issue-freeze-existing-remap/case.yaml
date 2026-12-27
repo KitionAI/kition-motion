@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-freeze-existing-remap
+feature: motion.layer.create
+intent: >-
+  Freeze on Last Frame extends a layer with its final visible picture.
+  It keeps a custom Time Remap on a sped-up composition layer and does
+  not restart motion on a layer previously frozen with Freeze Frame.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: freeze_last_preserves_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

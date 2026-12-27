@@ -221,7 +221,7 @@ fn close(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn work_area(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let begin = super::tick_p(p, "start", "comp.workArea")?;
     let end = super::tick_p(p, "end", "comp.workArea")?;
     // `{start, duration}`, as `comp.info` reads the work area, writes back as it reads.
@@ -292,9 +292,16 @@ fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("comp.trimToWorkArea", "the work area must cover at least one frame inside the composition"));
         }
         for l in &mut c.layers {
+            // A layer wholly outside the work area has no intersection to clip.
+            // Shift it intact so it stays out of view and can still be moved back.
+            let overlaps = l.in_point < b && l.out_point > a;
             l.start_time -= a;
-            l.in_point = (l.in_point - a).max(Tick::ZERO);
-            l.out_point = (l.out_point - a).min(b - a);
+            l.in_point -= a;
+            l.out_point -= a;
+            if overlaps {
+                l.in_point = l.in_point.max(Tick::ZERO);
+                l.out_point = l.out_point.min(b - a);
+            }
         }
         c.duration = b - a;
         c.work_area = (Tick::ZERO, b - a);
@@ -324,7 +331,7 @@ fn comp_switch(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = time_p(s, p, s.project.comp(cid), "comp.addMarker")?;
+    let t = time_p(s, p, cid, "comp.addMarker")?;
     let comment = str_p(p, "comment").unwrap_or("").to_string();
     s.edit("Add Marker", None, |proj, _| {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
@@ -337,7 +344,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn poster(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     s.edit("Set Poster Time", None, |proj, _| {
         proj.comp_mut(cid).ok_or(EngineError::NoComp)?.poster_time = t;
         Ok(())

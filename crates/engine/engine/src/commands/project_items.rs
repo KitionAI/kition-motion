@@ -1,7 +1,10 @@
 //! Project panel item edits: select, rename, move into / out of folders, label and comment.
 //! Every edit is undoable.
 
-use kition_motion_project::{ItemId, LayerId, Project};
+use std::collections::HashMap;
+
+use kition_motion_project::controls::{EgControl, EgKind};
+use kition_motion_project::{ItemId, LayerId, Project, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, str_p};
@@ -177,38 +180,33 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = items_p(s, p, c)?;
     let doomed = doomed_items(&s.project, &ids);
     let n = doomed.len();
-    let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`)";
-    let mut fixes = std::collections::HashMap::new();
-    for (cid, comp) in s.project.comps().filter(|(cid, _)| !doomed.contains(cid)) {
-        let goes = |id: LayerId| comp.layer(id).and_then(|l| l.source.item()).is_some_and(|item| doomed.contains(&item));
-        let orphans: Vec<LayerId> = comp.layers.iter().filter(|l| !goes(l.id) && l.parent.is_some_and(goes)).map(|l| l.id).collect();
-        if !orphans.is_empty() {
-            fixes.insert(*cid, super::layer::parent_fixes(s, *cid, &orphans, None, s.time_of(*cid), (c, instead))?);
+    // As in edit.delete, compensate children before their parents and source items disappear.
+    // Each composition can be parked at a different frame.
+    let mut removals = Vec::new();
+    for (&cid, comp) in s.project.comps().filter(|(cid, _)| !doomed.contains(cid)) {
+        let gone: Vec<_> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
+        if gone.is_empty() {
+            continue;
         }
+        let fixes = super::layer::orphan_fixes(s, cid, &gone, c)?;
+        removals.push((cid, gone, fixes));
     }
     s.edit("Delete Items", None, |proj, st| {
         for id in &doomed {
             proj.items.remove(id);
         }
-        let comp_ids: Vec<ItemId> = proj.comps().map(|(id, _)| *id).collect();
-        for cid in comp_ids {
-            let uses = proj.comp(cid).is_some_and(|c| c.layers.iter().any(|l| l.source.item().is_some_and(|i| doomed.contains(&i))));
-            if !uses {
-                continue;
-            }
-            if let Some(comp) = proj.comp_mut(cid) {
-                let gone: Vec<LayerId> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|i| doomed.contains(&i))).map(|l| l.id).collect();
-                comp.layers.retain(|l| !gone.contains(&l.id));
-                for l in &mut comp.layers {
-                    if l.parent.is_some_and(|x| gone.contains(&x)) {
-                        l.parent = None;
-                        if let Some(fix) = fixes.get(&cid).and_then(|fixes| fixes.iter().find(|fix| fix.layer == l.id)) {
-                            fix.apply(l);
-                        }
+        for (cid, gone, fixes) in removals {
+            let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+            comp.layers.retain(|l| !gone.contains(&l.id));
+            for l in &mut comp.layers {
+                if l.parent.is_some_and(|x| gone.contains(&x)) {
+                    l.parent = None;
+                    if let Some(fix) = fixes.iter().find(|fix| fix.layer == l.id) {
+                        fix.apply(l);
                     }
-                    if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
-                        l.track_matte = None;
-                    }
+                }
+                if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
+                    l.track_matte = None;
                 }
             }
         }
@@ -218,6 +216,30 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     s.sanitize_state();
     Ok(json!(n))
+}
+
+/// Reconnect the copied panel to its own layers, properties and controls. A source that
+/// was already missing stays missing.
+fn relink_controls(controls: &mut [EgControl], layers: &HashMap<LayerId, LayerId>, props: &HashMap<(LayerId, Uid), Uid>, ids: &HashMap<u64, u64>) {
+    let target = |layer: &mut LayerId, prop: &mut Uid| {
+        *prop = props.get(&(*layer, *prop)).copied().unwrap_or(*prop);
+        *layer = layers.get(layer).copied().unwrap_or(*layer);
+    };
+    for c in controls {
+        c.id = ids[&c.id];
+        match &mut c.kind {
+            EgKind::Property { layer, prop, links } => {
+                target(layer, prop);
+                for link in links {
+                    target(&mut link.layer, &mut link.prop);
+                }
+            }
+            EgKind::Media { layer } => *layer = layers.get(layer).copied().unwrap_or(*layer),
+            EgKind::Mirror { of } => *of = ids.get(of).copied().unwrap_or(*of),
+            EgKind::Group { children } => relink_controls(children, layers, props, ids),
+            EgKind::Comment { .. } => {}
+        }
+    }
 }
 
 /// Duplicate project items (Edit ▸ Duplicate in the Project panel): comps get fresh layer ids and
@@ -237,13 +259,20 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
             let mut kind = it.kind.clone();
             if let kition_motion_project::ItemKind::Comp(comp) = &mut kind {
                 let comp = std::sync::Arc::make_mut(comp);
-                let mut map = std::collections::HashMap::new();
+                let mut map = HashMap::new();
+                let mut props = HashMap::new();
                 for l in &mut comp.layers {
-                    let new = kition_motion_project::LayerId(proj.alloc());
-                    map.insert(l.id, new);
-                    l.id = new;
+                    let old = l.id;
+                    l.id = LayerId(proj.alloc());
+                    map.insert(old, l.id);
                     let mut next = proj.next_id;
-                    l.props.reassign_uids(&mut next);
+                    if comp.graphic_preset.is_some() {
+                        l.props.reassign_uids_with(&mut next, &mut |from, to| {
+                            props.insert((old, from), to);
+                        });
+                    } else {
+                        l.props.reassign_uids(&mut next);
+                    }
                     proj.next_id = next + 1;
                 }
                 for l in &mut comp.layers {
@@ -251,6 +280,10 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
                     if let Some(m) = &mut l.track_matte {
                         m.layer = map.get(&m.layer).copied().unwrap_or(m.layer);
                     }
+                }
+                if let Some(eg) = &mut comp.graphic_preset {
+                    let ids = eg.flat().into_iter().map(|c| (c.id, proj.alloc())).collect();
+                    relink_controls(&mut eg.controls, &map, &props, &ids);
                 }
             }
             let nid = proj.add_item(&name, it.label, it.parent, kind);

@@ -405,3 +405,128 @@ fn protected_regions_keep_speed_under_time_stretch() {
     s.project = std::sync::Arc::new(p);
     assert!(near(st(&s, 1.5), 2.0));
 }
+
+fn duplicate_comp(s: &mut Session, comp: ItemId) -> ItemId {
+    let result = s.execute("project.duplicate", json!({"ids": [comp.0]})).unwrap();
+    ItemId(result["ids"][0].as_u64().unwrap())
+}
+
+#[test]
+fn duplicated_composition_controls_drive_the_copied_layers() {
+    let (mut s, card, solid, ids) = card();
+    let other = s.execute("layer.newSolid", json!({"name": "BG2"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("control.linkProperty", json!({"control": ids["opacity"], "layer": other, "path": "transform/opacity"})).unwrap();
+    s.execute("control.add", json!({"layer": solid, "path": "transform/opacity", "group": ids["group"]})).unwrap();
+    let copy = duplicate_comp(&mut s, card);
+    let list = s.execute("control.list", json!({"comp": copy.0})).unwrap();
+    let controls = &list["controls"];
+    assert_eq!(controls[0]["missing"], false, "the copied Fill control lost its source");
+    assert_eq!(controls[0]["value"], json!({"rgb": "#FF0000"}));
+    assert_eq!(controls[2]["children"][0]["missing"], false);
+    let opacity = &controls[1];
+    let mirror = &controls[2]["children"][1];
+    assert_ne!(opacity["id"], ids["opacity"]);
+    assert_eq!(mirror["of"], opacity["id"]);
+    assert_eq!(mirror["missing"], false);
+    let linked = opacity["links"][0]["layer"].as_u64().unwrap();
+    assert_ne!(linked, other);
+    s.execute("prop.set", json!({"comp": copy.0, "layer": linked, "path": "transform/opacity", "value": 0.4})).unwrap();
+    let copied = s.execute("control.list", json!({"comp": copy.0})).unwrap();
+    assert_eq!(copied["controls"][1]["value"], json!(0.4));
+    assert_eq!(copied["controls"][2]["children"][1]["value"], json!(0.4));
+    assert_eq!(s.execute("control.list", json!({"comp": card.0})).unwrap()["controls"][1]["value"], json!(1.0));
+    let back = kition_motion_project::Project::from_json(&s.project.to_json()).unwrap();
+    assert_eq!(back.comp(copy).unwrap().graphic_preset, s.project.comp(copy).unwrap().graphic_preset);
+}
+
+#[test]
+fn duplicated_composition_media_control_still_finds_the_footage() {
+    let mut s = Session::default();
+    s.execute("comp.new", json!({"name": "Slot"})).unwrap();
+    let slot = s.active_comp_id().unwrap();
+    s.execute("file.importPlaceholder", json!({"name": "Clip"})).unwrap();
+    let footage = s.state.project_selection[0].0;
+    let layer = s.execute("layer.addItem", json!({"source": footage})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("control.addMedia", json!({"layer": layer})).unwrap();
+    let copy = duplicate_comp(&mut s, slot);
+    let list = s.execute("control.list", json!({"comp": copy.0})).unwrap();
+    assert_eq!(list["controls"][0]["source"], footage, "the copied media slot lost its source");
+    assert_eq!(list["controls"][0]["layer"], s.project.comp(copy).unwrap().layers[0].id.0);
+}
+
+#[test]
+fn duplicated_composition_keeps_nested_instance_overrides() {
+    let (mut s, card, _, ids) = card();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64})).unwrap();
+    let main = s.active_comp_id().unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("control.setValue", json!({"layer": layer, "control": ids["color"], "value": {"rgb": "#0000FF"}})).unwrap();
+    assert!(center(&s, main)[2] > 0.99);
+    let copy = duplicate_comp(&mut s, main);
+    assert!(center(&s, copy)[2] > 0.99, "the copy reverted to the master colour");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.project.comp(copy).is_none());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert!(center(&s, copy)[2] > 0.99);
+    assert!(center(&s, card)[0] > 0.99);
+}
+
+/// A blue instance of a red card, with the colour control inside a group.
+fn blue_instance() -> (Session, ItemId, u64, u64) {
+    let (mut s, card, _, ids) = card();
+    let color = ids["color"].as_u64().unwrap();
+    s.execute("control.move", json!({"control": color, "group": ids["group"], "index": 0})).unwrap();
+    s.execute("comp.new", json!({"name": "Main", "width": 64, "height": 64})).unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": card.0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("control.setValue", json!({"layer": layer, "control": color, "value": {"rgb": "#0000FF"}})).unwrap();
+    assert!(center(&s, s.active_comp_id().unwrap())[2] > 0.99);
+    (s, card, layer, color)
+}
+
+#[test]
+fn layer_instance_overrides_survive_duplicate_and_revert_independently() {
+    let (mut s, card, layer, color) = blue_instance();
+    let main = s.active_comp_id().unwrap();
+    let copy = s.execute("edit.duplicate", json!({"layers": [layer]})).unwrap()[0].as_u64().unwrap();
+    assert!(center(&s, main)[2] > 0.99, "duplicate lost the grouped colour override");
+    s.execute("control.revert", json!({"layer": copy, "control": color})).unwrap();
+    assert!(center(&s, main)[0] > 0.99);
+    s.execute("layer.setSwitch", json!({"layer": copy, "switch": "video", "value": false})).unwrap();
+    assert!(center(&s, main)[2] > 0.99);
+    assert!(center(&s, card)[0] > 0.99);
+}
+
+#[test]
+fn layer_instance_overrides_survive_paste_into_another_composition() {
+    let (mut s, card, layer, _) = blue_instance();
+    s.execute("edit.copy", json!({"layers": [layer]})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64})).unwrap();
+    let other = s.active_comp_id().unwrap();
+    let copy = s.execute("edit.paste", json!({})).unwrap()[0].as_u64().unwrap();
+    assert!(center(&s, other)[2] > 0.99, "paste lost the grouped colour override");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.project.comp(other).unwrap().layers.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert!(center(&s, other)[2] > 0.99);
+    let back = kition_motion_project::Project::from_json(&s.project.to_json()).unwrap();
+    let pasted = back.comp(other).unwrap().layer(LayerId(copy)).unwrap();
+    assert_eq!(controls::overridden(pasted).len(), 1);
+    assert!(center(&s, card)[0] > 0.99);
+}
+
+#[test]
+fn layer_instance_overrides_survive_on_both_sides_of_a_split() {
+    let (mut s, _, layer, _) = blue_instance();
+    let main = s.active_comp_id().unwrap();
+    let cut = Tick::from_seconds_f64(1.0);
+    s.execute("time.set", json!({"time": cut.0})).unwrap();
+    let tail = s.execute("edit.splitLayer", json!({"layers": [layer]})).unwrap()[0].as_u64().unwrap();
+    assert!(center(&s, main)[2] > 0.99);
+    let image = s.render(main, cut, RenderOpts::default());
+    assert!(image.get(32, 32)[2] > 0.99, "split lost the grouped colour override");
+    let comp = s.project.comp(main).unwrap();
+    let head_ids = controls::overridden(comp.layer(LayerId(layer)).unwrap());
+    let tail_ids = controls::overridden(comp.layer(LayerId(tail)).unwrap());
+    assert_eq!((head_ids.len(), tail_ids.len()), (1, 1));
+    assert_ne!(head_ids, tail_ids);
+}

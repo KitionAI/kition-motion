@@ -375,6 +375,57 @@ fn keyframe_clipboard_paste_and_paste_reversed() {
     assert_eq!((keys[0].value.as_f64(), keys[1].value.as_f64()), (0.0, 1.0));
 }
 
+fn copy_rotation_keys(s: &mut Session) -> u64 {
+    let source = solid(s, "#ff0000");
+    for (time, value) in [(0.0, 0.25), (1.0, 0.75)] {
+        let at = Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": source, "path": "transform/rotation", "time": at, "value": value})).unwrap();
+    }
+    s.execute("prop.select", json!({"layer": source, "path": "transform/rotation"})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    source
+}
+
+#[test]
+fn explicit_keyframe_paste_resolves_the_path_on_each_layer() {
+    for (command, first) in [("keyframe.paste", 0.25), ("edit.pasteReversedKeyframes", 0.75)] {
+        let mut s = comp();
+        copy_rotation_keys(&mut s);
+        let a = solid(&mut s, "#00ff00");
+        let b = solid(&mut s, "#0000ff");
+        s.execute(command, json!({"layers": [a, b], "path": "transform/opacity", "time": 0})).unwrap();
+        for id in [a, b] {
+            let target = layer(&s, id);
+            let opacity = target.props.prop("transform/opacity").unwrap();
+            assert_eq!(opacity.keys.len(), 2, "paste must resolve opacity separately for each layer");
+            assert_eq!(opacity.keys[0].value, KV::Scalar(first));
+            assert!(target.props.prop("transform/rotation").unwrap().keys.is_empty());
+            for key in &opacity.keys {
+                assert!(s.state.selected_keys.contains(&crate::KeyRef { layer: target.id, prop: opacity.uid, time: key.time }));
+            }
+        }
+        s.execute("edit.undo", json!({})).unwrap();
+        for id in [a, b] {
+            assert!(layer(&s, id).props.prop("transform/opacity").unwrap().keys.is_empty());
+        }
+    }
+}
+
+#[test]
+fn explicit_keyframe_paste_refuses_a_missing_target() {
+    let mut s = comp();
+    let source = copy_rotation_keys(&mut s);
+    let foreign = layer(&s, source).props.prop("transform/opacity").unwrap().uid;
+    let target = solid(&mut s, "#00ff00");
+    s.execute("prop.select", json!({"layer": target, "path": "transform/opacity", "selectKeys": false})).unwrap();
+    for params in [json!({"layers": [target], "path": "effects/#1/blurriness"}), json!({"layers": [target], "prop": foreign})] {
+        assert!(s.execute("keyframe.paste", params).is_err(), "a missing target must not redirect pasted keys");
+        let dest = layer(&s, target);
+        assert!(dest.props.prop("transform/opacity").unwrap().keys.is_empty());
+        assert!(dest.props.prop("transform/rotation").unwrap().keys.is_empty());
+    }
+}
+
 /// Edit ▸ Copy with a property selected copies that property (its value when it isn't
 /// animated, its keys when it is), and Paste sets the same property of the selected layer, as
 /// as is usual, instead of copying the whole layer.
@@ -457,6 +508,59 @@ fn property_links_and_expression_only() {
 }
 
 #[test]
+fn effect_parameter_clipboard_links_and_expressions() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    // The second Gaussian Blur is effect #2 on the source and #3 on the destination, with a different name.
+    s.execute("effect.apply", json!({"layers": [b], "effect": "ec.color.tint"})).unwrap();
+    for _ in 0..2 {
+        s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    }
+    let uid = layer(&s, b).props.group("effects/#3").unwrap().uid;
+    s.execute("prop.renameGroup", json!({"layer": b, "prop": uid, "name": "Soft focus"})).unwrap();
+    let path = "effects/#2/blurriness";
+    s.execute("prop.setExpression", json!({"layer": a, "path": path, "expression": "time * 10"})).unwrap();
+    for command in ["edit.copyWithPropertyLinks", "edit.copyWithRelativePropertyLinks", "edit.copyExpressionOnly"] {
+        s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        s.execute("layer.select", json!({"layers": [b]})).unwrap();
+        assert_eq!(s.execute("edit.paste", json!({})).unwrap()["expressions"], 1, "{command}");
+        let dest = layer(&s, b);
+        assert!(dest.props.prop("effects/#2/blurriness").unwrap().expr.is_none());
+        let expr = &dest.props.prop("effects/#3/blurriness").unwrap().expr.as_ref().unwrap().text;
+        if command == "edit.copyExpressionOnly" {
+            assert_eq!(expr, "time * 10");
+        } else {
+            assert!(expr.ends_with(r#".effect("Gaussian Blur 2")("Blurriness")"#), "{expr}");
+            assert_eq!(expr.starts_with("thisComp."), command == "edit.copyWithRelativePropertyLinks");
+        }
+    }
+}
+
+#[test]
+fn effect_parameter_clipboard_values_and_keys() {
+    let mut s = comp();
+    let a = solid(&mut s, "#ff0000");
+    let b = solid(&mut s, "#00ff00");
+    s.execute("effect.apply", json!({"layers": [a, b], "effect": "ec.blur.gaussian"})).unwrap();
+    let path = "effects/#1/blurriness";
+    s.execute("prop.set", json!({"layer": a, "path": path, "value": 12})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap()["values"], 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().value, KV::Scalar(12.0));
+
+    s.execute("prop.addKey", json!({"layer": a, "path": path, "time": 0, "value": 25})).unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": path})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [b]})).unwrap();
+    assert_eq!(s.execute("edit.paste", json!({})).unwrap(), 1);
+    assert_eq!(layer(&s, b).props.prop(path).unwrap().keys[0].value, KV::Scalar(25.0));
+}
+
+#[test]
 fn lift_and_extract_work_area() {
     let mut s = comp();
     let a = solid(&mut s, "#ff0000");
@@ -478,6 +582,47 @@ fn lift_and_extract_work_area() {
     let mut spans: Vec<(f64, f64)> = c.layers.iter().map(|l| (l.in_point.seconds(), l.out_point.seconds())).collect();
     spans.sort_by(|x, y| x.0.total_cmp(&y.0));
     assert!((spans[1].0 - 2.0).abs() < 1e-6 && (spans[1].1 - 8.0).abs() < 1e-6, "{spans:?}");
+}
+
+fn check_trim_outside(start: f64, end: f64) {
+    let mut s = comp();
+    let at = Tick::from_seconds_f64;
+    let id = solid(&mut s, "#ff0000");
+    let across = solid(&mut s, "#00ff00");
+    s.execute("layer.timing", json!({"layers": [id], "inPoint": at(start).0, "outPoint": at(end).0})).unwrap();
+    s.execute("layer.timing", json!({"layers": [across], "inPoint": at(1.0).0, "outPoint": at(4.0).0})).unwrap();
+    s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+    let original = layer(&s, id);
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+
+    let outside = layer(&s, id);
+    assert_eq!(outside.out_point - outside.in_point, at(end - start), "trim lost the excluded layer's duration");
+    assert_eq!((outside.in_point, outside.out_point), (at(start - 2.0), at(end - 2.0)));
+    let rate = s.active_comp().unwrap().frame_rate;
+    assert!((0..90).all(|frame| !outside.is_active_at(rate.tick_of(frame))));
+    let clipped = layer(&s, across);
+    assert_eq!((clipped.in_point, clipped.out_point), (Tick::ZERO, at(2.0)));
+    assert_eq!(clipped.layer_time(Tick::ZERO), at(2.0));
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(layer(&s, id).in_point, original.in_point);
+    s.execute("edit.redo", json!({})).unwrap();
+    s.execute("layer.timing", json!({"layers": [id], "delta": at(3.0 - start).0})).unwrap();
+    let moved = layer(&s, id);
+    assert_eq!((moved.in_point, moved.out_point), (at(1.0), at(2.0)));
+    assert_eq!(moved.layer_time(moved.in_point), original.layer_time(original.in_point));
+}
+
+#[test]
+fn trim_work_area_keeps_layers_before_the_start() {
+    check_trim_outside(0.0, 1.0);
+    check_trim_outside(1.0, 2.0);
+}
+
+#[test]
+fn trim_work_area_keeps_layers_after_the_end() {
+    check_trim_outside(7.0, 8.0);
+    check_trim_outside(5.0, 6.0);
 }
 
 /// A project saved with an inverted work area (by an older build) is edited without a panic:
@@ -940,6 +1085,142 @@ fn deleting_a_parent_keeps_its_children_in_place() {
 }
 
 #[test]
+fn project_delete_parent_keeps_children_in_place() {
+    let mut s = comp();
+    let parent = solid(&mut s, "#ff0000");
+    let item = layer(&s, parent).source.item().unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [300, 200]})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    let child = solid(&mut s, "#00ff00");
+    s.execute("prop.set", json!({"layer": child, "path": "transform/position", "value": [210, 160]})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": child, "matte": parent, "kind": "alpha"})).unwrap();
+    let local = pos(&s, child);
+    assert_ne!(local[..2], [210.0, 160.0]);
+
+    s.execute("project.delete", json!({"ids": [item.0]})).unwrap();
+    let p = pos(&s, child);
+    assert!((p[0] - 210.0).abs() < 1e-6 && (p[1] - 160.0).abs() < 1e-6, "project deletion moved the child to {p:?}");
+    assert!(layer(&s, child).transform().unwrap().get("rotation").unwrap().value.as_f64().abs() < 1e-6);
+    assert_eq!(order(&s), vec![child]);
+    assert_eq!(layer(&s, child).parent, None);
+    assert!(layer(&s, child).track_matte.is_none());
+
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), local);
+    assert_eq!(layer(&s, child).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, child).track_matte.unwrap().layer.0, parent);
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(pos(&s, child), p);
+}
+
+fn parent_and_runner(s: &mut Session) -> (u64, u64) {
+    let parent = solid(s, "#ff0000");
+    let child = solid(s, "#00ff00");
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    for (time, value) in [(0, 0), (Tick::from_seconds_f64(1.0).0, 200)] {
+        s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionX", "time": time, "value": value})).unwrap();
+    }
+    (parent, child)
+}
+
+fn refuse_parent_removal(s: &mut Session, command: &str, params: Value) {
+    let before = s.project.clone();
+    let Err(error) = s.execute(command, params) else { panic!("{command} lost the child's separated Position keys") };
+    let refused = error.to_string();
+    assert!(refused.contains("Runner") && refused.contains("keys at different times"), "{refused}");
+    assert_eq!(s.project, before);
+}
+
+#[test]
+fn removing_parent_checks_inactive_compositions_before_deleting_any_items() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    let source = layer(&s, parent).source.item().unwrap();
+    let runner = layer(&s, child).source.item().unwrap();
+    let second = Tick::from_seconds_f64(1.0).0;
+    for (time, value) in [(0, 0), (second, 90)] {
+        s.execute("prop.addKey", json!({"layer": parent, "path": "transform/rotation", "time": time, "value": value})).unwrap();
+    }
+    s.execute("time.set", json!({"time": second})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64})).unwrap();
+    let spare = solid(&mut s, "#0000ff");
+    let other = layer(&s, spare).source.item().unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
+    refuse_parent_removal(&mut s, "project.delete", json!({"ids": [other.0, source.0]}));
+    // Deleting both sources leaves no movement to transfer.
+    s.execute("project.delete", json!({"ids": [source.0, runner.0]})).unwrap();
+    assert!(s.project.item(source).is_none() && s.project.item(runner).is_none());
+    assert_eq!(order(&s), vec![spare]);
+}
+
+#[test]
+fn removing_parent_checks_a_locked_child_left_in_the_selection() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionY", "time": 0, "value": 40})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [child], "switch": "locked", "value": true})).unwrap();
+    let spare = solid(&mut s, "#0000ff");
+    refuse_parent_removal(&mut s, "edit.delete", json!({"layers": [spare, parent, child]}));
+}
+
+#[test]
+fn removing_parent_by_cut_keeps_the_clipboard_on_refusal() {
+    let mut s = comp();
+    let (parent, child) = parent_and_runner(&mut s);
+    let spare = solid(&mut s, "#0000ff");
+    s.execute("edit.copy", json!({"layers": [spare]})).unwrap();
+    s.execute("layer.select", json!({"layers": [parent]})).unwrap();
+    let before = s.project.clone();
+    refuse_parent_removal(&mut s, "edit.cut", json!({}));
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), vec![spare]);
+    s.execute("edit.cut", json!({"layers": [parent, child]})).unwrap();
+    assert_eq!(order(&s), vec![spare]);
+    assert_eq!(s.state.clipboard.len(), 2);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project, before);
+}
+
+#[test]
+fn removing_parent_preserves_aligned_keys_and_independent_axes() {
+    for aligned in [true, false] {
+        let mut s = comp();
+        let (parent, child) = parent_and_runner(&mut s);
+        let second = Tick::from_seconds_f64(1.0);
+        if aligned {
+            for (time, value) in [(0, 10), (second.0, 60)] {
+                s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionY", "time": time, "value": value})).unwrap();
+            }
+        } else {
+            s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 0})).unwrap();
+        }
+        let cid = s.active_comp_id().unwrap();
+        let positions = |s: &Session| {
+            let c = s.project.comp(cid).unwrap();
+            let l = c.layer(kition_motion_project::LayerId(child)).unwrap();
+            [Tick::ZERO, second].map(|time| {
+                let (m, _) = kition_motion_render::EvalCtx::new(&s.project, cid, c, time).layer_to_comp(l);
+                m.apply(kition_motion_geom::vec2(0.0, 0.0))
+            })
+        };
+        let before = positions(&s);
+        if aligned {
+            let source = layer(&s, parent).source.item().unwrap();
+            s.execute("project.delete", json!({"ids": [source.0]})).unwrap();
+        } else {
+            s.execute("edit.delete", json!({"layers": [parent]})).unwrap();
+        }
+        assert_eq!(layer(&s, child).parent, None);
+        for (was, now) in before.into_iter().zip(positions(&s)) {
+            assert!((was.x - now.x).abs() < 1e-6 && (was.y - now.y).abs() < 1e-6, "{was:?} -> {now:?}");
+        }
+    }
+}
+
+#[test]
 fn bring_forward_and_send_backward_move_each_layer_one_step() {
     let mut s = comp();
     let ids: Vec<u64> = (0..4).map(|_| solid(&mut s, "#ffffff")).collect();
@@ -1010,6 +1291,179 @@ fn duplicated_and_pasted_layers_keep_their_links() {
     s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64})).unwrap();
     let other = s.execute("edit.paste", json!({})).unwrap()[0].as_u64().unwrap();
     assert_eq!((layer(&s, other).parent, layer(&s, other).track_matte), (None, None));
+}
+
+fn refused_layer_paste(s: &mut Session, reason: &str) {
+    let project = s.project.clone();
+    let selected = s.state.selected_layers.clone();
+    let clipboard = s.state.clipboard.clone();
+    let steps = s.history.undo.len();
+    let error = s.execute("edit.paste", json!({})).expect_err(reason);
+    assert!(error.to_string().contains(reason), "{error}");
+    assert_eq!(s.project, project);
+    assert_eq!(s.state.selected_layers, selected);
+    assert_eq!(s.state.clipboard, clipboard);
+    assert_eq!(s.history.undo.len(), steps);
+}
+
+#[test]
+fn pasted_layer_sources_cannot_include_the_destination() {
+    let mut s = comp();
+    s.execute("comp.new", json!({"name": "Outer"})).unwrap();
+    let nested = s.execute("layer.addItem", json!({"source": "Main"})).unwrap()["layer"].as_u64().unwrap();
+    let child = solid(&mut s, "#ff0000");
+    s.execute("layer.setParent", json!({"layers": [child], "parent": nested})).unwrap();
+    s.execute("edit.copy", json!({"layers": [child, nested]})).unwrap();
+    s.execute("comp.open", json!({"comp": "Main"})).unwrap();
+    refused_layer_paste(&mut s, "contain itself");
+
+    // The same pair can still be pasted into a sibling, complete with its parent link.
+    s.execute("comp.new", json!({"name": "Sibling"})).unwrap();
+    let ids = s.execute("edit.paste", json!({})).unwrap();
+    let (a, b) = (ids[0].as_u64().unwrap(), ids[1].as_u64().unwrap());
+    assert_eq!(layer(&s, a).parent.map(|id| id.0), Some(b));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert!(s.active_comp().unwrap().layers.is_empty());
+    s.execute("edit.redo", json!({})).unwrap();
+    assert_eq!(layer(&s, a).parent.map(|id| id.0), Some(b));
+}
+
+#[test]
+fn pasted_layer_sources_cannot_contain_the_destination_indirectly() {
+    let mut s = comp();
+    for (outer, inner) in [("Middle", "Main"), ("Outer", "Middle"), ("Source", "Outer")] {
+        s.execute("comp.new", json!({"name": outer})).unwrap();
+        s.execute("layer.addItem", json!({"source": inner})).unwrap();
+    }
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("comp.open", json!({"comp": "Main"})).unwrap();
+    refused_layer_paste(&mut s, "contain itself");
+}
+
+#[test]
+fn pasted_layer_sources_must_still_exist() {
+    let mut s = comp();
+    let a = solid(&mut s, "#00ff00");
+    let item = solid_of(&s, a).0;
+    let b = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("edit.copy", json!({"layers": [a, b]})).unwrap();
+    s.execute("project.delete", json!({"ids": [item]})).unwrap();
+    refused_layer_paste(&mut s, "no longer exists");
+
+    s.execute("edit.undo", json!({})).unwrap();
+    let ids = s.execute("edit.paste", json!({})).unwrap();
+    assert_eq!(ids.as_array().unwrap().len(), 2);
+    assert_eq!(solid_of(&s, ids[1].as_u64().unwrap()).0, item);
+}
+
+#[test]
+fn split_tails_keep_their_parent_and_track_matte() {
+    let mut s = comp();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.setParent", json!({"layers": [fill], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    let cut = Tick::from_seconds_f64(2.0);
+    let after = Tick::from_seconds_f64(5.0);
+    s.execute("comp.workArea", json!({"start": cut.0, "end": Tick::from_seconds_f64(4.0).0})).unwrap();
+    s.execute("time.set", json!({"time": cut.0})).unwrap();
+    let blue = |s: &Session| kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), after, 1.0).get(320, 180)[2];
+    assert!(blue(&s) > 0.99);
+
+    for command in ["edit.splitLayer", "edit.liftWorkArea", "edit.extractWorkArea"] {
+        for ids in [vec![fill, matte, parent], vec![parent, matte, fill], vec![fill]] {
+            s.execute(command, json!({"layers": ids})).unwrap();
+            let check = |s: &Session| {
+                let layers = &s.active_comp().unwrap().layers;
+                assert_eq!(layers.len(), 3 + ids.len());
+                let active = |id| {
+                    let source = layer(s, id).source;
+                    layers.iter().find(|l| l.source == source && l.is_active_at(after)).unwrap()
+                };
+                let tail = active(fill);
+                assert_ne!(tail.id.0, fill);
+                assert!(blue(s) > 0.99, "{command}: the fill disappeared after the cut");
+                assert_eq!(tail.parent, Some(active(parent).id));
+                assert_eq!(tail.track_matte.unwrap().layer, active(matte).id);
+                assert_eq!(layer(s, fill).parent.unwrap().0, parent);
+                assert_eq!(layer(s, fill).track_matte.unwrap().layer.0, matte);
+            };
+            check(&s);
+            assert!(s.undo());
+            assert_eq!(s.active_comp().unwrap().layers.len(), 3);
+            assert!(blue(&s) > 0.99);
+            assert!(s.redo());
+            check(&s);
+            assert!(s.undo());
+        }
+    }
+}
+
+fn check_retained_tail(command: &str, start: f64) {
+    let mut s = comp();
+    let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.timing", json!({"layers": [fill], "inPoint": Tick::from_seconds_f64(start).0})).unwrap();
+    s.execute("layer.setParent", json!({"layers": [fill], "parent": parent})).unwrap();
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    let cut = Tick::from_seconds_f64(2.0);
+    let after = Tick::from_seconds_f64(5.0);
+    s.execute("comp.workArea", json!({"start": cut.0, "end": Tick::from_seconds_f64(4.0).0})).unwrap();
+    s.execute("time.set", json!({"time": cut.0})).unwrap();
+    let blue = |s: &Session| kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), after, 1.0).get(320, 180)[2];
+    assert!(blue(&s) > 0.99);
+
+    // Only the two sources span the cut. The fill keeps its original ID.
+    let result = s.execute(command, json!({"layers": [fill, parent, matte]})).unwrap();
+    if command == "edit.splitLayer" {
+        assert_eq!(result.as_array().unwrap().len(), 2);
+        assert!(!result.as_array().unwrap().contains(&json!(fill)));
+    }
+    let check = |s: &Session| {
+        let layers = &s.active_comp().unwrap().layers;
+        assert_eq!(layers.len(), 5);
+        let active = |id| {
+            let source = layer(s, id).source;
+            layers.iter().find(|l| l.source == source && l.is_active_at(after)).unwrap()
+        };
+        let retained = layer(s, fill);
+        assert!(retained.is_active_at(after));
+        assert!(blue(s) > 0.99, "{command} hid the retained fill");
+        assert_eq!(retained.parent, Some(active(parent).id));
+        assert_eq!(retained.track_matte.unwrap().layer, active(matte).id);
+    };
+    check(&s);
+    assert!(s.undo());
+    assert_eq!(layer(&s, fill).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+    assert!(s.redo());
+    check(&s);
+    assert!(s.undo());
+
+    // Cutting the sources alone must not rewrite an untargeted layer.
+    s.execute(command, json!({"layers": [parent, matte]})).unwrap();
+    assert_eq!(layer(&s, fill).parent.unwrap().0, parent);
+    assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+}
+
+#[test]
+fn retained_tail_at_or_after_the_split() {
+    check_retained_tail("edit.splitLayer", 2.0);
+    check_retained_tail("edit.splitLayer", 3.0);
+}
+
+#[test]
+fn retained_tail_after_lifting_the_work_area() {
+    check_retained_tail("edit.liftWorkArea", 3.0);
+    check_retained_tail("edit.liftWorkArea", 4.0);
+}
+
+#[test]
+fn retained_tail_after_extracting_the_work_area() {
+    check_retained_tail("edit.extractWorkArea", 4.0);
+    check_retained_tail("edit.extractWorkArea", 3.0);
 }
 
 #[test]

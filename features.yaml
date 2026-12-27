@@ -34,7 +34,7 @@ features:
     priority: P1
     status: has
     requirements: [AX13]
-    cases: [motion.agent.design/plain-comp, regressions/issue-agent-design-advice, regressions/issue-agent-guide-example, regressions/issue-agent-advice-in-check, regressions/design-check-no-false-positives, regressions/issue-check-before-entrance]
+    cases: [motion.agent.design/plain-comp, regressions/issue-agent-design-advice, regressions/issue-agent-guide-example, regressions/issue-agent-advice-in-check, regressions/design-check-no-false-positives, regressions/issue-check-before-entrance, regressions/issue-17]
     since: "2026-11-17"
   - id: motion.agent.preview
     title: An agent previews a composition at a time, or a contact sheet over a range, whatever the editor shows
@@ -80,7 +80,7 @@ features:
     status: has
     paths: [bindings/wasm/src/agent, crates/engine/engine/src/commands/agent_keys.rs, kit.json, agent/guide.md, bindings/headless/tests/one_way.rs, bindings/headless/tests/guide_examples.rs, bindings/wasm/tests/agent_allow_list.rs, bindings/wasm/tests/agent_premises.rs, bindings/wasm/src/outputs.json, bindings/wasm/tests/footage_montage.rs]
     requirements: [AX13]
-    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-shot-start-frame, regressions/issue-cuts-in-the-dark, regressions/issue-guide-examples-run]
+    cases: [motion.agent.one-way/start-example, motion.agent.one-way/written-forms, motion.agent.one-way/closed-commands, motion.agent.one-way/read-write, motion.agent.one-way/basis-corpus, motion.agent.one-way/save-unchanged, motion.agent.one-way/held-by-typed-id, motion.agent.one-way/allow-list, regressions/issue-media-answer-times, regressions/issue-shot-start-frame, regressions/issue-cuts-in-the-dark, regressions/issue-guide-examples-run, regressions/issue-15]
     since: "2026-12-11"
   - id: motion.agent.premises
     title: A write with basis is refused only for others' changes to what its command reads of the layer, by id, by name or by place
@@ -202,7 +202,7 @@ features:
     status: has
     commands: [layer.addMarker, marker.list]
     paths: [crates/engine/engine/src/commands/layer_menu.rs]
-    cases: [regressions/issue-layer-add-marker-reply]
+    cases: [regressions/issue-layer-add-marker-reply, regressions/issue-layer-marker-target-playhead]
     since: "2026-11-17"
   - id: motion.layer.basics
     title: Make solid, text, shape and null layers, rename, blend, parent and trim them; text edits keep CJK and emoji
@@ -211,7 +211,7 @@ features:
     status: has
     commands: [layer.newText, layer.newSolid, layer.newNull, layer.newShape, layer.rename, layer.setBlendMode, layer.setParent, layer.timing]
     paths: [crates/engine/engine/src/commands/layer.rs, crates/engine/engine/src/commands/layer_menu.rs, crates/engine/engine/src/commands/layer_time.rs, bindings/wasm/tests/round_trip.rs]
-    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children, regressions/issue-parent-bends-motion-path, regressions/issue-parent-lost-separated-movement, regressions/issue-parent-that-gives-no-place, regressions/issue-deleted-source-moved-children]
+    cases: [motion.layer.basics/save-reopen, regressions/issue-precompose-parts-layers, regressions/issue-precompose-lost-separated-movement, regressions/issue-precompose-stretched-children, regressions/issue-parent-bends-motion-path, regressions/issue-parent-lost-separated-movement, regressions/issue-parent-that-gives-no-place, regressions/issue-deleted-source-moved-children, regressions/issue-layer-target-playhead]
     since: "2026-11-17"
   - id: motion.comp.basics
     title: Set a composition's size, frame rate, duration and background, and mark it; read it back
@@ -220,7 +220,7 @@ features:
     status: has
     commands: [comp.settings, comp.addMarker, comp.info]
     paths: [crates/engine/engine/src/commands/comp.rs, crates/engine/engine/src/commands/markers.rs, bindings/wasm/tests/round_trip.rs, crates/engine/project/src/lib.rs, crates/engine/project/tests/comp_contains_cycle.rs]
-    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound]
+    cases: [motion.comp.basics/save-reopen, regressions/issue-motion-read-comp-cycle, regressions/issue-composition-too-large-to-hold, regressions/issue-large-composition-sound, regressions/issue-marker-target-playhead]
     since: "2026-11-17"
   - id: motion.keys.basics
     title: Keyframe and set properties, Easy Ease the keys, add expressions; read the values back
@@ -257,7 +257,7 @@ features:
     commands: [file.newProject, file.inspect, file.properties, file.openDemoProject, file.open, file.save, file.saveAs, file.incrementAndSave, file.revert, file.import, file.projectSettings, file.cycleBitDepth, file.close, file.closeProject, file.saveCopy, file.importPlaceholder, file.importSolid, comp.newFromSelection, file.collectFiles, file.consolidateFootage, file.removeUnusedFootage, file.reduceProject, file.findMissing, file.runScript, file.interpretFootage, file.rememberInterpretation, file.applyInterpretation, file.replaceFootage, file.replaceWithPlaceholder, file.replaceWithSolid, file.reloadFootage, file.revealInFinder, file.relinkFootage, file.importLottie, file.importTimeline, file.exportTimeline, file.timelineFormats, file.watchFolder, file.watchFolder.poll, file.importVanishingPoint, file.openRecent, file.clearRecent, file.autoSave, file.recoveryInfo, file.importRecent, file.clearRecentFootage, file.saveCopyAsXml, file.replaceWithLayeredComp, file.executeFile, file.addProxy, file.setProxy, file.setProxyNone, file.useProxy, file.interpretProxy, file.installScript, file.installScriptPanel, file.uninstallScript, file.scripts.list, file.export]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/commands/file_more.rs, crates/engine/engine/src/commands/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/tests/independent_replace_solid.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links, regressions/issue-collect-files-wrote-over-files, regressions/issue-collected-file-held-twice, regressions/issue-picture-ending-in-digit-is-sequence, regressions/issue-export-failure-names-its-frame, regressions/issue-item-name-of-two]
+    cases: [regressions/issue-writes-outside-workspace, regressions/issue-export-command, regressions/issue-motion-read-solid-dimensions, regressions/issue-agent-exports-pictures, regressions/issue-export-comp-id, regressions/issue-large-export-never-answers, regressions/issue-numbered-pictures-rate, regressions/issue-unused-footage-in-expressions, regressions/issue-composition-name-of-two, regressions/issue-collected-sequence-frames, regressions/issue-collect-files-left-links, regressions/issue-collect-files-wrote-over-files, regressions/issue-collected-file-held-twice, regressions/issue-picture-ending-in-digit-is-sequence, regressions/issue-export-failure-names-its-frame, regressions/issue-item-name-of-two, regressions/issue-19]
     since: "2026-11-17"
   - id: motion.file.links
     title: "The project reports the footage files it links, by the paths it stores (KitLinks LK1, LK4), so Kition packs them with a copy it sends"
@@ -275,7 +275,7 @@ features:
     commands: [render.backend, cache.diskStats, renderQueue.add, renderQueue.remove, renderQueue.setRender, renderQueue.setRenderSettings, renderQueue.setOutputModule, renderQueue.setOutput, render.addOutputModule, render.preRender, render.saveCurrentPreview, renderQueue.move, renderQueue.duplicate, renderQueue.render, renderQueue.stop, renderQueue.list, renderQueue.listPresets, renderQueue.savePreset, renderQueue.deletePreset, renderQueue.setPresetDefault, renderQueue.applyPreset, renderQueue.setLog, renderQueue.setNotify, renderQueue.setOverflowFolders, renderQueue.formats, playback.toggle, playback.cacheWhenIdle, playback.audio, playback.scrubAudio, playback.settings.get, playback.settings.set]
     paths: [crates/engine/engine/src/commands/render_queue.rs, crates/engine/engine/src/commands/frontend.rs, crates/engine/host/src/lib.rs, bindings/wasm/src/files.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition, regressions/issue-failed-export-took-others-files, regressions/issue-purge-took-footage-that-renders, regressions/issue-retried-export-had-frames-of-the-failed-one]
+    cases: [regressions/issue-export-bitrate, regressions/issue-export-lacks-footage, regressions/issue-gif-of-a-fast-composition, regressions/issue-failed-export-took-others-files, regressions/issue-purge-took-footage-that-renders, regressions/issue-retried-export-had-frames-of-the-failed-one, regressions/issue-queue-short-span]
     since: "2026-11-17"
   - id: motion.ai.models
     title: "Rotoscope Brush and face tracking models"
@@ -293,12 +293,12 @@ features:
     status: partial
     commands: [edit.undo, edit.redo, edit.cut, edit.copy, edit.copyWithPropertyLinks, edit.copyWithRelativePropertyLinks, edit.copyExpressionOnly, edit.paste, edit.pasteReversedKeyframes, edit.delete, edit.duplicate, edit.splitLayer, edit.liftWorkArea, edit.extractWorkArea, edit.selectAll, edit.deselectAll, edit.label, edit.selectLabelGroup, edit.purgeUndo, edit.purge, edit.editOriginal, edit.history.list, edit.history.goto, edit.pasteTextMatchFormatting, edit.pasteTextFormattingOnly, edit.history]
     paths: [crates/engine/engine/src/commands/edit.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/text_edit.rs, crates/engine/engine/src/commands/prop_groups.rs, crates/engine/engine/src/kdm_bridge.rs]
-    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept, regressions/issue-clear-after-select-all-took-the-layers, regressions/issue-undo-far-back-took-others-changes, regressions/issue-failed-run-drops-undo, regressions/issue-host-change-in-persons-undo, regressions/issue-undo-while-saving, regressions/issue-undo-names-another-step, regressions/issue-clear-of-a-property-took-its-layer, regressions/issue-cut-mask-copied-its-layer, regressions/issue-history-jump-past-others, regressions/issue-saved-empty-project, regressions/issue-agent-call-in-persons-drag]
+    cases: [regressions/issue-undo-past-a-step-the-kdm-state-lacks, regressions/issue-cut-of-a-property-took-its-layer, regressions/issue-undo-past-the-steps-kept, regressions/issue-clear-after-select-all-took-the-layers, regressions/issue-undo-far-back-took-others-changes, regressions/issue-failed-run-drops-undo, regressions/issue-host-change-in-persons-undo, regressions/issue-undo-while-saving, regressions/issue-undo-names-another-step, regressions/issue-clear-of-a-property-took-its-layer, regressions/issue-cut-mask-copied-its-layer, regressions/issue-history-jump-past-others, regressions/issue-saved-empty-project, regressions/issue-agent-call-in-persons-drag, regressions/issue-effect-parameter-clipboard, regressions/issue-explicit-keyframe-paste, regressions/issue-property-link-slashes, regressions/issue-pasted-layer-sources, regressions/issue-split-layer-links, regressions/issue-retained-layer-links]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-preserved-nest-end, regressions/issue-background-comp-playhead, regressions/issue-addressed-composition-frame, regressions/issue-trim-outside-layers]
     dimension: [function]
     priority: P1
     status: partial
@@ -328,7 +328,7 @@ features:
     since: "2026-11-17"
   - id: motion.layer.create
     title: "Create, arrange, switch, precompose and transform layers"
-    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name]
+    cases: [regressions/issue-motion-read-timestamp-utf8, motion.layer.create/save-reopen, regressions/issue-item-layer-name, regressions/issue-background-layer-edits, regressions/issue-reversed-slip, regressions/issue-adjustment-track-matte, regressions/issue-16, regressions/issue-reversed-layer-remap, regressions/issue-freeze-existing-remap]
     dimension: [function]
     priority: P1
     status: partial
@@ -353,7 +353,7 @@ features:
     commands: [camera.fromView, camera.orbit, camera.pan, camera.dolly, material.set, material.revealSource, material.reset, material.duplicateAssign, camera.stereoRig, camera.orbitNull, camera.fromModel, light.fromModel, light.controlWithCamera, light.environmentBackground, camera.linkFocusToPoi, camera.linkFocusToLayer, camera.setFocusToLayer, camera.analyze, camera.cancel, camera.solveStatus, camera.points, camera.selectPoints, camera.addFromSolve, camera.add, camera.setGroundPlane, camera.deletePoints]
     paths: [crates/engine/engine/src/commands/camera_cmds.rs, crates/engine/engine/src/commands/rig3d.rs, crates/engine/engine/src/commands/model3d.rs, crates/engine/engine/src/commands/three_d.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen]
+    cases: [regressions/material-units-and-pin-all, motion.camera.lights/save-reopen, regressions/issue-background-property-time]
     since: "2026-11-17"
   - id: motion.text.animate
     title: "Text editing and text animators"
@@ -373,11 +373,11 @@ features:
     commands: [prop.toggleAnimation, prop.toggleKey, keyframe.toggleTransform, prop.reset, prop.select, prop.deselect, prop.convertExpressionToKeyframes, keyframe.move, keyframe.delete, keyframe.easyEaseIn, keyframe.easyEaseOut, keyframe.toggleHold, keyframe.interpolation, keyframe.velocity, prop.renameGroup, prop.setGroupEnabled, prop.removeGroup, prop.duplicateGroup, prop.moveGroup, keyframe.copy, keyframe.paste, keyframe.selectAll, keyframe.nudge, keyframe.nudgeForward, keyframe.nudgeBackward, keyframe.nudgeForward10, keyframe.nudgeBackward10, keyframe.set, keyframe.selectEqual, keyframe.selectPrevious, keyframe.selectFollowing, keyframe.setEase, keyframe.timeReverse, keyframe.info, keyframe.wiggle, keyframe.smooth, motion.sketch, prop.separateDimensions, prop.pickWhip, animation.savePreset, animation.applyPreset, animation.addKeyframe, keyframe.exponentialScale, animation.reveal, keyframe.setLabel, keyframe.selectLabelGroup, keyframe.transform, keyframe.setSpatialTangents, animation.browsePresets, animation.applyRecentPreset, animation.clearRecentPresets, keyframe.audioToKeyframes, keyframe.rpfCameraImport, expr.errors, expr.languageMenu]
     paths: [crates/engine/engine/src/commands/prop.rs, crates/engine/engine/src/commands/anim.rs, crates/engine/engine/src/learn.rs, crates/engine/host/src/lib.rs]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/apply-ease-snaps-its-range, motion.keys.properties/save-reopen]
+    cases: [regressions/apply-ease-snaps-its-range, motion.keys.properties/save-reopen, regressions/issue-reversed-key-velocity, regressions/issue-pasted-rotation-velocity, regressions/issue-separated-position-velocity, regressions/issue-background-key-times]
     since: "2026-11-17"
   - id: motion.project.items
     title: "Project panel items, folders, footage and metadata"
-    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing]
+    cases: [regressions/issue-motion-read-rename-explicit, motion.project.items/save-reopen, regressions/issue-refused-import-kept-in-memory, regressions/issue-large-footage-opened-as-nothing, regressions/issue-duplicate-comp-controls, regressions/issue-project-delete-parent, regressions/issue-removing-parent-keys]
     dimension: [function]
     priority: P1
     status: partial
@@ -387,7 +387,7 @@ features:
     since: "2026-11-17"
   - id: motion.markers.manage
     title: "Markers"
-    cases: [motion.markers.manage/save-reopen]
+    cases: [motion.markers.manage/save-reopen, regressions/issue-remapped-nested-markers, regressions/issue-nested-marker-frame-bounds, regressions/issue-marker-convert-lock]
     dimension: [function]
     priority: P1
     status: partial
@@ -451,6 +451,7 @@ features:
     status: partial
     commands: [control.setPrimary, control.setPresetName, control.add, control.addMirror, control.linkProperty, control.unlinkProperty, control.addMedia, control.addGroup, control.addComment, control.rename, control.delete, control.move, control.soloSupported, control.exportPreset, control.importPreset, control.setValue, control.pushToComp, control.revert, control.list, control.canAdd, control.instance, control.presetInfo]
     paths: [crates/engine/engine/src/commands/controls.rs, bindings/wasm/src/files.rs]
+    cases: [regressions/issue-layer-instance-overrides]
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
   - id: motion.app.scripting
@@ -685,7 +686,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/strings.ts, crates/engine/engine/src/commands/export.rs, crates/engine/engine/src/commands/lottie.rs, web/tests/common.mjs]
     gap: "The list of what could not travel is the engine's English text. Gated by web/tests/common.mjs (the file parses and has layers)."
-    cases: [motion.editor.lottie/editor]
+    cases: [motion.editor.lottie/editor, regressions/issue-18]
     since: "2026-11-23"
   - id: motion.editor.masks
     title: "The Pen tool (G) on the rail draws a mask on the selected layer, a new path into the selected shape layer, or with no layer selected a new shape layer (the status bar says which): a click places a corner, a drag pulls the point's curve handles, a click on the first point closes the mask, Enter keeps it open, Backspace takes the last point back and Escape drops it; the mask is made in one undo step (mask.new). The Selection tool (and the Pen) show the selected layers' masks: a vertex drags, and once picked its curve handles drag (Alt: one handle alone), one undo step a drag (mask.setVertex). The Properties panel sets each mask's mode (from layer.mask.mode's schema), Inverted, feather, opacity and expansion"

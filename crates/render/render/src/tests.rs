@@ -136,6 +136,40 @@ fn track_matte_alpha() {
     assert!(img.get(150, 50)[3] < 0.01);
 }
 
+fn check_adjustment_matte(kind: MatteKind, inside: f32, outside: f32) {
+    let (mut p, cid, comp) = setup();
+    let mut matte = solid(&mut p, &comp, [1.0, 0.0, 0.0], 100, 100);
+    matte.switches.video = false;
+    matte.props.prop_mut("transform/position").unwrap().value = Value::Vec3([50.0, 50.0, 0.0]);
+    matte.props.prop_mut("transform/opacity").unwrap().value = Value::Scalar(0.5);
+    let end = Tick::from_seconds_f64(1.0);
+    matte.out_point = end;
+    let mut adjustment = solid(&mut p, &comp, [1.0; 3], 200, 40);
+    adjustment.switches.adjustment = true;
+    adjustment.track_matte = Some(TrackMatte { layer: matte.id, kind });
+    add_effect(&mut p, &mut adjustment, "ec.channel.invert", [200.0, 40.0], &[]);
+    let bg = solid(&mut p, &comp, [1.0, 0.0, 0.0], 200, 100);
+    p.comp_mut(cid).unwrap().layers = vec![matte, adjustment, bg];
+
+    // Mixing the red background with its inverse (cyan) puts the applied fraction in green.
+    let frame = render_frame(&p, cid, Tick::ZERO, 1.0);
+    assert!((frame.get(50, 50)[1] - inside).abs() < 1e-4, "adjustment ignored its track matte: {kind:?}");
+    assert!((frame.get(150, 50)[1] - outside).abs() < 1e-4, "outside the matte");
+    assert_eq!(frame.get(50, 10), [1.0, 0.0, 0.0, 1.0], "outside the adjustment");
+    let after = render_frame(&p, cid, end, 1.0);
+    assert!((after.get(50, 50)[1] - outside).abs() < 1e-4, "the matte has ended");
+}
+
+#[test]
+fn adjustment_track_matte_alpha() {
+    check_adjustment_matte(MatteKind::Alpha, 0.5, 0.0);
+}
+
+#[test]
+fn adjustment_track_matte_inverted_luma() {
+    check_adjustment_matte(MatteKind::LumaInverted, 1.0 - 0.5 * 0.2126, 1.0);
+}
+
 #[test]
 fn shape_layer_draws_fill_and_stroke() {
     let (mut p, cid, comp) = setup();

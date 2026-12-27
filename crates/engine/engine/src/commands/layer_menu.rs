@@ -181,7 +181,7 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
     let prop = str_p(p, "prop").ok_or_else(|| bad("layer.setTransform", "missing `prop`"))?;
     let m = transform_member(prop).ok_or_else(|| bad("layer.setTransform", "prop: origin|position|scale|orientation|rotation|opacity"))?;
     let v = p.get("value").ok_or_else(|| bad("layer.setTransform", "missing `value`"))?.clone();
-    let t = s.time();
+    let t = s.time_of(cid);
     let label = match m {
         "origin" => "Anchor Point",
         "position" => "Position",
@@ -238,7 +238,7 @@ fn set_transform(s: &mut Session, p: &Value) -> Result<Value> {
 fn center_anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
     let ids = super::unlocked(s, cid, ids, "layer.centerOrigin")?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, t);
     let mut centers = vec![];
@@ -345,7 +345,7 @@ fn edit_masks(
             "{label}: no masks to change (the layer has none, or `mask` matched none): add one with layer.addMask {{layer, shape?: rectangle|ellipse, frame?: {{x, y, width, height}}}}"
         )));
     }
-    let t = s.time();
+    let t = s.time_of(cid);
     let sizes: Vec<(LayerId, (f64, f64))> = targets
         .iter()
         .filter_map(|(lid, _)| s.project.comp(cid)?.layer(*lid).map(|l| (*lid, kition_motion_render::source_size(&s.project, l))))
@@ -553,7 +553,7 @@ fn add_marker(s: &mut Session, p: &Value) -> Result<Value> {
     if ids.is_empty() {
         return Err(bad("layer.addMarker", "no layer"));
     }
-    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "layer.addMarker")?.unwrap_or_else(|| s.time_of(cid));
     let comment = str_p(p, "comment").unwrap_or_default().to_string();
     let added = s.edit("Add Marker", None, |proj, _| {
         let mut added = vec![];

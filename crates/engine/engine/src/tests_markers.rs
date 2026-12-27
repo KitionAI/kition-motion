@@ -15,6 +15,97 @@ fn secs(v: &serde_json::Value) -> f64 {
     kition_media_time::Tick(v.as_i64().unwrap_or_else(|| panic!("{v} is not ticks"))).seconds()
 }
 
+fn marker_viewers() -> (crate::Session, u64, u64) {
+    let (mut s, layer) = setup();
+    let comp = s.active_comp_id().unwrap().0;
+    s.execute("layer.timing", json!({"layers": [layer], "startTime": ticks(1.0)})).unwrap();
+    s.execute("time.set", json!({"frame": 60})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "frameRate": 24})).unwrap();
+    s.execute("time.set", json!({"frame": 12})).unwrap();
+    (s, comp, layer)
+}
+
+#[test]
+fn background_marker_add_uses_the_target_unless_given_a_time_or_frame() {
+    let (mut s, comp, _) = marker_viewers();
+    let added = s.execute_checked("comp.addMarker", json!({"comp": comp})).unwrap();
+    assert_eq!(added["time"], ticks(2.0), "comp.addMarker used the active viewer");
+    s.execute_checked("comp.addMarker", json!({"comp": comp, "frame": 30})).unwrap();
+    s.execute_checked("comp.addMarker", json!({"comp": comp, "frame": 30, "time": ticks(0.5)})).unwrap();
+    let markers = s.execute("marker.list", json!({"comp": comp})).unwrap();
+    assert_eq!(markers[0]["time"], ticks(0.5));
+    assert_eq!(markers[1]["time"], ticks(1.0));
+    assert_eq!(markers[2]["time"], ticks(2.0));
+    assert_eq!(s.time().seconds(), 0.5);
+    assert!(s.active_comp().unwrap().markers.is_empty());
+}
+
+#[test]
+fn background_marker_dialog_uses_the_target_for_a_new_comp_marker() {
+    let (mut s, comp, _) = marker_viewers();
+    s.execute_checked("marker.set", json!({"comp": comp, "new": true})).unwrap();
+    let list = json!({"comp": comp});
+    assert_eq!(s.execute("marker.list", list.clone()).unwrap()[0]["time"], ticks(2.0), "comp marker dialog used the active viewer");
+    s.execute_checked("marker.set", json!({"comp": comp, "new": true, "time": ticks(1.5)})).unwrap();
+    s.execute_checked("marker.set", json!({"comp": comp, "index": 0, "comment": "Keep time"})).unwrap();
+    assert_eq!(s.execute("marker.list", list).unwrap()[0]["time"], ticks(1.5));
+}
+
+#[test]
+fn background_marker_dialog_stores_the_target_time_relative_to_the_layer() {
+    let (mut s, comp, layer) = marker_viewers();
+    s.execute_checked("marker.set", json!({"comp": comp, "layer": layer, "new": true})).unwrap();
+    let list = json!({"comp": comp, "layer": layer});
+    assert_eq!(s.execute("marker.list", list.clone()).unwrap()[0]["time"], ticks(2.0), "layer marker dialog used the active viewer");
+    assert!(s.undo());
+    assert_eq!(s.execute("marker.list", list).unwrap(), json!([]));
+    assert!(s.redo());
+    let target = s.project.comp(kition_motion_project::ItemId(comp)).unwrap();
+    assert_eq!(target.layers[0].markers[0].time.seconds(), 1.0);
+}
+
+#[test]
+fn marker_convert_lock_protects_the_source() {
+    let (mut s, layer) = setup();
+    s.execute("marker.set", json!({"layer": layer, "new": true, "comment": "cue", "time": ticks(1.0)})).unwrap();
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": true})).unwrap();
+    let before = s.execute("marker.list", json!({"layer": layer})).unwrap();
+    let result = s.execute("marker.convert", json!({"layer": layer, "index": 0}));
+    assert_eq!(s.execute("marker.list", json!({"layer": layer})).unwrap(), before, "conversion removed a locked marker");
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), json!([]));
+    assert!(result.unwrap_err().to_string().contains("locked"));
+    // A refused conversion did not add an undo step. Undo unlocks the layer.
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("marker.convert", json!({"layer": layer, "index": 0})).unwrap();
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), before);
+}
+
+#[test]
+fn marker_convert_lock_protects_explicit_and_selected_targets() {
+    let (mut s, layer) = setup();
+    let solid = s.execute("layer.newSolid", json!({"color": {"rgb": "#000000"}, "width": 100, "height": 100})).unwrap();
+    let other = solid["layer"].as_u64().unwrap();
+    s.execute("comp.addMarker", json!({"comment": "beat"})).unwrap();
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": true})).unwrap();
+    s.execute("layer.select", json!({"layers": [other, layer]})).unwrap();
+    let before = s.execute("marker.list", json!({})).unwrap();
+    for params in [json!({"index": 0, "toLayer": layer}), json!({"index": 0})] {
+        let result = s.execute("marker.convert", params);
+        assert_eq!(s.execute("marker.list", json!({})).unwrap(), before, "a locked target took the composition marker");
+        assert!(result.unwrap_err().to_string().contains("locked"));
+        for id in [other, layer] {
+            assert_eq!(s.execute("marker.list", json!({"layer": id})).unwrap(), json!([]));
+        }
+    }
+    s.execute("layer.markersLock", json!({"layers": [layer], "value": false})).unwrap();
+    s.execute("marker.convert", json!({"index": 0})).unwrap();
+    for id in [other, layer] {
+        assert_eq!(s.execute("marker.list", json!({"layer": id})).unwrap(), before);
+    }
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.execute("marker.list", json!({})).unwrap(), before);
+}
+
 #[test]
 fn comp_marker_dialog_fields_and_undo() {
     let (mut s, _) = setup();
@@ -711,4 +802,119 @@ fn precompose_refuses_to_part_a_layer_from_its_matte() {
     let made = s.execute("layer.precompose", json!({"layers": [picture, matte], "name": "Both"})).unwrap();
     let inner = s.project.comp(ItemId(made["comp"].as_u64().unwrap())).unwrap();
     assert_eq!(inner.layer(LayerId(picture)).unwrap().track_matte.unwrap().layer, LayerId(matte));
+}
+
+fn precomp_with_beats() -> (crate::Session, u64) {
+    let mut s = crate::Session::default();
+    let comp = |name| json!({"name": name, "width": 32, "height": 32, "frameRate": 10, "duration": ticks(4.0)});
+    s.execute("comp.new", comp("Beats")).unwrap();
+    for time in [0.5, 1.5, 2.5, 3.5] {
+        s.execute("marker.set", json!({"new": true, "time": ticks(time)})).unwrap();
+    }
+    s.execute("comp.new", comp("Main")).unwrap();
+    let layer = s.execute("layer.addItem", json!({"source": "Beats"})).unwrap()["layer"].as_u64().unwrap();
+    (s, layer)
+}
+
+fn nested_beats(s: &mut crate::Session, layer: u64) -> Vec<(u64, serde_json::Value)> {
+    let markers = s.execute_checked("marker.nested", json!({"layer": layer})).unwrap();
+    markers.as_array().unwrap().iter().map(|m| (m["index"].as_u64().unwrap(), m["time"].clone())).collect()
+}
+
+#[test]
+fn remapped_nested_markers_stay_trimmed() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "inPoint": ticks(1.5), "outPoint": ticks(3.5)})).unwrap();
+    let before = nested_beats(&mut s, layer);
+    assert_eq!(before, [(1, ticks(1.5)), (2, ticks(2.5))]);
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), before, "identity remapping restored a trimmed marker");
+}
+
+#[test]
+fn remapped_nested_markers_follow_a_freeze() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("time.set", json!({"time": ticks(1.5)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.0))], "the frozen layer showed an earlier marker");
+}
+
+#[test]
+fn remapped_nested_markers_use_the_first_backward_crossing() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    // Play from 3 s to 0 in the first second, then return to 3 s. The first
+    // and third beats fall between sampled frames on the backward pass.
+    for (time, source) in [(0.0, 3.0), (1.0, 0.0), (4.0, 3.0)] {
+        s.execute("prop.addKey", json!({"layer": layer, "path": "timeRemap", "time": ticks(time), "value": ticks(source)})).unwrap();
+    }
+    let expected = [(0, ticks(0.9)), (1, ticks(0.5)), (2, ticks(0.2))];
+    assert_eq!(nested_beats(&mut s, layer), expected, "the backward pass put every beat at the In point");
+}
+
+#[test]
+fn nested_marker_frame_bounds_skip_the_frame_before_in() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "inPoint": ticks(0.5)})).unwrap();
+    s.execute("time.set", json!({"time": ticks(1.5)})).unwrap();
+    s.execute("layer.freezeFrame", json!({"layers": [layer]})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": {"numerator": 30000, "denominator": 1001}})).unwrap();
+    // Frame 14 starts before the cut. Frame 15 is the first to show the frozen beat.
+    assert_eq!(nested_beats(&mut s, layer), [(1, ticks(0.5005))], "a frame before In took the frozen marker");
+}
+
+#[test]
+fn nested_marker_frame_bounds_include_the_last_partial_frame() {
+    let (mut s, layer) = precomp_with_beats();
+    s.execute("layer.timing", json!({"layers": [layer], "outPoint": ticks(1.6)})).unwrap();
+    s.execute("layer.enableTimeRemap", json!({"layers": [layer]})).unwrap();
+    s.execute("comp.settings", json!({"frameRate": 2})).unwrap();
+    let expected = [(0, ticks(0.5)), (1, ticks(1.5))];
+    assert_eq!(nested_beats(&mut s, layer), expected, "the last partial frame lost its marker");
+    // An exact cut at the marker still excludes it.
+    s.execute("layer.timing", json!({"layers": [layer], "outPoint": ticks(1.5)})).unwrap();
+    assert_eq!(nested_beats(&mut s, layer), [(0, ticks(0.5))]);
+}
+
+#[test]
+fn precompose_refuses_to_strand_a_child_or_matted_layer() {
+    use kition_motion_project::{ItemId, LayerId};
+
+    for role in ["parent", "track matte"] {
+        let (mut s, source) = setup();
+        let child = s.execute("layer.newSolid", json!({"name": "Pointer"})).unwrap()["layer"].as_u64().unwrap();
+        if role == "parent" {
+            s.execute("prop.set", json!({"layer": source, "path": "transform/rotation", "value": 90})).unwrap();
+            s.execute("layer.setParent", json!({"layers": [child], "parent": source, "compensate": false})).unwrap();
+            s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+            crate::tests_timeline::animate(&mut s, child, "transform/positionX", &[(0.0, json!(0)), (1.0, json!(200))]);
+        } else {
+            s.execute("layer.setTrackMatte", json!({"layer": child, "matte": source})).unwrap();
+        }
+        let before = s.project.to_json();
+        let undo = s.history.undo.len();
+        let error = s.execute("layer.precompose", json!({"layers": [source]})).expect_err("precompose stranded a dependent layer");
+        let message = error.to_string();
+        let reason = if role == "parent" { "keys at different times" } else { "track matte" };
+        assert!(message.contains(reason) && message.contains("`Pointer`"), "{message}");
+        assert_eq!(s.project.to_json(), before);
+        assert_eq!(s.history.undo.len(), undo);
+
+        // Leaving attributes in the original comp keeps the source layer there under the same id.
+        let left = s.execute("layer.precompose", json!({"layers": [source], "mode": "leave"})).unwrap();
+        assert_eq!(left["layer"], source);
+        assert!(s.undo());
+
+        let moved = s.execute("layer.precompose", json!({"layers": [source, child]})).unwrap();
+        let bytes = kdm_model::file::encode_project(&s.project).unwrap();
+        let reopened = kdm_model::file::decode(&bytes).unwrap();
+        let inner = reopened.comp(ItemId(moved["comp"].as_u64().unwrap())).unwrap();
+        assert!(inner.layer(LayerId(source)).is_some());
+        let dependent = inner.layer(LayerId(child)).unwrap();
+        if role == "parent" {
+            assert_eq!(dependent.parent, Some(LayerId(source)));
+        } else {
+            assert_eq!(dependent.track_matte.unwrap().layer, LayerId(source));
+        }
+    }
 }

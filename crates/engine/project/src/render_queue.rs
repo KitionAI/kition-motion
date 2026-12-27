@@ -375,16 +375,19 @@ impl RenderSettings {
             FieldRender::LowerFirst => false,
         };
         let r = self.rate(comp);
+        let (start, end) = self.span(comp);
         if let Some((a, b)) = self.pulldown.fields(i) {
-            // Film frames at 4/5 of the output rate, from the first one starting in the span.
+            // Film frames at 4/5 of the output rate. Hold the last one at the cut.
             let film = FrameRate::new(r.num * 4, r.den * 5);
-            let f0 = Self::ceil_frame(film, self.span(comp).0);
-            return FrameSample::Fields { first: film.tick_of(f0 + a), second: film.tick_of(f0 + b), upper_first };
+            let f0 = Self::ceil_frame(film, start);
+            let last = Self::ceil_frame(film, end) - 1;
+            let at = |offset: i64| if last < f0 { start } else { film.tick_of((f0 + offset).min(last)) };
+            return FrameSample::Fields { first: at(a), second: at(b), upper_first };
         }
         let f = self.first_frame(comp) + i as i64;
-        let t = r.tick_of(f);
-        let half = Tick((r.tick_of(f + 1).0 - t.0) / 2);
-        FrameSample::Fields { first: t, second: Tick(t.0 + half.0), upper_first }
+        let first = self.frame_time(comp, i);
+        let second = Tick(first.0 + (r.tick_of(f + 1).0 - r.tick_of(f).0) / 2);
+        FrameSample::Fields { first, second: if second < end { second } else { first }, upper_first }
     }
     /// The comp-time span `[start, end)` to render.
     pub fn span(&self, comp: &Comp) -> (Tick, Tick) {
@@ -421,7 +424,11 @@ impl RenderSettings {
     }
     /// Comp time of output frame `i`.
     pub fn frame_time(&self, comp: &Comp, i: u64) -> Tick {
-        self.rate(comp).tick_of(self.first_frame(comp) + i as i64)
+        let t = self.rate(comp).tick_of(self.first_frame(comp) + i as i64);
+        // A short span can fit between two output frames. The one frame promised by
+        // frame_count then shows the start of the span, even at the end of the comp.
+        let (start, end) = self.span(comp);
+        if i == 0 && t >= end { start } else { t }
     }
     pub fn output_size(&self, comp: &Comp) -> (u32, u32) {
         let s = self.resolution.clamp(0.01, 4.0);

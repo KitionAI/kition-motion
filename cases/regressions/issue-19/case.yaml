@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-19
+feature: motion.file.projects
+intent: >-
+  When a Gradient Ramp cannot be written to JSON or dotLottie, motion_export
+  includes the skipped effect in the tool summary and the structured note.
+  A PNG export of the same project does not report a Lottie warning.
+layer: gate
+tags: [headless]
+source:
+  kind: synthetic
+  from: bindings/headless/tests/export.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion, test: export, filter: motion_export_reports_skipped_lottie_effects }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

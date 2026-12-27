@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-background-property-time
+feature: motion.camera.lights
+intent: >-
+  Preserve animated material and global light keys at the active viewer's time.
+  Edits and new puppet pins use the addressed composition's playhead. Explicit
+  ticks and frames still take precedence and fractional ticks are refused.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_clock_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-explicit-keyframe-paste
+feature: motion.edit.history
+intent: >-
+  Paste and Paste Reversed Keyframes resolve the requested property path separately
+  on every layer. A missing path or a property id from another layer must never
+  redirect the paste to the selection or the copied property.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: explicit_keyframe_paste_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

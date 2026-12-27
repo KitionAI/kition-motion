@@ -44,6 +44,27 @@
   layer parented in a composition that is not open is placed by that composition's current time, not the open one's.
 - A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
   their old direction and length, so the layer left its way between two keys.
+- Deleting a parent layer's source in the Project panel keeps its children in place, just as deleting the layer in the
+  Timeline does. The children used to jump to their parent-relative coordinates. When a rotated or skewed
+  parent would leave a child with movement lost between its separate Position keys, Delete and Cut now stop and
+  name the child. A refused layer cut leaves the clipboard alone.
+- Moving or trimming a layer to the current time, stretching it around the current frame and freezing that frame
+  now use the playhead of the named composition. Composition and layer markers, animated text, transforms,
+  anchor points and masks use that frame too, leaving keys at the active viewer’s time alone. Parenting to a moving layer
+  keeps the child in place at the named composition’s current frame. Setting the work area start or end
+  at the playhead and choosing a poster frame also use that composition’s time.
+  Pasting keys, changing camera, light or material settings and adding Puppet pins use the
+  target playhead too. Saving or queuing a PNG frame, cropping to animated layer bounds and
+  protecting an intro or outro use the same time.
+- Slip Edit on a reversed layer can reach the first and last source frames without slipping past either one.
+  A reversed layer using the whole source could move by a frame even when asked to slip by zero frames.
+- Nested markers on a time-remapped layer follow the first frame that reaches them, including during
+  backward playback. Earlier markers used to pile up at the In point on trimmed or frozen layers.
+  Changing the composition frame rate keeps markers on the first visible frame and the last partial frame.
+- Trim Comp to Work Area keeps layers outside the work area hidden and at their original length. Their out point
+  could land before their in point, leaving them invisible even when moved back into the composition.
+- At a lower output frame rate, a short Render Queue range could export a blank frame or show the next shot.
+  The frame and both fields now stay inside the selected range, including with 3:2 pulldown.
 - An export that shows or plays footage which is missing or cannot be decoded fails with the file's name. The movie was
   written without the picture or the sound, and the export reported success.
 - An export that fails or is stopped takes away the files it wrote, and leaves one that something else has changed since.
@@ -51,10 +72,20 @@
 - A composition too large to hold in memory opens and previews at a coarser scale, and an export that cannot be held is
   refused before it starts, with its size; its sound alone (WAV, AIFF) still exports. The first frame ended the editor.
 - Cut with only a property selected leaves its layer, and says how to cut the layer. The whole layer went.
+- Pasting a selected effect parameter now transfers its value, keyframes, expression or property link to the matching
+  effect on another layer, even when that layer has other effects above it. Pasting keys to a named property looks
+  it up on each destination layer and leaves unrelated properties alone if the target is missing.
 - Pre-composing keeps the place of layers that are parted from their parent. It is refused, with the layers' names, when
   it would part a layer from its track matte, or when the parent turns or skews a layer whose separate Position
   dimensions have keys at different times, for its movement would be lost.
+- An adjustment layer's track matte now limits where its effects change the picture underneath. The whole adjustment
+  area used to change even outside the matte.
 - A layer that gets a parent with non-square pixels, or loses one, keeps its place and its width.
+- Duplicating a composition in the Project panel keeps its Controls connected to the copied layers, including linked
+  properties and media slots. Nested compositions keep their instance overrides when copying the composition or
+  duplicating, pasting or splitting a layer in the timeline.
+- Converting a marker respects Lock Markers on the source and every destination. If one of the selected layers
+  has its markers locked, the composition marker stays in place and no layer receives a copy.
 - Collect Files keeps the frames of an image sequence in a folder of their own with their names, takes the files of
   proxies and those that effects link, and names each file it cannot read. Frames were numbered anew and got mixed up.
 - Collect Files writes over nothing in the folder it collects into: a file whose name is taken gets a number.
@@ -63,13 +94,22 @@
   than what others have changed since is refused with that reason. It took their changes back too.
 - The person's Undo leaves the keyframes an agent wrote, and the agent's undo takes back those alone.
 - Keyframes an agent writes back as it read them keep roving, their colour label and the depth of their tangents.
+- Separate Dimensions keeps the speed of each Position axis at an eased key. After a Hold, a layer moving
+  straight down could jump sideways off the composition.
 - A `width` or `height` out of range is refused with the range. It was cut to the range, or wrapped around.
 - `comp` given by a name that several compositions have is refused with their ids. The first of them was taken.
+- A nested composition that preserves its frame rate stops at its exact end, even when a frame rate change
+  leaves part of a frame. Extending the layer or remapping to the end could show an extra frame.
 - A GIF of a composition faster than 50 frames a second lasts as long as the composition.
+- Enabling Time Remap keeps a reversed layer at its original speed. Freeze on Last Frame holds the final frame over
+  the extension and lets the rest of the layer play backwards. It also keeps earlier Time Remap keys and
+  an existing Freeze Frame on a layer playing forwards.
 - A file larger than 1 GB is refused at import with its size, and a refused file is not kept in memory. Footage a project
   has already is read whatever its size.
 - Footage whose file is there and cannot be read is named with the reason when the project opens and by `motion_check`.
 - Purging memory lets go of the files of footage the project no longer has, but for what is being rendered.
+- Paste names the layer it cannot add if its source has been deleted or a composition would contain itself,
+  even through another composition. It used to add the layers with broken links.
 - A comment written while the file is being saved stays unsaved until the next save.
 - An agent's `layer.set` with `start` and `duration` puts the layer where it says. A start past the layer's
   old end was held one frame before that end, and the layer was cut short.
@@ -100,6 +140,24 @@
 - Text being typed in an expression's field stays when the expression changes meanwhile. A function chosen
   from the menu just after a commit could go into the text before it. What you type right after letting a
   pick-whip go stays too, beside the reference; the reference's text could replace it.
+- Time-Reverse Keyframes and Paste Reversed Keyframes now mirror an eased value curve
+  with custom velocities. A rotation could briefly turn the wrong way after reversal.
+  Pasting also keeps the easing when either layer plays backwards or at a different speed.
+- `motion_check` no longer reports that a solid covers a caption when the caption ends before
+  the solid's iris transition opens.
+- Exporting text as shapes to Lottie keeps the fill and stroke of each styled character
+  range. A multicolour title could come out entirely in the first letter's colour.
+- `motion_export` now tells the agent when a Lottie JSON or dotLottie file leaves
+  out an effect. The summary and the `note` field include the export warnings.
+- Layers copied with property links now follow the original when an effect or parameter name contains a slash,
+  such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
+- `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
+  through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
+- Scene Edit Detection checks whether each piece can be pre-composed before splitting a layer.
+  A refusal to lose separate Position keys could leave the layer cut and add undo steps.
+- Split Layer, Lift Work Area and Extract Work Area now keep the later pieces linked to the
+  corresponding parent and track matte, including layers that start at the split or inside or
+  after the work area. A layer cut together with its alpha matte could disappear after the cut.
 
 ## 0.2.2026122601
 

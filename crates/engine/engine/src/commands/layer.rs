@@ -818,6 +818,15 @@ fn uniform_parent_pose(m: kition_motion_geom::Mat4, orientation: [f64; 3]) -> Op
     Some(([x.to_degrees(), y.to_degrees(), z.to_degrees()], factor))
 }
 
+/// Children left behind when the layers in `gone` disappear, parted from their parents where they are. A Project
+/// deletion can affect several compositions, each parked at its own time.
+pub(super) fn orphan_fixes(s: &Session, cid: ItemId, gone: &[LayerId], cmd: &str) -> Result<Vec<ParentFix>> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    let ids: Vec<_> = comp.layers.iter().filter(|l| !gone.contains(&l.id) && l.parent.is_some_and(|p| gone.contains(&p))).map(|l| l.id).collect();
+    let instead = ", or part it from its parent first (`layer.setParent` with `compensate: false`), or delete it too";
+    parent_fixes(s, cid, &ids, None, s.time_of(cid), (cmd, instead))
+}
+
 /// A parent change retains 2D transforms and the world-space anchor of 3D AV layers. Position is
 /// re-expressed in the new parent's space (`None`: the composition), evaluated at comp time `time`.
 /// `cmd` is refused when a layer cannot keep its place, or its movement ([`ParentFix::loses`]);
@@ -1014,7 +1023,7 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn timing(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let op = str_p(p, "op").unwrap_or("set").to_string();
     // Layer times stay on frame boundaries of the comp (as is usual).
     let fr = s.project.comp(cid).ok_or(EngineError::NoComp)?.frame_rate;
@@ -1079,7 +1088,7 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         (None, Some(d)) => fr.snap_nearest(d),
         _ => return Err(bad("layer.slip", "`delta` (ticks) or `frames` required")),
     };
-    // Allowed shift per layer: the source span [lo, hi] in comp time must keep covering in..out.
+    // The source must keep covering every comp frame in [in, out).
     let mut shifts: Vec<(LayerId, Tick)> = Vec::new();
     for l in comp.layers.iter().filter(|l| ids.contains(&l.id)) {
         if l.props.get("timeRemap").is_some() {
@@ -1097,7 +1106,15 @@ fn slip(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let Some(dur) = dur else { continue };
         let (a, b) = (l.comp_time(Tick::ZERO), l.comp_time(dur));
-        let (lo, hi) = (a.min(b), a.max(b));
+        // Source time runs from zero (included) to duration (excluded). Reversing
+        // maps that range to (b, a]. Use the first comp frame after each boundary
+        // to express it as [lo, hi), even when stretch puts b between frames.
+        let (lo, hi) = if l.stretch < 0.0 {
+            let after = |t| fr.tick_of(fr.frame_at(t) + 1);
+            (after(b), after(a))
+        } else {
+            (a, b)
+        };
         let (min_d, max_d) = (l.out_point - hi, l.in_point - lo);
         if min_d > max_d {
             continue;
@@ -1202,6 +1219,27 @@ pub(crate) fn mattes_together(comp: &kition_motion_project::Comp, ids: &[LayerId
     ))
 }
 
+/// Layers on either side of the move keep their place when parted from their parents.
+/// Scene Edit Detection moves each piece separately, so check the parent's transform
+/// at the start of every piece before allowing the split.
+pub(super) fn precompose_parents(s: &Session, cid: ItemId, ids: &[LayerId], cuts: &[Tick], c: &str) -> Result<(Vec<LayerId>, Vec<ParentFix>)> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
+    let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
+    let mut orphans = Vec::new();
+    let mut fixes = Vec::new();
+    for l in comp.layers.iter().filter(parted) {
+        // (Under a parent that moves, where they are when they first show.)
+        let at = |time| parent_fixes(s, cid, &[l.id], None, time, (c, ", or move the layer and its parent together"));
+        let first = at(l.in_point.max(Tick::ZERO))?;
+        for &cut in cuts.iter().filter(|_| ids.contains(&l.id)) {
+            at(cut)?;
+        }
+        orphans.push(l.id);
+        fixes.extend(first);
+    }
+    Ok((orphans, fixes))
+}
+
 /// Layer ▸ Pre-compose. `mode: move` (default; "Move all attributes into the new composition")
 /// nests the selected layers as they are; `mode: leave` ("Leave all attributes in", one footage,
 /// solid or precomp layer) nests only the layer's source, sized to it, and keeps the layer's
@@ -1252,13 +1290,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         return Ok(json!({"comp": new.0.0, "layer": new.1.0}));
     }
     mattes_together(&comp, &ids, c)?;
-    // Layers parted from their parent, on either side, stay where they are (under a parent that
-    // moves, where they are when they first show).
-    let parted = |l: &&Layer| l.parent.is_some_and(|parent| ids.contains(&l.id) != ids.contains(&parent));
-    let orphans: Vec<LayerId> = comp.layers.iter().filter(parted).map(|l| l.id).collect();
-    let together = ", or move the layer and its parent together";
-    let first_shown = |l: &Layer| parent_fixes(s, cid, &[l.id], None, l.in_point.max(Tick::ZERO), (c, together));
-    let fixes: Vec<ParentFix> = comp.layers.iter().filter(parted).map(first_shown).collect::<Result<Vec<_>>>()?.into_iter().flatten().collect();
+    let (orphans, fixes) = precompose_parents(s, cid, &ids, &[], c)?;
     let unparent = |l: &mut Layer| {
         if orphans.contains(&l.id) {
             l.parent = None;
@@ -1453,7 +1485,7 @@ fn set_text(s: &mut Session, p: &Value) -> Result<Value> {
         s.prefs.push_recent_font(f);
         s.save_prefs();
     }
-    let t = s.time();
+    let t = s.time_of(cid);
     let default = super::text_edit::default_text_name(s);
     // Character attributes with only a caret (no selected text) set the insertion style.
     if let Some(r) = range.clone().filter(|r| r.is_empty() && str_p(p, "text").is_none())
@@ -1571,7 +1603,7 @@ fn transform_op(s: &mut Session, p: &Value) -> Result<Value> {
     let ids = unlocked(s, cid, ids, "layer.transform")?;
     let op = str_p(p, "op").unwrap_or("reset").to_string();
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?.clone();
-    let t = s.time();
+    let t = s.time_of(cid);
     let sizes: Vec<(LayerId, (u32, u32))> =
         comp.layers.iter().filter(|l| ids.contains(&l.id)).map(|l| (l.id, kition_motion_render::source_size(&s.project, l))).collect();
     s.edit("Transform", None, |proj, _| {

@@ -88,20 +88,16 @@ pub(crate) fn under(session: &Session, command: &str, params: &Value) -> Result<
         }
         if let Some(comp) = item.as_comp() {
             answer.premises.push(fields(json!(item.id.0), &["~layerMembers"]));
-            let users: Vec<LayerId> =
-                comp.layers.iter().filter(|layer| layer.source.item().is_some_and(|id| doomed.contains(&id))).map(|layer| layer.id).collect();
-            let going: HashSet<LayerId> = users.iter().copied().collect();
-            let mut seen = HashSet::new();
+            let gone: HashSet<_> = comp.layers.iter().filter(|l| l.source.item().is_some_and(|id| doomed.contains(&id))).map(|l| l.id).collect();
             for layer in &comp.layers {
-                if doomed.contains(&item.id) || going.contains(&layer.id) {
+                if doomed.contains(&item.id) || gone.contains(&layer.id) {
                     answer.premises.push(Premise::on(json!(layer.id.0)));
-                    continue;
-                }
-                answer.premises.push(fields(json!(layer.id.0), &["attrs.source", "sourceItem", "parent", "matte", "matteLayer"]));
-                // One whose parent goes is moved to stay in place, by what is above that parent too.
-                if let Some(parent) = layer.parent.filter(|parent| !raw && going.contains(parent)) {
-                    answer.premises.push(Premise::on(json!(layer.id.0)).positions(Vec::<String>::new()));
-                    crate::rest_inputs::ancestors(comp, parent, &users, &mut seen, &mut answer);
+                } else {
+                    answer.premises.push(fields(json!(layer.id.0), &["attrs.source", "sourceItem", "parent", "matte", "matteLayer"]));
+                    // Project panel deletion re-expresses the child through the old parent chain.
+                    if !raw && layer.parent.is_some_and(|id| gone.contains(&id)) {
+                        crate::rest_geometry::matrix(session, item.id, comp, layer.id, &mut answer);
+                    }
                 }
             }
         }

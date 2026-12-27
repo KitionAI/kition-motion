@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-remapped-nested-markers
+feature: motion.markers.manage
+intent: >-
+  A time-remapped precomp shows a nested marker at the first frame that
+  reaches its source time, in either direction. Trimming or freezing the
+  layer must not bring earlier markers back at the In point.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_markers.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: remapped_nested_markers_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

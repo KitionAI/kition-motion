@@ -1,7 +1,7 @@
 //! Separate Dimensions and the property pick-whip (the usual reference expressions).
 
-use kition_media_time::{TICKS_PER_SECOND, Tick};
-use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV};
+use kition_media_time::Tick;
+use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV, side_ease, spatial_handles};
 use kition_motion_project::{Comp, Layer, Node, ParamUi, Property, Uid};
 use serde_json::{Value, json};
 
@@ -14,23 +14,33 @@ const AXES: [(&str, &str); 3] = [("positionX", "X Position"), ("positionY", "Y P
 /// Per-dimension scalar keys from a (spatial) position key list: same times and interpolation;
 /// Bezier sides get the per-dimension velocity the combined property had at the key.
 fn split_keys(keys: &[Keyframe], spatial: bool, d: usize) -> Vec<Keyframe> {
-    let h = Tick(TICKS_PER_SECOND / 2000);
     keys.iter()
-        .map(|k| {
+        .enumerate()
+        .map(|(i, k)| {
             let mut s = Keyframe::new(k.time, KV::Scalar(k.value.components().get(d).copied().unwrap_or(0.0)));
             s.in_interp = k.in_interp;
             s.out_interp = k.out_interp;
             s.auto_bezier = k.auto_bezier;
             s.continuous = k.continuous;
             s.roving = false;
-            let vel = |t: Tick| kition_motion_keyframe::velocity(keys, t, spatial).get(d).copied().unwrap_or(0.0);
+            // Project the speed on this side only. A difference across the key would
+            // include a held jump or movement on the other side of a corner.
+            let axis_ease = |out| {
+                let mut ease = side_ease(keys, i, d, spatial, out).unwrap_or(Ease::EASY);
+                if spatial && ease.speed != 0.0 {
+                    let (incoming, outgoing) = spatial_handles(keys, i);
+                    // The incoming handle points back towards the preceding key.
+                    let tangent = if out { outgoing } else { incoming.map(|v| -v) };
+                    let length = tangent[0].hypot(tangent[1]).hypot(tangent[2]);
+                    ease.speed *= if length > 0.0 { tangent[d] / length } else { 0.0 };
+                }
+                ease
+            };
             if k.in_interp == Interp::Bezier {
-                let inf = k.in_ease.first().map(|e| e.influence).unwrap_or(1.0 / 3.0);
-                s.in_ease = vec![Ease { speed: vel(k.time - h), influence: inf }];
+                s.in_ease = vec![axis_ease(false)];
             }
             if k.out_interp == Interp::Bezier {
-                let inf = k.out_ease.first().map(|e| e.influence).unwrap_or(1.0 / 3.0);
-                s.out_ease = vec![Ease { speed: vel(k.time + h), influence: inf }];
+                s.out_ease = vec![axis_ease(true)];
             }
             s
         })

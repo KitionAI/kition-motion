@@ -369,7 +369,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let fr = comp.frame_rate;
     let fd = fr.frame_duration();
-    let t = fr.snap_nearest(super::time_p(s, p, Some(comp), cmd)?);
+    let t = fr.snap_nearest(super::time_p(s, p, cid, cmd)?);
     let layer = comp.layer(lid).ok_or_else(|| bad(cmd, "no layer"))?;
     let lt = layer.layer_time(t);
     let size = kition_motion_render::effect_bounds(&s.project, comp, layer).0;

@@ -72,7 +72,7 @@ help.systemReport | declared-wider: part, time | over-declared | system, GPU and
 layer.sceneEditDetection | declared-wider: time | over-declared | detects cuts from the layer's frames (scene_detect.rs:81); the selection and comp only, no time
 prefs.reset | declared-wider: part, selection, time | over-declared | settings only (settings.rs:47)
 prefs.set | declared-wider: part, selection, time | over-declared | settings only (settings.rs:21)
-project.delete | declared-wider: part | over-declared | reads the Project panel's selection and the current time of a composition that loses a parent (project_items.rs:175), then prunes the editor state
+project.delete | declared-wider: part | over-declared | reads the Project panel's selection and each affected comp's time for unparenting, independent of the active comp (project_items.rs:delete)
 puppet.follow | declared-wider: time | over-declared | sets expressions on the pins (puppet.rs:549); the expression's time is render time, not the current time
 renderQueue.render | declared-wider: part, selection, time | over-declared | renders the queue's items from the project (render_queue.rs:671); no editor state
 roto.freeze | declared-wider: time | over-declared | freezes the Roto Brush propagation from its frame data (roto_cmds.rs:294); no time

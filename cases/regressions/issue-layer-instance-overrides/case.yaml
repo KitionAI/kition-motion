@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-layer-instance-overrides
+feature: motion.graphics.controls
+intent: >-
+  A nested composition keeps the values set on its instance when the layer is
+  duplicated, pasted into another composition or split. Reverting the copy
+  leaves the original instance and the source composition alone.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_controls.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: layer_instance_overrides_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

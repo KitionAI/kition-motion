@@ -15,6 +15,22 @@ fn has_key_clip(s: &Session) -> std::result::Result<(), String> {
     if s.state.key_clipboard.is_empty() { Err("no keyframes have been copied".into()) } else { Ok(()) }
 }
 
+/// A handle spans a fraction of the segment. Keep its height (`speed * duration * influence`)
+/// when converting between layer seconds and composition seconds.
+fn retime_handles(k: &mut Keyframe, spatial: bool, speed_ratio: f64) {
+    if !speed_ratio.is_finite() || speed_ratio == 0.0 {
+        return;
+    }
+    if speed_ratio < 0.0 {
+        k.reverse_sides(spatial);
+    }
+    if speed_ratio.abs() != 1.0 {
+        for ease in k.in_ease.iter_mut().chain(&mut k.out_ease) {
+            ease.speed *= speed_ratio.abs();
+        }
+    }
+}
+
 /// Copy the selected keyframes (Edit ▸ Copy with keys selected).
 fn copy(s: &mut Session, _: &Value) -> Result<Value> {
     let comp = s.active_comp().ok_or(EngineError::NoComp)?;
@@ -41,6 +57,7 @@ fn copy(s: &mut Session, _: &Value) -> Result<Value> {
         let mut keys: Vec<Keyframe> = pr.keys.iter().filter(|k| times.contains(&k.time)).cloned().collect();
         for k in &mut keys {
             k.time = l.comp_time(k.time) - earliest;
+            retime_handles(k, pr.spatial, l.stretch.recip());
         }
         clip.push(KeyClip { layer: lid, path, keys });
     }
@@ -55,24 +72,35 @@ fn compatible(a: &Property, b: &kition_motion_keyframe::Value) -> bool {
     a.value.kind_name() == b.kind_name() && a.value.components().len() == b.components().len()
 }
 
-/// Paste copied keyframes at the current time into the target layers' properties.
 fn paste(s: &mut Session, p: &Value) -> Result<Value> {
-    let clip = s.state.key_clipboard.clone();
+    paste_keys(s, p, false)
+}
+
+/// Paste copied keyframes at the current time into the target layers' properties.
+pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Value> {
+    let mut clip = s.state.key_clipboard.clone();
     if clip.is_empty() {
         return Err(bad("keyframe.paste", "no keyframes have been copied"));
     }
+    if reverse {
+        // All properties share a time span. Each target determines how to reverse its handles.
+        let span = clip.iter().flat_map(|c| c.keys.iter().map(|k| k.time)).max().unwrap_or(Tick::ZERO);
+        for c in &mut clip {
+            c.keys.reverse();
+            for k in &mut c.keys {
+                k.time = span - k.time;
+            }
+        }
+    }
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = time_p(s, p, Some(comp), "keyframe.paste")?;
+    let t = time_p(s, p, cid, "keyframe.paste")?;
     let (_, mut targets) = layers_p(s, p)?;
     if targets.is_empty() {
         targets = clip.iter().map(|c| c.layer).collect();
         targets.dedup();
     }
-    let explicit = p.get("prop").and_then(Value::as_u64).or_else(|| {
-        let path = str_p(p, "path")?;
-        comp.layer(*targets.first()?)?.props.prop(path).map(|pr| pr.uid)
-    });
+    let explicit = ["prop", "path"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()));
     // Keys copied from several layers, pasted onto as many layers: the first copied layer's keys
     // go to the first target and so on (else every target gets every copied property).
     let mut sources: Vec<LayerId> = clip.iter().map(|c| c.layer).collect();
@@ -87,20 +115,23 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
                 continue;
             }
             let Some(sample) = c.keys.first().map(|k| &k.value) else { continue };
-            let target = if clip.len() == 1 {
-                explicit
-                    .and_then(|u| l.props.find(u))
-                    .or_else(|| {
-                        s.state
-                            .selected_props
-                            .iter()
-                            .filter(|(sl, _)| sl == lid)
-                            .filter_map(|(_, u)| l.props.find(*u))
-                            .find(|pr| compatible(pr, sample))
-                    })
-                    .or_else(|| l.props.prop(&c.path))
+            let target = if clip.len() != 1 {
+                super::edit::clipboard_prop(&l.props, &c.path)
+            } else if explicit {
+                // The same path can have a different uid on every layer. A missing
+                // explicit target must never redirect the paste to a different property.
+                match p.get("prop").and_then(Value::as_u64) {
+                    Some(uid) => l.props.find(uid),
+                    None => str_p(p, "path").or_else(|| str_p(p, "prop")).and_then(|path| super::prop::find_prop(&l.props, path)),
+                }
             } else {
-                l.props.prop(&c.path)
+                s.state
+                    .selected_props
+                    .iter()
+                    .filter(|(sl, _)| sl == lid)
+                    .filter_map(|(_, u)| l.props.find(*u))
+                    .find(|pr| compatible(pr, sample))
+                    .or_else(|| super::edit::clipboard_prop(&l.props, &c.path))
             };
             if let Some(pr) = target.filter(|pr| compatible(pr, sample) && !pr.static_only) {
                 plan.push((*lid, pr.uid, ci));
@@ -116,10 +147,12 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         for (lid, uid, ci) in &plan {
             let Some(l) = comp.layer_mut(*lid) else { continue };
             let times: Vec<Tick> = clip[*ci].keys.iter().map(|k| l.layer_time(t + k.time)).collect();
+            let speed_ratio = if reverse { -l.stretch } else { l.stretch };
             let Some(pr) = l.props.find_mut(*uid) else { continue };
             for (k, lt) in clip[*ci].keys.iter().zip(times) {
                 let mut k = k.clone();
                 k.time = lt;
+                retime_handles(&mut k, pr.spatial, speed_ratio);
                 if let Some(v) = pr.value.coerce_json(&k.value.to_json()) {
                     k.value = v;
                 }
@@ -449,7 +482,7 @@ fn time_reverse(s: &mut Session, _: &Value) -> Result<Value> {
         for ((lid, uid), times) in groups {
             let Some(pr) = comp.layer_mut(lid).and_then(|l| l.props.find_mut(uid)) else { continue };
             let (mut picked, rest): (Vec<Keyframe>, Vec<Keyframe>) = pr.keys.drain(..).partition(|k| times.contains(&k.time));
-            kition_motion_keyframe::time_reverse(&mut picked);
+            kition_motion_keyframe::time_reverse(&mut picked, pr.spatial);
             new_sel.extend(picked.iter().map(|k| KeyRef { layer: lid, prop: uid, time: k.time }));
             pr.keys = rest;
             for k in picked {

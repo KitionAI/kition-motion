@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-background-key-times
+feature: motion.keys.properties
+intent: >-
+  Pasting keyframes or changing animated camera and light settings in another
+  composition uses that composition's playhead. Preserve keys at the active
+  viewer's time, the timing between pasted keys and explicit frame overrides.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_keys_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

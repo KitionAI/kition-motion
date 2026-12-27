@@ -60,7 +60,7 @@ fn stroke(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, "`points` is empty"));
     }
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = comp.frame_rate.snap_nearest(super::time_p(s, p, Some(comp), cmd)?);
+    let t = comp.frame_rate.snap_nearest(super::time_p(s, p, cid, cmd)?);
     let layer = comp.layer(lid).ok_or_else(|| bad(cmd, "no layer"))?;
     if layer.effects().is_none() || !layer.source.is_av() {
         return Err(bad(cmd, "Liquify works on footage, solid, text, shape and precomp layers"));

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-17
+feature: motion.agent.design
+intent: >-
+  A full-frame solid behind a closed iris does not hide a caption that ends before
+  the iris opens. The check still reports the same solid without the mask and when
+  the caption stays on screen after the iris has opened.
+layer: gate
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-motion/issues/17
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      test: design_check
+      filter: a_closed_iris_does_not_cover_text
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

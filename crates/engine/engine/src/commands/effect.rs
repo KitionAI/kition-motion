@@ -255,7 +255,7 @@ fn warning(s: &mut Session, p: &Value) -> Result<Value> {
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let layer = comp.layer(lid).ok_or(EngineError::NoComp)?;
     let g = layer.effects().and_then(|fx| fx.groups().find(|g| g.uid == uid)).ok_or_else(|| bad(cmd, "no such effect"))?;
-    let t = super::time_p(s, p, Some(comp), cmd)?;
+    let t = super::time_p(s, p, cid, cmd)?;
     let ctx = kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time: t, expr: s.expr.as_deref(), footage: None };
     Ok(json!({"effect": uid, "warning": kition_motion_effects::warning(g, &mut |pr| ctx.value(layer, pr))}))
 }
@@ -279,7 +279,7 @@ fn pick_color(s: &mut Session, p: &Value) -> Result<Value> {
     }
     .filter(|pr| pr.ui == kition_motion_project::ParamUi::Color)
     .ok_or_else(|| bad(cmd, "not a colour parameter of this effect"))?;
-    let t = super::time_p(s, p, Some(comp), cmd)?;
+    let t = super::time_p(s, p, cid, cmd)?;
     let ctx = kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time: t, expr: s.expr.as_deref(), footage: None };
     let mut r = kition_motion_render::Renderer::new(&s.project, &*s.footage, kition_motion_render::RenderOpts::default());
     r.expr = s.expr.as_deref();

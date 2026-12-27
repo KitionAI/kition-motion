@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-background-comp-playhead
+feature: motion.comp.settings
+intent: >-
+  With another viewer active, setting the start or inclusive last frame of a
+  work area or choosing a poster frame uses the addressed composition's
+  stored playhead. Explicit work area bounds still take precedence.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/independent_explicit_time.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: independent_explicit_time, filter: background_comp_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

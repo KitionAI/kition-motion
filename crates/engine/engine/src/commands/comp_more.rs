@@ -44,7 +44,7 @@ fn crop_to_roi(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn crop_to_layers(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let ctx = kition_motion_render::EvalCtx::new(&s.project, cid, comp, t);
     let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
@@ -82,7 +82,7 @@ fn queue_frame(s: &mut Session, p: &Value) -> Result<Value> {
     use kition_motion_project::render_queue::{RenderQueueItem, TimeSpan};
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or_else(|| s.time_of(cid));
     let mut it = RenderQueueItem::new(0, cid);
     it.settings = s.project.render_presets.default_render_settings(PresetSlot::Still);
     it.settings.time_span = TimeSpan::Custom { start: t, end: t + comp.frame_duration() };
@@ -109,7 +109,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_p(p, "path").ok_or_else(|| bad("comp.saveFrameAs", "missing `path` (.png)"))?.to_string();
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or(s.time());
+    let t = super::tick_p(p, "time", "comp.saveFrameAs")?.unwrap_or_else(|| s.time_of(cid));
     let scale = f_p(p, "scale").unwrap_or(1.0).clamp(0.01, 4.0);
     let bg = comp.background;
     let side = |n: u32| (f64::from(n) * scale).round() as u32;
@@ -127,7 +127,7 @@ fn save_frame(s: &mut Session, p: &Value) -> Result<Value> {
 fn responsive_time(s: &mut Session, p: &Value) -> Result<Value> {
     let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let (start, end, comment) = match str_p(p, "op").unwrap_or("workArea") {
         "intro" => (Tick::ZERO, t, "Intro"),
         "outro" => (t, comp.duration, "Outro"),

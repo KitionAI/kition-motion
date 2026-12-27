@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-marker-convert-lock
+feature: motion.markers.manage
+intent: >-
+  Converting a marker cannot remove it from a locked source or move it
+  onto a layer with locked markers. A mixed selection leaves the original
+  marker and all targets untouched until every target can receive it.
+layer: gate
+source: { kind: synthetic, from: crates/engine/engine/src/tests_markers.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: marker_convert_lock_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

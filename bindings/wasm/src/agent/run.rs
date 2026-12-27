@@ -32,6 +32,8 @@ pub enum Answer {
     Recipe(&'static str),
     /// The first step's answer's `key`, as a typed id of `kind`.
     Made(&'static str, Kind),
+    /// Composition settings, with the targeted composition's exact frame rate.
+    CompSettings(ItemId),
     /// `layer.precompose`: the new composition and its layer.
     Precomposed,
     /// `edit.duplicate`: the copies.
@@ -1023,13 +1025,16 @@ pub fn plan(project: &Project, command: &str, params: &Value) -> Result<Plan, St
             comp_members(&given, &mut engine)?;
             let mut steps = Vec::new();
             // The composition's own members, unless only the project's depth is given.
-            if engine.len() > 1 || depth.is_none() {
+            let answer = if engine.len() > 1 || depth.is_none() {
                 steps.push(step("comp.settings", Value::Object(engine)));
-            }
+                Answer::CompSettings(cid)
+            } else {
+                Answer::Done
+            };
             if let Some(depth) = depth {
                 steps.push(step("file.projectSettings", json!({ "bitDepth": depth })));
             }
-            Ok(Plan::Steps { comp: Some(cid), steps, answer: Answer::Done })
+            Ok(Plan::Steps { comp: Some(cid), steps, answer })
         }
         "layer.add" => layer_add(project, params),
         "layer.set" => layer_set(project, params),
