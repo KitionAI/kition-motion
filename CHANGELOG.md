@@ -106,6 +106,8 @@
   out an effect. The summary and the `note` field include the export warnings.
 - Layers copied with property links now follow the original when an effect or parameter name contains a slash,
   such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
+- `comp.settings` now returns the saved duration in seconds and the exact frame rate as a fraction
+  through `motion_run`. Both values can be used again as they appear in `motion_inspect`.
 
 ## 0.2.2026122601
 

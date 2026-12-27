@@ -731,13 +731,16 @@ pub static KEPT: &[Kept] = &[
 ];
 
 /// What an offered command answers, where it holds times (ticks, which Kition writes as seconds):
-/// a property's keys.
+/// a composition's duration and a property's keys.
 pub fn output(command: &str) -> Option<Value> {
     let keys = json!({
         "type": "array",
         "items": { "type": "object", "properties": { "time": seconds("When"), "value": {}, "easing": {}, "inTangent": {}, "outTangent": {} } }
     });
     match command {
+        "comp.settings" => Some(json!({ "type": "object", "properties": {
+            "width": {}, "height": {}, "duration": duration("The composition's length"), "frameRate": frame_rate()
+        } })),
         "prop.set" => Some(json!({ "type": "object", "properties": { "keys": keys } })),
         "prop.get" => Some(
             json!({ "type": "object", "properties": { "id": {}, "property": {}, "name": {}, "kind": {}, "value": {}, "keys": keys, "expression": {} } }),
