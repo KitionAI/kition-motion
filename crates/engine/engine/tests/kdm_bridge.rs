@@ -695,6 +695,34 @@ fn a_history_jump_to_another_branch_is_refused_while_edited_live() {
     assert!(holds(&s) && s.undo() && holds(&s));
 }
 
+/// Every Undo takes one step of the history in a project edited live, also where an agent has deleted
+/// the layer the last one was on: that one has nothing left to change, and the drag under it, which an
+/// agent's edits parted for the KDM state, is the next Undo's whole.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn an_undo_with_nothing_left_to_change_takes_no_step_below_while_edited_live() {
+    let mut s = new_session();
+    let agent = Origin::agent("test");
+    let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    let rotation =
+        |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+    s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+    for to in [1, 2] {
+        s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        s.execute_as("layer.rename", json!({"layer": green, "name": format!("Agent {to}")}), &agent).unwrap();
+    }
+    s.execute("layer.rename", json!({"layer": blue, "name": "Gone"})).unwrap();
+    s.execute_as("edit.delete", json!({"layers": [blue]}), &agent).unwrap();
+    let steps = s.history.undo.len();
+    for (taken, turned, name) in [(1, 2.0, "Mine"), (2, 0.0, "Mine"), (3, 0.0, "Red")] {
+        assert!(s.undo());
+        assert_eq!((rotation(&s), names(&s)), (turned, [name, "Agent 2"].map(String::from).to_vec()), "Undo {taken}");
+        assert_eq!(s.history.undo.len(), steps - taken);
+        assert!(holds(&s));
+    }
+}
+
 /// A way back that is refused half way says how much of it was taken.
 // regressions/issue-history-jump-past-others
 #[test]
