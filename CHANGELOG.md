@@ -70,6 +70,8 @@
   range. A multicolour title could come out entirely in the first letter's colour.
 - `motion_export` now tells the agent when a Lottie JSON or dotLottie file leaves
   out an effect. The summary and the `note` field include the export warnings.
+- Layers copied with property links now follow the original when an effect or parameter name contains a slash,
+  such as Shadow/Highlight or Screen Shrink/Grow. Both absolute and relative links work.
 
 ## 0.2.2026122601
 
