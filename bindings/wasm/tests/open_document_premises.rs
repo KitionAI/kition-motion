@@ -40,7 +40,8 @@ fn motion() -> (MotionDocument, Vec<(&'static str, Value)>) {
     let on_layer = agent(&mut doc, "marker.add", json!({ "id": red, "start": SECOND }))["id"].clone();
     let keys = json!([{ "time": 0, "value": 0 }, { "time": SECOND, "value": 1 }]);
     agent(&mut doc, "prop.set", json!({ "id": red, "property": "transform/opacity", "keys": keys }));
-    let thread = agent(&mut doc, "comment.add", json!({ "anchor": { "ids": [red], "page": comp }, "body": "Look" }));
+    let thread = agent(&mut doc, "comment.add", json!({ "anchor": { "ids": [red], "page": comp }, "body": "Look" }))["id"].clone();
+    let comment = agent(&mut doc, "comment.list", json!({}))["threads"][0]["comments"][0]["id"].clone();
     let calls = vec![
         ("comp.new", json!({ "name": "Next", "duration": 4 * SECOND })),
         ("comp.settings", json!({ "id": comp, "name": "Main", "duration": 5 * SECOND })),
@@ -91,11 +92,11 @@ fn motion() -> (MotionDocument, Vec<(&'static str, Value)>) {
         ("text.presets", json!({})),
         ("keyframe.easePresets", json!({})),
         ("comment.add", json!({ "anchor": { "ids": [blue], "page": comp }, "body": "And this" })),
-        ("comment.reply", json!({ "id": thread["thread"], "body": "Yes" })),
-        ("comment.edit", json!({ "id": thread["thread"], "comment": thread["comment"], "body": "See" })),
-        ("comment.resolve", json!({ "id": thread["thread"] })),
-        ("comment.move", json!({ "id": thread["thread"], "anchor": { "ids": [blue], "page": comp } })),
-        ("comment.delete", json!({ "id": thread["thread"] })),
+        ("comment.reply", json!({ "id": thread, "body": "Yes" })),
+        ("comment.edit", json!({ "id": comment, "body": "See" })),
+        ("comment.resolve", json!({ "id": thread })),
+        ("comment.move", json!({ "id": thread, "anchor": { "ids": [blue], "page": comp } })),
+        ("comment.delete", json!({ "id": thread })),
         ("comment.list", json!({ "comp": comp })),
         ("edit.undo", json!({})),
         ("edit.redo", json!({})),

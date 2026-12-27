@@ -42,10 +42,11 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
         "comment.add",
         json!({ "anchor": { "ids": [layer], "time": kition_media_time::Tick::from_seconds_f64(1.5).0, "label": "Red · 0:00:01:15" }, "body": "Too bright?", "author": "ann", "name": "Ann" }),
     );
-    let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    let thread = added["id"].as_str().unwrap().to_owned();
     let listed = threads(&mut doc);
     assert_eq!(listed.len(), 1);
     let shown = &listed[0];
+    let first = shown["comments"][0]["id"].clone();
     assert_eq!(
         (shown["comp"].as_u64(), shown["layer"].as_u64(), shown["time"].as_i64()),
         (Some(comp), Some(layer), Some(381_024_000_000)),
@@ -69,10 +70,10 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     assert_eq!(threads(&mut doc)[1]["at"], json!([10.0, 20.0]));
     run(&mut doc, "comment.add", json!({ "anchor": { "ids": [object], "point": [5, 5] }, "body": "Corner", "author": "ann" }));
     let reply = run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Yes", "author": "bob" }));
-    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Much too bright", "author": "ann" }));
-    let refused = doc.execute("comment.edit", json!({ "id": thread, "comment": reply["comment"], "body": "No", "author": "ann" })).unwrap_err();
+    run(&mut doc, "comment.edit", json!({ "id": first, "body": "Much too bright", "author": "ann" }));
+    let refused = doc.execute("comment.edit", json!({ "id": reply["id"], "body": "No", "author": "ann" })).unwrap_err();
     assert!(refused.contains("only its author"), "{refused}");
-    run(&mut doc, "comment.resolve", json!({ "id": point["thread"] }));
+    run(&mut doc, "comment.resolve", json!({ "id": point["id"] }));
     let listed = threads(&mut doc);
     assert_eq!(listed[0]["comments"].as_array().unwrap().len(), 2);
     assert_eq!(listed[0]["comments"][0]["body"], "Much too bright");
@@ -83,10 +84,10 @@ fn threads_on_layers_and_points_are_written_listed_and_followed() {
     run(
         &mut doc,
         "comment.move",
-        json!({ "id": point["thread"], "anchor": { "page": comp, "point": [30, 30], "time": kition_media_time::Tick::from_seconds_f64(2.0).0 } }),
+        json!({ "id": point["id"], "anchor": { "page": comp, "point": [30, 30], "time": kition_media_time::Tick::from_seconds_f64(2.0).0 } }),
     );
     assert_eq!(threads(&mut doc)[1]["time"], json!(508_032_000_000_i64));
-    run(&mut doc, "comment.delete", json!({ "id": point["thread"] }));
+    run(&mut doc, "comment.delete", json!({ "id": point["id"] }));
     assert_eq!(threads(&mut doc).len(), 2);
     run(&mut doc, "edit.delete", json!({ "layers": [layer] }));
     assert!(threads(&mut doc).iter().all(|thread| thread["orphaned"] == true));
@@ -130,7 +131,7 @@ fn a_comment_is_never_what_undo_takes_back() {
     // A comment between two steps of a person's edits leaves those steps as they were.
     let (mut doc, _, layer) = project();
     run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.1 }));
-    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "One" }))["thread"].clone();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "One" }))["id"].clone();
     run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Two" }));
     run(&mut doc, "comment.resolve", json!({ "id": thread }));
     run(&mut doc, "prop.set", json!({ "layer": layer, "path": "transform/opacity", "value": 0.2 }));
@@ -151,7 +152,7 @@ fn a_comment_is_written_as_its_caller() {
     doc.execute_as("comment.add", json!({ "anchor": { "ids": [layer] }, "body": "From the agent" }), &agent).unwrap();
     assert_eq!(threads(&mut doc)[0]["comments"][0]["author"], "agent:reviewer");
     let refused = doc.execute_as("comment.add", json!({ "anchor": { "ids": [layer] }, "body": "x", "author": "ann" }), &agent).unwrap_err();
-    assert!(refused.contains("written as its caller"), "{refused}");
+    assert!(refused.contains("not yours to give"), "{refused}");
     assert!(!doc.can_undo() || doc.undo().unwrap().0, "the agent's comment is no undo step of anyone's");
     assert_eq!(threads(&mut doc).len(), 1);
 }
@@ -284,26 +285,26 @@ fn a_step_the_editor_runs_writes_the_persons_name_and_an_agent_its_own() {
 fn ids_are_thread_and_comment_kdm_object_ids_and_only_those_forms_are_taken() {
     let (mut doc, _, layer) = project();
     let added = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Here", "author": "ann" }));
-    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
-    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{added}");
+    let thread = added["id"].as_str().unwrap().to_owned();
     let listed = threads(&mut doc);
     assert_eq!(listed[0]["id"], thread.as_str());
-    assert_eq!(listed[0]["comments"][0]["id"], comment.as_str());
+    let comment = listed[0]["comments"][0]["id"].as_str().unwrap().to_owned();
+    assert!(thread.starts_with("thread:") && comment.starts_with("comment:"), "{listed:?}");
     // The bare KDM object id, or a comment's id where the thread's is asked, is refused.
     let bare = thread.trim_start_matches("thread:");
     assert!(doc.execute("comment.reply", json!({ "id": bare, "body": "x" })).is_err(), "a bare id is no thread's id");
     assert!(doc.execute("comment.reply", json!({ "id": comment, "body": "x" })).is_err(), "a comment's id is no thread's id");
     let bare_comment = comment.trim_start_matches("comment:");
-    assert!(
-        doc.execute("comment.edit", json!({ "id": thread, "comment": bare_comment, "body": "x", "author": "ann" })).is_err(),
-        "a bare id is no comment's id"
-    );
-    let edited = run(&mut doc, "comment.edit", json!({ "id": thread, "comment": comment, "body": "There", "author": "ann" }));
-    assert_eq!(edited, json!({ "thread": thread, "comment": comment }));
-    // What an agent's edit rests on names the KDM objects themselves.
-    let under = doc.under("comment.edit", &json!({ "id": thread, "comment": comment, "body": "x" })).unwrap().unwrap();
+    assert!(doc.execute("comment.edit", json!({ "id": bare_comment, "body": "x", "author": "ann" })).is_err(), "a bare id is no comment's id");
+    assert!(doc.execute("comment.edit", json!({ "id": thread, "body": "x", "author": "ann" })).is_err(), "a thread's id is no comment's id");
+    let edited = run(&mut doc, "comment.edit", json!({ "id": comment, "body": "There", "author": "ann" }));
+    assert_eq!(edited, json!({}));
+    assert_eq!(threads(&mut doc)[0]["comments"][0]["body"], "There");
+    // What an agent's edit rests on names the comment.
+    let params = json!({ "id": comment, "body": "x" });
+    let under = kition_kit::comments::with_premise("comment.edit", &params, doc.under("comment.edit", &params).unwrap()).unwrap();
     let named: Vec<Value> = under.premises.iter().map(|premise| premise.id.clone()).collect();
-    assert_eq!(named, vec![json!(bare), json!(bare_comment)]);
+    assert_eq!(named, vec![json!(comment)]);
 }
 
 /// Writing a file takes a moment: the host counts the document as saved only when its revision is
@@ -315,7 +316,7 @@ fn a_comment_written_while_the_file_is_saved_stays_unsaved() {
     assert!(!doc.dirty());
     doc.save(None).unwrap();
     let taken = doc.revision();
-    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Too bright?" }))["thread"].clone();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [layer] }, "body": "Too bright?" }))["id"].clone();
     assert!(doc.dirty());
     let first = doc.revision();
     assert_ne!(first, taken);
