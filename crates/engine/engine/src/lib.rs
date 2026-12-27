@@ -984,10 +984,10 @@ impl Session {
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
     /// project becomes what the KDM state holds then (a merged draft's or an imported file's
     /// changes made since kept); see [`kdm_bridge`]. False (nothing changes) when there is no step,
-    /// or it is refused ([`Session::step_refused`]).
+    /// or it is refused ([`Session::history_step`] says why).
     pub fn undo(&mut self) -> bool {
         if self.bridge.live {
-            return self.live_history_step(true);
+            return self.live_history_step(true).unwrap_or(false);
         }
         // A change not replicated yet (made outside any command) is the top step's: written
         // into it first (here), so it undoes (and redoes) with it.
@@ -1026,7 +1026,7 @@ impl Session {
 
     pub fn redo(&mut self) -> bool {
         if self.bridge.live {
-            return self.live_history_step(false);
+            return self.live_history_step(false).unwrap_or(false);
         }
         if self.history.redo.is_empty() || self.step_refused(false).is_some() {
             return false;

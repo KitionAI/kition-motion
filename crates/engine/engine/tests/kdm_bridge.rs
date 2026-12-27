@@ -1294,6 +1294,77 @@ fn a_refused_write_keeps_the_documents_id_threads_and_entries() {
     assert!(places(&s).is_empty());
 }
 
+/// A drag of two parts whose first the KDM state can't take back, for what a host changed since: the Undo
+/// says so and takes neither. It took the second back, and the whole step off the history, without a word.
+// regressions/issue-undo-refused-half-way
+#[test]
+fn an_undo_refused_half_way_changes_nothing_while_edited_live() {
+    use kition_motion_project::{Layer, Node, PropGroup};
+    // `inner` in a hundred and fifty groups, one in the other: half as many again are too many.
+    let nested = |from: u64, inner: PropGroup| {
+        (from..from + 150).fold(inner, |inner, uid| PropGroup { children: vec![Node::Group(inner)], ..PropGroup::new(uid, "group", "Group") })
+    };
+    const PLACE: u64 = 8_000_000;
+    let person = kition_motion_engine::kdm_bridge::local_person();
+    let (agent, host) = (Origin::agent("test"), Origin::system("sync"));
+    let mut s = new_session();
+    let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+    let on_red = |s: &mut Session, by: &Origin, merge: Option<&str>, change: &dyn Fn(&mut Layer)| {
+        let edit = |s: &mut Session| {
+            s.edit("Drag", merge, |p, _| {
+                let comp = *p.comps().next().unwrap().0;
+                change(p.comp_mut(comp).unwrap().layer_mut(LayerId(red)).unwrap());
+                Ok(())
+            })
+        };
+        s.run_as("layer.rename", by, edit).unwrap();
+    };
+    // A place that holds a deep tree.
+    on_red(&mut s, &person, None, &|layer| {
+        let tree = nested(8_100_000, PropGroup::new(8_099_999, "group", "Group"));
+        layer.props.children.push(Node::Group(PropGroup { children: vec![Node::Group(tree)], ..PropGroup::new(PLACE, "group", "Place") }));
+    });
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    s.execute("layer.rename", json!({"layer": blue, "name": "Before"})).unwrap();
+    // The drag takes the tree away, and goes on after an agent's edit.
+    on_red(&mut s, &person, Some("drag"), &|layer| layer.props.find_group_mut(PLACE).unwrap().children.clear());
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Agent"}), &agent).unwrap();
+    on_red(&mut s, &person, Some("drag"), &|layer| layer.name = "Moved".into());
+    // A host puts the place itself deep down.
+    on_red(&mut s, &host, None, &|layer| {
+        let Some(Node::Group(place)) = layer.props.children.pop() else { panic!("the place is the last") };
+        layer.props.children.push(Node::Group(nested(8_200_000, place)));
+    });
+    let tree = |s: &Session| {
+        let red = s.active_comp().unwrap().layer(LayerId(red)).unwrap();
+        red.props.find_group(PLACE).unwrap().children.len()
+    };
+    let line = |s: &Session| (s.history.undo.len(), s.history.redo.len());
+    let (project, was) = (s.project.clone(), line(&s));
+    assert_eq!((names(&s), was), (["Moved", "Agent", "Before"].map(String::from).to_vec(), (2, 0)));
+    for _ in 0..2 {
+        let why = s.execute("edit.undo", json!({})).unwrap_err().to_string();
+        assert!(why.contains("cannot undo Drag"), "{why}");
+        assert!(!s.undo());
+        assert!(Arc::ptr_eq(&project, &s.project) && line(&s) == was && holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+
+    // Where the tree has its place again, the step goes whole, and comes whole.
+    on_red(&mut s, &host, None, &|layer| {
+        let place = layer.props.find_group(PLACE).unwrap().clone();
+        layer.props.children.pop();
+        layer.props.children.push(Node::Group(place));
+    });
+    for (undo, name, held) in [(true, "Red", 1), (false, "Moved", 0), (true, "Red", 1)] {
+        assert_eq!(s.history_step(undo), Ok(true));
+        assert_eq!((names(&s)[0].as_str(), tree(&s)), (name, held), "undo {undo}");
+        assert!(holds(&s));
+    }
+    assert!(s.undo());
+    assert_eq!((names(&s), line(&s)), (["Red", "Agent", "Blue"].map(String::from).to_vec(), (0, 2)));
+}
+
 /// Changes made raw on a KDM state of `a`'s (stored changes that follow it): a layer whose
 /// properties' group has settings that are not a group's, listed in the composition (so the
 /// project cannot be read back; the KDM state takes it, since its times are whole ticks).

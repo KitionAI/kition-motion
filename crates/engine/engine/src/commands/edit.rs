@@ -71,12 +71,9 @@ fn redo(s: &mut Session, p: &Value) -> Result<Value> {
 /// One undo (`undo`) or redo: the label of the step it took, `None` when it took none. A step that
 /// is refused is an error with the reason.
 pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<Option<String>> {
-    if let Some(why) = s.step_refused(undo) {
-        return Err(bad(cmd, why));
-    }
     let line = if undo { &s.history.undo } else { &s.history.redo };
     let label = line.last().map(|(label, _)| label.clone());
-    let done = if undo { s.undo() } else { s.redo() };
+    let done = s.history_step(undo).map_err(|why| bad(cmd, why))?;
     Ok(done.then(|| label.unwrap_or_else(|| "Edit".to_owned())))
 }
 

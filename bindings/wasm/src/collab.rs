@@ -127,10 +127,7 @@ impl MotionDocument {
     }
 
     fn history_step(&mut self, undo: bool) -> Result<(bool, Damage), String> {
-        if let Some(why) = self.session.step_refused(undo) {
-            return Err(why);
-        }
-        let done = if undo { self.session.undo() } else { self.session.redo() };
+        let done = self.session.history_step(undo)?;
         if done {
             self.lend_footage();
         }

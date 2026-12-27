@@ -18,6 +18,8 @@
   step before it.
 - A comment that an Undo, a Redo, a draft or a restored version brings back is something to save. It was lost when the
   project closed.
+- An Undo that cannot be made while the project is edited live says why and changes nothing. It could take back a part
+  of a drag, and the drag was gone from the history.
 - A change a project cannot hold is refused with the reason while the project is edited live, and changes nothing. An
   agent's Undo after one took back what the person had done since the agent's step. In a project open here alone such
   an Undo is refused.

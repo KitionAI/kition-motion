@@ -560,16 +560,45 @@ impl Session {
         [(self.history_scope, &mut self.history), (other, &mut self.other_history)]
     }
 
-    pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
+    /// One undo (`undo`) or redo of the history's scope: whether there was one, or why it is refused,
+    /// with nothing changed. A step of several parts goes whole or not at all.
+    pub fn history_step(&mut self, undo: bool) -> std::result::Result<bool, String> {
+        if self.bridge.live {
+            return self.live_history_step(undo);
+        }
+        match self.step_refused(undo) {
+            Some(why) => Err(why),
+            None => Ok(if undo { self.undo() } else { self.redo() }),
+        }
+    }
+
+    /// [`Session::history_step`] in a project edited live, where the steps are the KDM state's own.
+    pub(crate) fn live_history_step(&mut self, undo: bool) -> std::result::Result<bool, String> {
         self.flush_kdm();
+        if let Some(why) = self.bridge.refused.take() {
+            return Err(why);
+        }
+        let scope = self.history_scope;
         let mut owed = self.history.worth(undo);
         let threads = self.threads();
-        let Some(mut kdm) = self.kdm() else { return false };
+        let Some(mut kdm) = self.kdm() else { return Ok(false) };
+        let held = of_scope(depths(&kdm), scope);
         let (mut taken, mut made, mut redone) = (0usize, 0u32, vec![]);
         while owed > 0 {
             let before = change_number(&kdm.version());
-            let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
-            let Some(outcome) = step.ok().map(|(outcome, _)| outcome).filter(|outcome| outcome.steps() > 0) else { break };
+            let outcome = match if undo { kdm.undo_in(scope) } else { kdm.redo_in(scope) } {
+                Ok((outcome, _)) => outcome,
+                Err(error) => {
+                    drop(kdm);
+                    self.put_step_back(undo, held);
+                    let (what, line) = if undo { ("undo", &self.history.undo) } else { ("redo", &self.history.redo) };
+                    let label = line.last().map_or("Edit", |(label, _)| label.as_str());
+                    return Err(format!("cannot {what} {label}: {error}"));
+                }
+            };
+            if outcome.steps() == 0 {
+                break;
+            }
             taken = taken.saturating_add(outcome.steps());
             if outcome.is_done() {
                 made = made.saturating_add(1);
@@ -579,7 +608,7 @@ impl Session {
         }
         drop(kdm);
         if taken == 0 {
-            return false;
+            return Ok(false);
         }
         self.histories().into_iter().for_each(|(_, history)| history.kdm.group_ended());
         if undo {
@@ -605,7 +634,59 @@ impl Session {
         self.align_live_history();
         self.settle_saved();
         self.threads_since(&threads);
-        true
+        Ok(true)
+    }
+
+    /// The KDM state refused a part of the step that an undo (`undo`) or a redo was taking. What went of
+    /// it comes back, the refused part too where the KDM state had taken it before it refused: the
+    /// project and its history are as they were, when the KDM state held `held` undo and redo steps. The
+    /// project leaves a KDM state that refuses this as well.
+    fn put_step_back(&mut self, undo: bool, held: (usize, usize)) {
+        let (scope, project) = (self.history_scope, self.project.clone());
+        let Some(mut kdm) = self.kdm() else { return };
+        // The steps that went from the one line to the other.
+        let over = |kdm: &MotionSession| {
+            let (undos, redos) = of_scope(depths(kdm), scope);
+            if undo { redos.saturating_sub(held.1) } else { undos.saturating_sub(held.0) }
+        };
+        let gone = held.0.saturating_sub(of_scope(depths(&kdm), scope).0);
+        let mut again = vec![];
+        loop {
+            let (left, before) = (over(&kdm), change_number(&kdm.version()));
+            if left == 0 {
+                break;
+            }
+            // One that fails may have been taken all the same: the lines say.
+            let _ = if undo { kdm.redo_in(scope) } else { kdm.undo_in(scope) };
+            if over(&kdm) >= left {
+                break;
+            }
+            again.push((before + 1, change_number(&kdm.version())));
+        }
+        let whole = over(&kdm) == 0 && kdm.view_loaded();
+        let same = whole && kdm_model::same_content(kdm.project(), &project);
+        if same {
+            kdm.adopt_view(&project);
+        }
+        drop(kdm);
+        if !whole {
+            self.detach_kdm();
+            return;
+        }
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
+        if undo {
+            // They are changes made anew, which wait for the server.
+            self.history.kdm.took_back(gone);
+            for changes in again {
+                self.history.kdm.waits(changes, false);
+            }
+        }
+        if !same {
+            self.follow_kdm();
+            self.settle_saved();
+        }
+        self.align_live_history();
     }
 
     /// The KDM state of the `.kmotion` file the project was opened from, whose comment threads are the
