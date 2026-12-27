@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-segments-share-one-range
+feature: motion.render.queue
+intent: >-
+  An export cut into files samples the composition as one file does, with fields, 3:2 pulldown and
+  other frame rates, and the files share the range between them without gaps.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: segments_sample_the_composition_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

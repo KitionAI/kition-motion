@@ -336,6 +336,10 @@ pub struct RenderSettings {
     /// folders.
     #[serde(default = "default_true")]
     pub storage_overflow: bool,
+    /// The output frames `from .. to` of the time span that one file of a segmented export has
+    /// (Settings ▸ Export). It samples as the whole span does. Set by the export, never stored.
+    #[serde(skip)]
+    pub part: Option<(u64, u64)>,
 }
 
 impl Default for RenderSettings {
@@ -358,6 +362,7 @@ impl Default for RenderSettings {
             skip_existing: false,
             proxy_use: ProxyUse::UseNone,
             storage_overflow: true,
+            part: None,
         }
     }
 }
@@ -375,8 +380,9 @@ impl RenderSettings {
             FieldRender::LowerFirst => false,
         };
         let r = self.rate(comp);
-        let (start, end) = self.span(comp);
-        if let Some((a, b)) = self.pulldown.fields(i) {
+        let (start, end) = self.whole_span(comp);
+        // The cadence runs on from one file of a segmented export into the next.
+        if let Some((a, b)) = self.pulldown.fields(self.part.map_or(0, |(from, _)| from) + i) {
             // Film frames at 4/5 of the output rate. Hold the last one at the cut.
             let film = FrameRate::new(r.num * 4, r.den * 5);
             let f0 = Self::ceil_frame(film, start);
@@ -389,8 +395,16 @@ impl RenderSettings {
         let second = Tick(first.0 + (r.tick_of(f + 1).0 - r.tick_of(f).0) / 2);
         FrameSample::Fields { first, second: if second < end { second } else { first }, upper_first }
     }
-    /// The comp-time span `[start, end)` to render.
+    /// The comp-time span `[start, end)` to render: of a segmented export, this file's part.
     pub fn span(&self, comp: &Comp) -> (Tick, Tick) {
+        let (start, end) = self.whole_span(comp);
+        let Some((from, to)) = self.part else { return (start, end) };
+        let (rate, first) = (self.rate(comp), Self::ceil_frame(self.rate(comp), start));
+        let at = |frame: u64| rate.tick_of(first + frame as i64).min(end);
+        (at(from), at(to))
+    }
+    /// The comp-time span the settings name, whichever part of it goes into this file.
+    fn whole_span(&self, comp: &Comp) -> (Tick, Tick) {
         let (a, b) = match self.time_span {
             TimeSpan::WorkArea => comp.work_area,
             TimeSpan::LengthOfComp => (Tick::ZERO, comp.duration),
@@ -414,11 +428,14 @@ impl RenderSettings {
     }
     /// Output-rate frame number of output frame 0 (the first frame starting inside the span).
     pub fn first_frame(&self, comp: &Comp) -> i64 {
-        Self::ceil_frame(self.rate(comp), self.span(comp).0)
+        Self::ceil_frame(self.rate(comp), self.whole_span(comp).0) + self.part.map_or(0, |(from, _)| from as i64)
     }
     /// Number of output frames: those starting in `[start, end)` (at least 1).
     pub fn frame_count(&self, comp: &Comp) -> u64 {
-        let (_, b) = self.span(comp);
+        if let Some((from, to)) = self.part {
+            return to.saturating_sub(from);
+        }
+        let (_, b) = self.whole_span(comp);
         let n = Self::ceil_frame(self.rate(comp), b) - self.first_frame(comp);
         n.max(1) as u64
     }

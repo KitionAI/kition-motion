@@ -470,16 +470,13 @@ impl Session {
         let dir = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
         let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let ext = p.extension().map(|s| s.to_string_lossy().to_string());
-        let rate = item.settings.rate(comp);
-        let f0 = item.settings.first_frame(comp);
         let mut out = vec![];
         let mut i = 0;
         let mut k = 1;
         while i < frames {
             let n = per.min(frames - i);
             let mut m = item.clone();
-            let (start, end) = (rate.tick_of(f0 + i as i64), rate.tick_of(f0 + (i + n) as i64));
-            m.settings.time_span = kition_motion_project::render_queue::TimeSpan::Custom { start, end };
+            m.settings.part = Some((i, i + n));
             let seg = if fmt.is_sequence() {
                 let base = stem.trim_end_matches(['#', '[', ']', '_']).to_string();
                 let folder = dir.join(format!("{base}_{k:03}"));
