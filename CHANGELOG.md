@@ -64,6 +64,8 @@
 - Time-Reverse Keyframes and Paste Reversed Keyframes now mirror an eased value curve
   with custom velocities. A rotation could briefly turn the wrong way after reversal.
   Pasting also keeps the easing when either layer plays backwards or at a different speed.
+- `motion_check` no longer reports that a solid covers a caption when the caption ends before
+  the solid's iris transition opens.
 
 ## 0.2.2026122601
 
