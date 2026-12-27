@@ -298,7 +298,7 @@ features:
     since: "2026-11-17"
   - id: motion.comp.settings
     title: "Compositions: create, settings, trim, poster time and VR"
-    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-preserved-nest-end, regressions/issue-background-comp-playhead, regressions/issue-addressed-composition-frame]
+    cases: [motion.comp.settings/save-reopen, regressions/issue-size-cast-or-clamped, regressions/issue-preserved-nest-end, regressions/issue-background-comp-playhead, regressions/issue-addressed-composition-frame, regressions/issue-trim-outside-layers]
     dimension: [function]
     priority: P1
     status: partial

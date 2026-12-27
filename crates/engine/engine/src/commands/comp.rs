@@ -292,9 +292,16 @@ fn trim_to_wa(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("comp.trimToWorkArea", "the work area must cover at least one frame inside the composition"));
         }
         for l in &mut c.layers {
+            // A layer wholly outside the work area has no intersection to clip.
+            // Shift it intact so it stays out of view and can still be moved back.
+            let overlaps = l.in_point < b && l.out_point > a;
             l.start_time -= a;
-            l.in_point = (l.in_point - a).max(Tick::ZERO);
-            l.out_point = (l.out_point - a).min(b - a);
+            l.in_point -= a;
+            l.out_point -= a;
+            if overlaps {
+                l.in_point = l.in_point.max(Tick::ZERO);
+                l.out_point = l.out_point.min(b - a);
+            }
         }
         c.duration = b - a;
         c.work_area = (Tick::ZERO, b - a);
