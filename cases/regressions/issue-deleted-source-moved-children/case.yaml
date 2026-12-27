@@ -15,7 +15,7 @@ input: []
 steps:
   - cargo-test: { package: kition-motion-engine, filter: deleting_the_item_of_a_parent_keeps_its_children_in_place }
   - cargo-test: { package: kition-motion-engine, filter: another_parent_is_measured_at_the_time_of_its_own_composition }
-  - cargo-test: { package: kition-motion-kit, test: closed_premises_reads, filter: deleting_the_source_of_a_parent_holds_what_keeps_its_children_in_place }
+  - cargo-test: { package: kition-motion-kit, test: closed_premises_reads, filter: project_delete_parent_holds_transforms }
 expected:
   - actual: out:exit
     compare: exit

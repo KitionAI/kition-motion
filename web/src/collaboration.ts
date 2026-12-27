@@ -421,8 +421,8 @@ function installPanelLeases(host: HostConnection, doc: KitEngine) {
  * comment permission, which a person who may only comment has; a new thread and the list take no
  * lease. Comments never take the project's leases.
  */
-async function commentEdit<T>(host: HostConnection, command: string, params: Params, edit: () => Promise<T>): Promise<T> {
-  const scope = threadScope(command, params)
+async function commentEdit<T>(host: HostConnection, execute: KitEngine['execute'], command: string, params: Params, edit: () => Promise<T>): Promise<T> {
+  const scope = await threadScope(command, params, async () => JSON.parse(await execute('comment.list', {})))
   if (!scope) return edit()
   let result: T | undefined
   const outcome = await withObjectLease(host, scope, async () => { result = await edit() }, { permission: 'comment' })
@@ -439,7 +439,7 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
       const execute = doc.execute.bind(doc)
       doc.execute = (command, params = {}, origin, agent, published) => {
         const edit = () => execute(command, params, origin, agent, published)
-        return isCommentCommand(command) ? commentEdit(host, command, params, edit) : edit()
+        return isCommentCommand(command) ? commentEdit(host, execute, command, params, edit) : edit()
       }
       return () => { doc.execute = execute }
     }
@@ -460,7 +460,7 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     const release = async () => { const held = pointer; pointer = null; await held?.() }
     doc.execute = (command, params = {}, origin, agent, published) => ordered(async () => {
       const edit = () => execute(command, params, origin, agent, published)
-      if (isCommentCommand(command)) return commentEdit(host, command, params, edit)
+      if (isCommentCommand(command)) return commentEdit(host, execute, command, params, edit)
       const listed = origin && (origin.kind === 'agent' || published) ? { origin, published } : undefined
       // The editor's catalogue lists the editor's commands: the engine tells a listed one's writes itself.
       if (!listed && command !== 'engine.batch' && !(await catalog).has(command)) return edit()

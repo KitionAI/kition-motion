@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
+  thread or of the comment; `comment.edit` and `comment.delete` take the comment's own id (`comment:…`), the
+  latter also a thread's, to delete it whole. A comment holds its thread while it is written, whichever of its
+  comments the command names.
 - A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project
   item `item:3`. It gave their bare numbers.
 - A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of

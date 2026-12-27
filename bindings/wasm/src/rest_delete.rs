@@ -2,7 +2,7 @@
 //! what keeps a layer in place whose parent goes.
 use kition_kit::{Premise, Under, Within};
 use kition_motion_engine::Session;
-use kition_motion_project::{ItemId, LayerId};
+use kition_motion_project::ItemId;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
