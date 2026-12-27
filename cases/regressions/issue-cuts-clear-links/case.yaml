@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-cuts-clear-links
+feature: motion.edit.history
+intent: >-
+  Lift and Extract Work Area take the parent and track matte links to the layers they remove off every
+  piece alike and keep the children in place. Split Layer leaves locked layers, and the links to
+  them, as they are.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: cutting_the_work_area_ }
+  - cargo-test: { package: kition-motion-engine, filter: cutting_other_layers_ }
+  - cargo-test: { package: kition-motion-engine, filter: split_leaves_locked_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

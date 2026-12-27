@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Lift and Extract Work Area remove a parent or track matte as Clear does: its children stay in place, and both
+  pieces of a cut layer lose the matte. One piece kept a link to the removed layer. Split Layer skips locked layers.
 - When Scene Edit Detection cannot pre-compose one of the scenes, the layer stays in one piece. It was left
   split, with some of the scenes pre-composed.
 - Freeze on Last Frame keeps the easing or Hold it cuts through, and freezes the last frame that shows after a

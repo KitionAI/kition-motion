@@ -1466,6 +1466,78 @@ fn retained_tail_after_extracting_the_work_area() {
     check_retained_tail("edit.extractWorkArea", 3.0);
 }
 
+/// A parent and a matte wholly inside the work area go: both pieces of the fill lose the links
+/// alike, and stay where they are, as when the two are deleted.
+#[test]
+fn cutting_the_work_area_unlinks_what_it_removes() {
+    let at = |t: f64| Tick::from_seconds_f64(t).0;
+    for command in ["edit.liftWorkArea", "edit.extractWorkArea"] {
+        let mut s = comp();
+        let parent = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [40, 30, 0]})).unwrap();
+        let matte = solid(&mut s, "#ffffff");
+        let fill = solid(&mut s, "#0000ff");
+        s.execute("layer.timing", json!({"layers": [parent, matte], "inPoint": at(2.0), "outPoint": at(4.0)})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [fill], "parent": parent, "compensate": false})).unwrap();
+        s.execute("prop.set", json!({"layer": fill, "path": "transform/position", "value": [100, 50, 0]})).unwrap();
+        s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+        s.execute("comp.workArea", json!({"start": at(2.0), "end": at(4.0)})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [fill], "parent": null})).unwrap();
+        let from = position(&s, fill);
+        assert!(s.undo());
+
+        s.execute(command, json!({"layers": [parent, matte, fill]})).unwrap();
+        let layers = &s.active_comp().unwrap().layers;
+        assert_eq!(layers.len(), 2);
+        for l in layers {
+            assert_eq!((l.parent, l.track_matte), (None, None), "{command}: `{}` keeps a link to a removed layer", l.name);
+            assert_eq!(position(&s, l.id.0), from, "{command}");
+        }
+        assert!(s.undo());
+        assert_eq!(layer(&s, fill).track_matte.unwrap().layer.0, matte);
+    }
+}
+
+fn position(s: &Session, id: u64) -> [f64; 3] {
+    layer(s, id).transform().unwrap().get("position").unwrap().value.as_vec3()
+}
+
+#[test]
+fn cutting_other_layers_keeps_a_link_to_a_missing_layer() {
+    let mut s = comp();
+    let other = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    let at = |t: f64| Tick::from_seconds_f64(t).0;
+    s.execute("layer.timing", json!({"layers": [fill], "inPoint": at(3.0)})).unwrap();
+    // As a damaged file stores it.
+    let missing = Some(kition_motion_project::TrackMatte { layer: kition_motion_project::LayerId(9999), kind: Default::default() });
+    let cid = s.active_comp_id().unwrap();
+    s.edit("damage", None, |p, _| {
+        p.comp_mut(cid).unwrap().layer_mut(kition_motion_project::LayerId(fill)).unwrap().track_matte = missing;
+        Ok(())
+    })
+    .unwrap();
+    s.execute("time.set", json!({"time": at(2.0)})).unwrap();
+    s.execute("edit.splitLayer", json!({"layers": [other, fill]})).unwrap();
+    assert_eq!(layer(&s, fill).track_matte, missing);
+}
+
+#[test]
+fn split_leaves_locked_layers_and_the_links_to_them() {
+    let mut s = comp();
+    let matte = solid(&mut s, "#ffffff");
+    let fill = solid(&mut s, "#0000ff");
+    s.execute("layer.setTrackMatte", json!({"layer": fill, "matte": matte, "kind": "alpha"})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [matte], "switch": "locked", "value": true})).unwrap();
+    s.execute("time.set", json!({"time": Tick::from_seconds_f64(2.0).0})).unwrap();
+    let tail = s.execute("edit.splitLayer", json!({"layers": [matte, fill]})).unwrap();
+    assert_eq!(tail.as_array().unwrap().len(), 1, "the locked layer was cut");
+    let tail = layer(&s, tail[0].as_u64().unwrap());
+    assert_eq!(tail.track_matte.unwrap().layer.0, matte);
+    let error = s.execute("edit.splitLayer", json!({"layers": [matte]})).unwrap_err().to_string();
+    assert!(error.contains("locked"), "{error}");
+}
+
 #[test]
 fn precompose_takes_the_compositions_settings() {
     let mut s = Session::default();

@@ -1,5 +1,7 @@
 //! Edit menu.
 
+use std::collections::{HashMap, HashSet};
+
 use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
@@ -113,18 +115,39 @@ fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
     }
 }
 
-/// A targeted layer wholly on the later side of the cut is its own tail. Include
-/// it when relinking, but keep it out of the list of newly created layers.
-fn relink_tails(comp: &mut Comp, mut map: Vec<(LayerId, LayerId)>, targets: &[LayerId], start: Tick) {
+/// The later pieces of cut layers follow the later pieces of their parents and track mattes, and so
+/// do the targeted layers wholly on the later side of the cut (`start`). `map`: (cut layer, its
+/// later piece). A link to a layer that was not cut stays as it is.
+fn relink_tails(comp: &mut Comp, map: &[(LayerId, LayerId)], targets: &[LayerId], start: Tick) {
     if map.is_empty() {
         return;
     }
-    for l in &comp.layers {
-        if targets.contains(&l.id) && !l.switches.locked && l.in_point >= start {
-            map.push((l.id, l.id));
+    let tails: HashMap<LayerId, LayerId> = map.iter().copied().collect();
+    let later: HashSet<LayerId> = tails.values().copied().collect();
+    let targets: HashSet<LayerId> = targets.iter().copied().collect();
+    let link = |id: LayerId| tails.get(&id).copied().unwrap_or(id);
+    for l in &mut comp.layers {
+        if later.contains(&l.id) || (targets.contains(&l.id) && !l.switches.locked && l.in_point >= start) {
+            l.parent = l.parent.map(link);
+            l.track_matte = l.track_matte.map(|m| TrackMatte { layer: link(m.layer), ..m });
         }
     }
-    relink_copies(comp, &map);
+}
+
+/// Layers lose their links to the layers in `gone`, which leave the composition: a child keeps
+/// its place (`fixes`, from [`super::layer::orphan_fixes`]).
+fn unlink(comp: &mut Comp, gone: &[LayerId], fixes: &[super::layer::ParentFix]) {
+    for l in &mut comp.layers {
+        if l.parent.is_some_and(|p| gone.contains(&p)) {
+            l.parent = None;
+            if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
+                f.apply(l);
+            }
+        }
+        if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
+            l.track_matte = None;
+        }
+    }
 }
 
 /// Fresh ids for a copied layer (and its property uids).
@@ -253,17 +276,7 @@ fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
     s.edit("Clear", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         comp.layers.retain(|l| !ids.contains(&l.id));
-        for l in &mut comp.layers {
-            if l.parent.is_some_and(|p| ids.contains(&p)) {
-                l.parent = None;
-                if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
-                    f.apply(l);
-                }
-            }
-            if l.track_matte.is_some_and(|m| ids.contains(&m.layer)) {
-                l.track_matte = None;
-            }
-        }
+        unlink(comp, &ids, &fixes);
         st.selected_layers.clear();
         st.selected_props.clear();
         st.selected_keys.clear();
@@ -643,6 +656,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn split(s: &mut Session, p: &Value) -> Result<Value> {
     let (cid, ids) = layers_p(s, p)?;
+    let ids = super::unlocked(s, cid, ids, "edit.splitLayer")?;
     let t = s.time_of(cid);
     // Settings ▸ General ▸ Create Split Layers Above Original Layer.
     let above = s.prefs.general.create_split_layers_above;
@@ -664,7 +678,7 @@ fn split(s: &mut Session, p: &Value) -> Result<Value> {
         }
         // Wait for every tail so a parent or matte can be split after its dependent.
         let created: Vec<_> = map.iter().map(|(_, tail)| *tail).collect();
-        relink_tails(comp, map, &ids, t);
+        relink_tails(comp, &map, &ids, t);
         proj.next_id = next;
         st.selected_layers = created.clone();
         Ok(created)
@@ -714,9 +728,15 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
         v => v,
     };
     let gap = b - a;
+    // Layers wholly inside the work area go, as Clear takes them.
+    let inside = |l: &&Layer| l.in_point >= a && l.in_point < b && l.out_point > a && l.out_point <= b;
+    let gone: Vec<LayerId> = comp.layers.iter().filter(|l| ids.contains(&l.id) && !l.switches.locked).filter(inside).map(|l| l.id).collect();
+    let fixes = super::layer::orphan_fixes(s, cid, &gone, if extract { "edit.extractWorkArea" } else { "edit.liftWorkArea" })?;
     s.edit(if extract { "Extract Work Area" } else { "Lift Work Area" }, None, |proj, st| {
         let mut next = proj.next_id;
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+        c.layers.retain(|l| !gone.contains(&l.id));
+        unlink(c, &gone, &fixes);
         let shift = |l: &mut Layer, d: Tick| {
             l.start_time += d;
             l.in_point += d;
@@ -737,8 +757,6 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                     shift(&mut c.layers[i], Tick::ZERO - gap);
                 }
                 i += 1;
-            } else if lin >= a && lout <= b {
-                c.layers.remove(i);
             } else if lin < a && lout > b {
                 // Split around the work area: the layer keeps the head, a copy takes the tail.
                 let mut tail = c.layers[i].clone();
@@ -762,7 +780,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
                 i += 1;
             }
         }
-        relink_tails(c, map, &ids, if extract { a } else { b });
+        relink_tails(c, &map, &ids, if extract { a } else { b });
         let alive: Vec<LayerId> = c.layers.iter().map(|l| l.id).collect();
         st.selected_layers.retain(|l| alive.contains(l));
         proj.next_id = next;
