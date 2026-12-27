@@ -79,6 +79,7 @@ pub mod viewer;
 pub mod warp;
 pub mod xml_project;
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use kition_media_time::Tick;
@@ -217,7 +218,7 @@ pub trait Importer: Send + Sync {
 /// a time that holds no key now never stands for the key nearest to it).
 pub(crate) fn live_keys(comp: Option<&Comp>, keys: &[KeyRef]) -> Vec<KeyRef> {
     let Some(comp) = comp else { return vec![] };
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     keys.iter()
         .filter(|k| comp.layer(k.layer).and_then(|l| l.props.find(k.prop)).is_some_and(|p| p.keys.iter().any(|key| key.time == k.time)))
         .filter(|k| seen.insert(**k))
@@ -252,6 +253,25 @@ pub struct KeyClip {
     pub path: String,
     /// Keys with times relative to the earliest copied key (layer time).
     pub keys: Vec<kition_motion_keyframe::Keyframe>,
+}
+
+/// What is selected in the active composition, as it was when a command began.
+struct Selected {
+    layers: Vec<LayerId>,
+    props: Vec<(LayerId, Uid)>,
+    keys: Vec<KeyRef>,
+    vertices: Vec<VertexRef>,
+}
+
+impl Selected {
+    fn of(st: &EditorState) -> Selected {
+        Selected {
+            layers: st.selected_layers.clone(),
+            props: st.selected_props.clone(),
+            keys: st.selected_keys.clone(),
+            vertices: st.selected_vertices.clone(),
+        }
+    }
 }
 
 /// A selected mask vertex: layer, mask group uid, vertex index.
@@ -559,7 +579,7 @@ pub struct Session {
     pub check_footage_on_open: bool,
     /// Each footage file's size and modification time when last seen (Settings ▸ Import ▸
     /// Reload Footage Changed on Disk, [`footage_reload`]).
-    pub footage_stamps: std::collections::HashMap<String, footage_reload::Stamp>,
+    pub footage_stamps: HashMap<String, footage_reload::Stamp>,
     /// The stamps being taken on a worker thread ([`footage_reload::start_scan`]).
     pub footage_scan: Option<footage_reload::Scan>,
     /// How many script-issued commands are running ([`Session::execute_for_script`]): while one
@@ -757,12 +777,9 @@ impl Session {
         }
         let labeling = self.labeling_new_layers;
         self.labeling_new_layers = labeling || (id.starts_with("layer.new") && self.new_layer_labels.is_some());
-        let (layers, masks, revision) = (self.state.selected_layers.clone(), self.selected_masks(), self.revision);
+        let was = Selected::of(&self.state);
         let r = self.replicated(id, |s| (spec.run)(s, &params));
-        self.leave_layers(&layers);
-        if self.revision != revision {
-            self.leave_masks(&masks);
-        }
+        self.leave_unselected(&was);
         self.labeling_new_layers = labeling;
         let r = r?;
         self.learn_observe(id, &params);
@@ -775,42 +792,43 @@ impl Session {
         Ok(r)
     }
 
-    /// What was selected of a layer goes when a command leaves that layer out of the selection
-    /// (Duplicate and Paste select the copies, Select Next Layer the next one): a property selected
-    /// keeps its layer selected with it. Left behind, it was what Copy took while Cut and Clear took
-    /// the layer selected instead. `before`: the layers selected when the command began.
-    fn leave_layers(&mut self, before: &[LayerId]) {
+    /// What was selected of a layer, a property or a mask goes when a command leaves that one out of
+    /// the selection: Duplicate and Paste select the copies, a style that is applied itself. Left
+    /// behind, it was what Copy, Cut or Clear took, and not what is selected. `was`: the selection when
+    /// the command began; keys and points the command has selected itself stay.
+    fn leave_unselected(&mut self, was: &Selected) {
         let st = &mut self.state;
-        let left: Vec<LayerId> = before.iter().copied().filter(|layer| !st.selected_layers.contains(layer)).collect();
+        if st.selected_layers == was.layers && st.selected_props == was.props {
+            return;
+        }
+        let (keys, points) = (st.selected_keys == was.keys, st.selected_vertices == was.vertices);
+        let now: HashSet<LayerId> = st.selected_layers.iter().copied().collect();
+        let left: HashSet<LayerId> = was.layers.iter().copied().filter(|layer| !now.contains(layer)).collect();
         if !left.is_empty() {
             st.selected_props.retain(|(layer, _)| !left.contains(layer));
             st.selected_keys.retain(|key| !left.contains(&key.layer));
             st.selected_vertices.retain(|vertex| !left.contains(&vertex.layer));
         }
-    }
-
-    /// The masks and shape paths selected (themselves, or their Path), each with its selected points.
-    fn selected_masks(&self) -> Vec<((LayerId, Uid), Vec<VertexRef>)> {
-        let st = &self.state;
-        let Some(comp) = self.active_comp().filter(|_| !st.selected_vertices.is_empty()) else { return vec![] };
-        let of = |(layer, prop): (LayerId, Uid)| {
-            let (mask, _) = commands::path_points(comp.layer(layer)?, prop, Tick::ZERO)?;
-            Some(((layer, prop), st.selected_vertices.iter().copied().filter(|point| (point.layer, point.mask) == (layer, mask)).collect()))
-        };
-        st.selected_props.iter().copied().filter_map(of).collect()
-    }
-
-    /// An edit that selects something else (what it pasted or applied) deselects the mask that was
-    /// selected, and its points with it: left behind, Clear took them and not what is selected.
-    /// `before`: [`Session::selected_masks`] when the command began; points it selected anew stay.
-    fn leave_masks(&mut self, before: &[((LayerId, Uid), Vec<VertexRef>)]) {
-        let st = &mut self.state;
-        for (_, points) in before {
-            let of = |point: &VertexRef| points.first().is_some_and(|first| (point.layer, point.mask) == (first.layer, first.mask));
-            let held = before.iter().any(|(selected, same)| same == points && st.selected_props.contains(selected));
-            if !held && st.selected_vertices.iter().filter(|point| of(point)).eq(points) {
-                st.selected_vertices.retain(|point| !of(point));
-            }
+        let now: HashSet<(LayerId, Uid)> = st.selected_props.iter().copied().collect();
+        let left: HashSet<(LayerId, Uid)> = was.props.iter().copied().filter(|prop| !now.contains(prop)).collect();
+        if left.is_empty() {
+            return;
+        }
+        if keys {
+            st.selected_keys.retain(|key| !left.contains(&(key.layer, key.prop)));
+        }
+        // The points of a mask or a shape are selected with it, or with its path.
+        if points && !st.selected_vertices.is_empty() {
+            let comp = st.active_comp.and_then(|id| self.project.comp(id));
+            let mut stays: HashMap<(LayerId, Uid), bool> = HashMap::new();
+            st.selected_vertices.retain(|vertex| {
+                let of = (vertex.layer, vertex.mask);
+                *stays.entry(of).or_insert_with(|| {
+                    let path = comp.and_then(|c| c.layer(of.0)?.props.find_group(of.1)?.get("path")).map(|path| (of.0, path.uid));
+                    let names = || std::iter::once(of).chain(path);
+                    names().any(|name| now.contains(&name)) || !names().any(|name| left.contains(&name))
+                })
+            });
         }
     }
 
@@ -1090,7 +1108,7 @@ impl Session {
         // A selection is a set. A reference to a time that holds no key now stays (a redo may
         // bring that key back, selected), but nothing that reads the selection counts it
         // ([`live_keys`]).
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         self.state.selected_keys.retain(|k| seen.insert(*k));
         if let Some((l, t)) = self.state.current_track
             && self.active_comp().and_then(|c| c.layer(l)).and_then(|l| l.tracker(t)).is_none()

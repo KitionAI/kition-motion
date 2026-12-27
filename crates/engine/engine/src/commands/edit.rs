@@ -1,12 +1,14 @@
 //! Edit menu.
 
+use std::collections::{BTreeMap, HashSet};
+
 use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, Expression, ItemKind, Layer, LayerId, LayerSource, TrackMatte, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, comp_id, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
-use crate::{EngineError, KeyRef, LinkClip, Result, Session, VertexRef, cmd};
+use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
 
 fn can_undo(s: &Session) -> std::result::Result<(), String> {
     if s.history.undo.is_empty() && s.other_history.undo.is_empty() { Err("nothing to undo".into()) } else { Ok(()) }
@@ -162,14 +164,36 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Records that `layers` are selected by their own name: a property of theirs selected before no
-/// longer stands for them ([`fixed_selected`]). What Clear takes from a layer (an effect, a mask,
-/// Time Remap) stays selected.
+/// longer stands for them ([`fixed_selected`]), nor does one that is gone. What Clear takes from a
+/// layer (an effect, a mask, Time Remap) stays selected.
 pub(crate) fn name_layers(s: &mut Session, layers: &[LayerId]) {
     let comp = s.active_comp();
     let remap = |l: LayerId| comp.and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| pr.uid);
     let fixed: Vec<(LayerId, Uid)> =
         fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, uid)| layers.contains(l) && remap(*l) != Some(*uid)).collect();
-    s.state.selected_props.retain(|selected| !fixed.contains(selected));
+    let gone: Vec<(LayerId, Uid)> = gone_selected(s).filter(|(l, _)| layers.contains(l)).collect();
+    s.state.selected_props.retain(|selected| !fixed.contains(selected) && !gone.contains(selected));
+}
+
+/// The selected properties and groups their layer does not have any more (an Undo took them back). Such
+/// a layer is selected for them, and not by its own name.
+fn gone_selected(s: &Session) -> impl Iterator<Item = (LayerId, Uid)> {
+    let comp = s.active_comp();
+    let has = move |(lid, uid): &(LayerId, Uid)| {
+        comp.and_then(|c| c.layer(*lid)).is_none_or(|l| l.props.find(*uid).is_some() || l.props.find_group(*uid).is_some())
+    };
+    s.state.selected_props.iter().copied().filter(move |selected| !has(selected))
+}
+
+/// Refuses `cmd` (Cut, Clear) of what is selected when some of it is on a locked layer.
+fn refuse_locked(s: &Session, cmd: &str) -> Result<()> {
+    let (st, Some(cid), Some(comp)) = (&s.state, s.active_comp_id(), s.active_comp()) else { return Ok(()) };
+    let layers = st.selected_props.iter().map(|(l, _)| *l).chain(st.selected_keys.iter().map(|k| k.layer));
+    let layers: HashSet<LayerId> = layers.chain(st.selected_vertices.iter().map(|v| v.layer)).collect();
+    match comp.layers.iter().find(|l| l.switches.locked && layers.contains(&l.id)) {
+        Some(l) => super::unlocked(s, cid, vec![l.id], cmd).map(|_| ()),
+        None => Ok(()),
+    }
 }
 
 /// The selected properties and property groups that cannot be taken from their layer: all but the
@@ -185,10 +209,14 @@ fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
     s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, *uid, fixed(*lid, *uid)?))).collect()
 }
 
-/// Refuses `cmd` (Cut, Clear) with a property selected that stays with its layer: it would take the
-/// layer, which is selected for that property only. `done`: what it does to a thing (`cut`); `but`:
-/// the properties it does take.
+/// Refuses `cmd` (Cut, Clear) with a property selected that stays with its layer, or that is gone: it
+/// would take the layer, which is selected for that property only. `done`: what it does to a thing
+/// (`cut`); `but`: the properties it does take.
 fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str, but: &[(LayerId, Uid)]) -> Result<()> {
+    if let Some((layer, _)) = gone_selected(s).find(|(layer, _)| s.state.selected_layers.contains(layer)) {
+        let name = s.active_comp().and_then(|c| c.layer(layer)).map_or("", |l| l.name.as_str());
+        return Err(bad(cmd, format!("what was selected of `{name}` is not there any more; to {verb} the layer, select it by its name")));
+    }
     match fixed_selected(s).iter().find(|(layer, uid, _)| s.state.selected_layers.contains(layer) && !but.contains(&(*layer, *uid))) {
         Some((_, _, name)) => Err(bad(cmd, format!("{name} stays with its layer and can't be {done}; to {verb} the layer, select it by its name"))),
         None => Ok(()),
@@ -198,6 +226,9 @@ fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str, but: &[(LayerId,
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     if s.state.text_edit.is_some() && p.get("layers").is_none() {
         return s.execute("text.delete", json!({}));
+    }
+    if p.get("layers").is_none() {
+        refuse_locked(s, "edit.delete")?;
     }
     // Time Remap selected (its name, which selects all its keys) → time remapping off, not the
     // layer (as is usual).
@@ -212,7 +243,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         return s.execute("keyframe.delete", json!({}));
     }
     // (Points selected with their mask, which selecting a mask does: the mask goes, below.)
-    if p.get("layers").is_none() && loose_points(s).next().is_some() {
+    if p.get("layers").is_none() && !loose_points(s).is_empty() {
         return s.execute("mask.deleteVertices", json!({}));
     }
     // Puppet pins selected → delete the pins (not their layer).
@@ -265,28 +296,30 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!(ids.len()))
 }
 
-/// The points that are selected by themselves and not with the mask or shape they are of: Clear takes
-/// those points.
-fn loose_points(s: &Session) -> impl Iterator<Item = &VertexRef> {
+/// The points that are selected by themselves and not with the mask or shape they are of, which Clear
+/// takes: how many of each mask or shape.
+fn loose_points(s: &Session) -> BTreeMap<(LayerId, Uid), usize> {
+    let mut points = BTreeMap::new();
+    for v in &s.state.selected_vertices {
+        *points.entry((v.layer, v.mask)).or_default() += 1;
+    }
     let comp = s.active_comp();
-    s.state.selected_vertices.iter().filter(move |v| {
-        !s.state.selected_props.contains(&(v.layer, v.mask))
-            && comp.and_then(|c| c.layer(v.layer)).is_some_and(|l| l.props.find_group(v.mask).is_some())
-    })
+    points
+        .retain(|of, _| !s.state.selected_props.contains(of) && comp.and_then(|c| c.layer(of.0)).is_some_and(|l| l.props.find_group(of.1).is_some()));
+    points
 }
 
 /// The paths of the loose points, which Cut copies whole: each is selected (its Mask Path) with all
 /// its points. `None` when one is not, or only some of its points are.
 fn paths_of_points(s: &Session) -> Option<Vec<(LayerId, Uid)>> {
     let comp = s.active_comp();
-    let whole = |v: &VertexRef| {
-        let layer = comp?.layer(v.layer)?;
-        let path = layer.props.find_group(v.mask)?.get("path")?.uid;
-        let (mask, points) = super::path_points(layer, path, layer.layer_time(s.time()))?;
-        let selected = s.state.selected_vertices.iter().filter(|v| (v.layer, v.mask) == (layer.id, mask)).count();
+    let whole = |((layer, mask), selected): ((LayerId, Uid), usize)| {
+        let layer = comp?.layer(layer)?;
+        let path = layer.props.find_group(mask)?.get("path")?.uid;
+        let (_, points) = super::path_points(layer, path, layer.layer_time(s.time()))?;
         (selected == points && s.state.selected_props.contains(&(layer.id, path))).then_some((layer.id, path))
     };
-    loose_points(s).map(whole).collect()
+    loose_points(s).into_iter().map(whole).collect()
 }
 
 fn clear_clipboards(s: &mut Session) {
@@ -574,6 +607,9 @@ fn cut(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("layers").is_none() {
+        refuse_locked(s, "edit.cut")?;
+    }
     if !s.state.selected_keys.is_empty() && p.get("layers").is_none() {
         s.execute("keyframe.copy", json!({}))?;
         return s.execute("keyframe.delete", json!({}));
@@ -585,12 +621,36 @@ fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
         let paths = paths_of_points(s);
         let mut taken = paths.clone().unwrap_or_default();
         let remap = |l: LayerId| s.active_comp().and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| (l, pr.uid));
-        taken.extend(super::layer_time::selected_time_remap(s).into_iter().filter_map(remap));
+        let remaps: Vec<(LayerId, Uid)> = super::layer_time::selected_time_remap(s).into_iter().filter_map(remap).collect();
+        taken.extend(&remaps);
         refuse_fixed(s, "edit.cut", "cut", "cut", &taken)?;
+        // Clear takes one of these kinds and Copy another, or both: what is taken would not all be copied.
+        let alone = [!remaps.is_empty(), !loose_points(s).is_empty(), !super::puppet::selected_pins(s).is_empty()];
+        let others = !super::effect::selected_effects(s).is_empty() || !super::prop_groups::selected_to_copy(s).is_empty();
+        if alone.iter().filter(|kind| **kind).count() + usize::from(others) > 1 && alone.contains(&true) {
+            return Err(bad(
+                "edit.cut",
+                "Time Remap, the points of a mask or shape and puppet pins can't be cut with anything else; select one of them alone",
+            ));
+        }
         if paths.is_none() {
             return Err(bad(
                 "edit.cut",
                 "points can't be cut, only deleted; to cut the mask or shape they are of, select it by its name, and to cut the layer, deselect them",
+            ));
+        }
+        // The clipboard holds one value of each property (`masks/mask/path`), whatever layer it is of.
+        let mut held = HashSet::new();
+        let comp = s.active_comp();
+        let mut place = |(lid, uid): &(LayerId, Uid)| {
+            let props = &comp?.layer(*lid)?.props;
+            let value = props.find(*uid).filter(|pr| pr.keys.is_empty())?;
+            (!held.insert(props.match_path_of(*uid)?)).then(|| value.name.clone())
+        };
+        if let Some(name) = taken.iter().find_map(&mut place) {
+            return Err(bad(
+                "edit.cut",
+                format!("the clipboard holds one {name}, and it is selected on several layers; cut them one at a time, or the masks by their names"),
             ));
         }
     }

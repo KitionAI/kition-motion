@@ -730,14 +730,21 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
-    let (_, lid) = layer_p(s, p, "prop.select")?;
+    let (cid, lid) = layer_p(s, p, "prop.select")?;
     let uid = match p.get("prop").and_then(Value::as_u64) {
-        Some(u) => u,
+        Some(u) => {
+            let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
+            if layer.props.find(u).is_none() && layer.props.find_group(u).is_none() {
+                return Err(bad("prop.select", format!("`{}` has no property @{u}", layer.name)));
+            }
+            u
+        }
         None => prop_ref(s, p, "prop.select")?.2,
     };
     let add = b_p(p, "add").unwrap_or(false);
     if !add {
         s.state.selected_props.clear();
+        s.state.selected_keys.clear();
         s.state.selected_vertices.clear();
     }
     if !s.state.selected_layers.contains(&lid) {
@@ -759,9 +766,6 @@ fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
         && let Some(pr) = s.active_comp().and_then(|c| c.layer(lid)).and_then(|l| l.props.find(uid))
     {
         let keys: Vec<KeyRef> = pr.keys.iter().map(|k| KeyRef { layer: lid, prop: uid, time: k.time }).collect();
-        if !add {
-            s.state.selected_keys.clear();
-        }
         s.state.selected_keys.extend(keys);
     }
     Ok(Value::Null)

@@ -20,11 +20,16 @@
   The first of them was taken.
 - Copy and Cut with a mask selected take the mask, and Paste puts it onto the selected layers. The whole layer was
   copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker, a puppet pin and
-  points selected by themselves, which it did the same with, and a refused Cut leaves the clipboard as it was.
+  points selected by themselves, which it did the same with, and a refused Cut leaves the clipboard as it was. So it is
+  where the clipboard would not hold all that is taken: puppet pins with an effect, the shapes of masks on two layers.
 - A property of a layer that is no longer selected (after Duplicate or Select Next Layer) is not what Copy and Cut
   take, and one selected with others on another layer leaves the first layer selected. Cut copied the property and took
   the layer.
-- Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went.
+- Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went. It went
+  too for a mask that an Undo had taken back; selecting a property that is not there is refused now.
+- What is selected instead of a mask, or of a property with keyframes, is what Delete and Cut take. They took the mask's
+  points, or the keyframes, that had been selected before.
+- Delete and Cut take nothing of a locked layer. A mask, an effect or keyframes selected before it was locked went.
 - Giving a layer a turned parent, taking it away or deleting it keeps what the layer's separate Position dimensions do
   between their keys. It is refused, with the layer's name, when they have keys at different times or are eased in ways
   that cannot be added up, for its movement would be lost. The layer stood still, or moved elsewhere. A dimension the

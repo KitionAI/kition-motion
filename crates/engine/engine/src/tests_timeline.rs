@@ -1226,6 +1226,132 @@ fn a_mask_is_cut_and_pasted_and_not_its_layer() {
     assert_eq!(masks(&s, l).len(), 2);
 }
 
+/// What is selected instead of something lets go of it: a style that has the mask's place, and a mask
+/// that has an animated property's. Clear and Cut took the points of that mask, and the keys.
+#[test]
+fn what_is_selected_instead_lets_go_of_points_and_keys() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    let layer = |s: &Session| s.active_comp().unwrap().layer(LayerId(l)).unwrap().clone();
+    let masks = |s: &Session| layer(s).masks().unwrap().groups().cloned().collect::<Vec<_>>();
+    let was = masks(&s);
+    // The style is on already: applying it again changes the selection and nothing else.
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    assert!(!s.state.selected_vertices.is_empty());
+    let project = s.project.clone();
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&s.project, &project), "nothing changed");
+    s.execute("edit.delete", json!({})).unwrap();
+    assert!(layer(&s).layer_styles().is_none(), "the style goes, which is selected");
+    assert_eq!(masks(&s), was);
+
+    for (time, value) in [(0.0, 0.2), (1.0, 0.8)] {
+        let time = kition_media_time::Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": time, "value": value})).unwrap();
+    }
+    let opacity = |s: &Session| prop(s, l, "transform/opacity").keys.len();
+    for command in ["edit.cut", "edit.delete"] {
+        s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+        assert_eq!(s.state.selected_keys.len(), 2);
+        s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!((opacity(&s), masks(&s).len()), (2, 0), "{command}");
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    // Added to the keys, the mask leaves them selected, and Clear takes them first.
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask, "add": true})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!((opacity(&s), masks(&s).len()), (0, 1));
+}
+
+/// A property that is not there is no selection, and what an Undo took back stands for nothing: Clear
+/// and Cut took the layer it had been on.
+#[test]
+fn a_property_that_is_gone_does_not_stand_for_its_layer() {
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": other, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": other, "prop": mask})).unwrap();
+    let selected = s.state.selected_props.clone();
+    let why = s.execute("prop.select", json!({"layer": l, "prop": 987_654})).unwrap_err().to_string();
+    assert!(why.contains("no property @987654"), "{why}");
+    assert_eq!(s.state.selected_props, selected);
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    let layers = |s: &Session| s.active_comp().unwrap().layers.len();
+    for command in ["edit.delete", "edit.cut"] {
+        let why = s.execute(command, json!({})).unwrap_err().to_string();
+        assert!(why.contains("not there any more"), "{command}: {why}");
+        assert_eq!(layers(&s), 2, "{command}");
+    }
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 1, "selected by its name");
+}
+
+/// Nothing of a locked layer is cut or deleted, also when it was selected before the layer was locked.
+#[test]
+fn nothing_of_a_locked_layer_is_cut_or_deleted() {
+    let (mut s, l) = setup();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.5})).unwrap();
+    for what in [json!({"layer": l, "prop": mask}), json!({"layer": l, "path": "transform/opacity"})] {
+        s.execute("prop.select", what.clone()).unwrap();
+        s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+        let project = s.project.clone();
+        for command in ["edit.cut", "edit.delete"] {
+            let why = s.execute(command, json!({})).unwrap_err().to_string();
+            assert!(why.contains("lock"), "{command} {what}: {why}");
+            assert!(std::sync::Arc::ptr_eq(&s.project, &project), "{command} {what}");
+        }
+        assert!(s.state.contents_clipboard.is_empty() && s.state.key_clipboard.is_empty(), "{what}");
+        s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": false})).unwrap();
+    }
+}
+
+/// What Cut takes is what it copied: a puppet pin beside an effect went without having been copied, and
+/// of the shapes of two masks, which have one place on the clipboard, one was lost.
+#[test]
+fn cut_refuses_what_the_clipboard_would_not_hold() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let mut masks = vec![];
+    for (layer, shape) in [(l, "rectangle"), (other, "ellipse")] {
+        masks.push((layer, s.execute("layer.addMask", json!({"layer": layer, "shape": shape})).unwrap()["mask"].as_u64().unwrap()));
+    }
+    let refused = |s: &mut Session, says: &str| {
+        let project = s.project.clone();
+        let why = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+        assert!(why.contains(says), "{why}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project));
+    };
+    for (n, (layer, mask)) in masks.iter().enumerate() {
+        let path = s.active_comp().unwrap().layer(LayerId(*layer)).unwrap().props.find_group(*mask).unwrap().get("path").unwrap().uid;
+        s.execute("prop.select", json!({"layer": layer, "prop": path, "add": n > 0})).unwrap();
+    }
+    refused(&mut s, "holds one Mask Path");
+    // The masks themselves are both kept.
+    for (n, (layer, mask)) in masks.iter().enumerate() {
+        s.execute("prop.select", json!({"layer": layer, "prop": mask, "add": n > 0})).unwrap();
+    }
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!(s.state.contents_clipboard.len(), 2);
+
+    let blur = |s: &Session| s.active_comp().unwrap().layer(LayerId(l)).unwrap().effects().unwrap().groups().next().unwrap().uid;
+    s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+    let effect = blur(&s);
+    s.execute("puppet.addPin", json!({"layer": l, "position": [5, 5]})).unwrap();
+    assert_eq!(crate::commands::puppet::selected_pins(&s).len(), 1);
+    s.execute("prop.select", json!({"layer": l, "prop": effect, "add": true})).unwrap();
+    refused(&mut s, "puppet pins can't be cut with anything else");
+}
+
 /// What Delete takes from its layer and Copy has no clipboard for is refused by Cut: it copied the
 /// whole layer.
 #[test]

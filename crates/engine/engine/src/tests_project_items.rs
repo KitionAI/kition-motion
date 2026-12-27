@@ -139,7 +139,7 @@ fn property_group_edits() {
 }
 
 /// Delete with a text animator, mask or shape group selected removes just those groups, in one
-/// undo step, and keeps their layers. A fixed group selected still deletes the layer.
+/// undo step, and keeps their layers. With a fixed group selected it is refused, by the group's name.
 #[test]
 fn delete_removes_selected_groups_not_their_layer() {
     let mut s = Session::default();
