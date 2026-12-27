@@ -972,7 +972,15 @@ impl MotionDocument {
         {
             *comp = json!(agent::ids::comp(&self.session.project, comp, "comp")?.0);
         }
-        let (request, files, facts) = self.export_files(&params)?;
+        let (request, files, mut facts) = self.export_files(&params)?;
+        // The host forwards `note` to motion_export's summary and structured result.
+        // Keep Lottie's warnings array on both the inline and chunked answers.
+        if let Some(warnings) = facts.get("warnings").and_then(Value::as_array) {
+            let note = warnings.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(". ");
+            if !note.is_empty() {
+                facts.insert("note".into(), Value::String(note));
+            }
+        }
         let size: usize = files.iter().map(|(_, bytes)| bytes.len()).sum();
         if request.path.is_some() || (files.len() < 2 && size <= at_once) {
             return self.export_answer(&request, files, facts);
@@ -3380,6 +3388,30 @@ mod tests {
         assert!(doc.session.project.render_queue.is_empty());
         assert!(doc.export("gif", &json!({ "width": 64, "height": 36 })).unwrap().starts_with(b"GIF"));
         assert!(doc.export("png", &json!({ "timeSpan": "comp" })).is_err(), "a sequence is many files");
+    }
+
+    #[test]
+    fn lottie_export_notes_survive_chunked_transfer() {
+        let mut doc = MotionDocument::create("Title.kmotion", 64, 36).unwrap();
+        let params = json!({ "format": "json" });
+        let solid = doc.execute("layer.newSolid", json!({ "name": "Title", "color": { "rgb": "#123456" } })).unwrap();
+        let clean = agent::as_agent(|| doc.export_command(&params)).unwrap();
+        assert_eq!(clean["warnings"], json!([]));
+        assert!(clean.get("note").is_none());
+
+        for effect in ["ec.generate.gradientramp", "ec.generate.checkerboard"] {
+            doc.execute("effect.apply", json!({ "layers": [solid["layer"]], "effect": effect })).unwrap();
+        }
+        let native = doc.file_export(&params).unwrap();
+        let warnings = native["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 2);
+        let chunked = agent::as_agent(|| doc.export_or_hand_over(&params, 16)).unwrap();
+        assert!(chunked["outputs"].is_array());
+        assert_eq!(chunked["warnings"], native["warnings"]);
+        let note = chunked["note"].as_str().unwrap();
+        for warning in warnings {
+            assert!(note.contains(warning.as_str().unwrap()), "{note}");
+        }
     }
 
     /// A movie of more than 48 MB was one message past the Kit Protocol's 64 MiB: the host dropped

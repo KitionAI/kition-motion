@@ -68,6 +68,8 @@
   the solid's iris transition opens.
 - Exporting text as shapes to Lottie keeps the fill and stroke of each styled character
   range. A multicolour title could come out entirely in the first letter's colour.
+- `motion_export` now tells the agent when a Lottie JSON or dotLottie file leaves
+  out an effect. The summary and the `note` field include the export warnings.
 
 ## 0.2.2026122601
 
