@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reversing keyframes, or pasting them into a reversed layer, no longer freezes the movement into a Hold keyframe.
+  Speeds pasted between two reversed layers keep their direction.
 - Pasting property values together with keyframes either adds both or changes nothing. Paste leaves locked layers
   alone, and adds only what was copied last.
 - comp.settings answers an agent with the settings it was given, and with all of them for a duration. Writing back

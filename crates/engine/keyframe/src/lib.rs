@@ -140,7 +140,7 @@ impl Keyframe {
     }
     /// Mirror the handles in time. Value slopes change sign. Motion paths and
     /// morphs use the speed of progress from the new start to the new end.
-    pub fn reverse_sides(&mut self, spatial: bool) {
+    fn reverse_sides(&mut self, spatial: bool) {
         std::mem::swap(&mut self.in_interp, &mut self.out_interp);
         std::mem::swap(&mut self.in_ease, &mut self.out_ease);
         std::mem::swap(&mut self.spatial_in, &mut self.spatial_out);
@@ -504,6 +504,20 @@ pub fn retime_roving(keys: &mut [Keyframe], spatial: bool) -> bool {
     changed
 }
 
+/// Mirror in time the handles of a run of keys, given in the order they had. A segment is held by
+/// the key it starts from alone, and an incoming Hold ends a segment that moves as a linear side
+/// ends it; swapped to the other side, that Hold would stop the segment, so it becomes linear.
+pub fn reverse_handles(keys: &mut [Keyframe], spatial: bool) {
+    for i in 0..keys.len() {
+        // The first key's segment is not in the run: held on both sides, the key holds.
+        let held = keys[i.saturating_sub(1)].out_interp == Interp::Hold;
+        if keys[i].in_interp == Interp::Hold && !held {
+            keys[i].in_interp = Interp::Linear;
+        }
+    }
+    keys.iter_mut().for_each(|k| k.reverse_sides(spatial));
+}
+
 /// Reverse a run of keys in time within `[first, last]` (Time-Reverse Keyframes): key `i` moves
 /// to `first + last - t` and in/out sides swap.
 pub fn time_reverse(keys: &mut [Keyframe], spatial: bool) {
@@ -512,8 +526,8 @@ pub fn time_reverse(keys: &mut [Keyframe], spatial: bool) {
         // Imported Tick values may span i64's full range; keep the intermediate exact.
         let reversed = i128::from(first.0) + i128::from(last.0) - i128::from(k.time.0);
         k.time = Tick(reversed.clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64);
-        k.reverse_sides(spatial);
     }
+    reverse_handles(keys, spatial);
     keys.reverse();
 }
 
@@ -1116,6 +1130,24 @@ mod tests {
         assert_eq!(keys.iter().map(|k| k.time.seconds().round() as i64).collect::<Vec<_>>(), vec![1, 3, 4]);
         assert_eq!(keys[0].value, Value::Scalar(10.0));
         assert_eq!(keys[2].in_interp, Interp::Hold);
+    }
+
+    /// A Hold on the side where a moving segment ends does not hold it, before or after the reversal.
+    #[test]
+    fn a_reversed_segment_that_moved_still_moves() {
+        let moving = vec![
+            Keyframe::new(s(0.0), Value::Scalar(0.0)),
+            Keyframe::new(s(1.0), Value::Scalar(100.0)).hold(),
+            Keyframe::new(s(2.0), Value::Scalar(40.0)),
+        ];
+        let mut reversed = moving.clone();
+        time_reverse(&mut reversed, false);
+        assert_eq!(evaluate(&moving, s(0.5), false), Some(Value::Scalar(50.0)));
+        assert_eq!(evaluate(&reversed, s(1.5), false), Some(Value::Scalar(50.0)));
+        // Keys that hold on both sides still hold.
+        let mut held = vec![Keyframe::new(s(0.0), Value::Scalar(0.0)).hold(), Keyframe::new(s(1.0), Value::Scalar(100.0)).hold()];
+        time_reverse(&mut held, false);
+        assert_eq!(evaluate(&held, s(0.5), false), Some(Value::Scalar(100.0)));
     }
 
     proptest::proptest! {

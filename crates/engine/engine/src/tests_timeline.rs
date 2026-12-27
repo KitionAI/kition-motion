@@ -404,6 +404,52 @@ fn pasted_rotation_velocity_at_different_stretches() {
     check_pasted_rotation(-0.5, -2.0);
 }
 
+/// Two solids that both play backwards, the first with `keys` on `path` selected.
+fn reversed_pair(path: &str, keys: &[(f64, Value)]) -> (Session, u64, u64) {
+    let (mut s, src) = setup();
+    animate(&mut s, src, path, keys);
+    let dst = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [src, dst]})).unwrap();
+    select_prop_keys(&mut s, src, path);
+    (s, src, dst)
+}
+
+/// Scale's speeds have a sign and Position's do not. Two reversed layers have the same clock, so a
+/// speed pasted from one into the other stays the speed it was.
+#[test]
+fn a_speed_pasted_between_two_reversed_layers_keeps_its_sign() {
+    use kition_media_time::Tick;
+
+    let (mut s, src, dst) = reversed_pair("transform/scale", &[(1.0, json!([0, 0])), (2.0, json!([100, 0]))]);
+    let third = 1.0 / 3.0;
+    s.execute("keyframe.velocity", json!({"outSpeed": [90, 0], "inSpeed": 0, "outInfluence": third, "inInfluence": third})).unwrap();
+    s.execute("keyframe.copy", json!({})).unwrap();
+    s.execute("keyframe.paste", json!({"layers": [dst], "path": "transform/position", "time": 0})).unwrap();
+    let (scale, position) = (prop(&s, src, "transform/scale"), prop(&s, dst, "transform/position"));
+    assert_eq!(position.keys[0].out_ease[0].speed, 90.0);
+    let quarter = |p: &Property| p.value_at(p.keys[0].time + Tick::from_seconds_f64(0.25)).as_vec3()[0];
+    assert!((quarter(&position) - quarter(&scale)).abs() < 1e-6, "{} is not {}", quarter(&position), quarter(&scale));
+}
+
+/// A segment that ends in a Hold side moves; pasted into a layer that plays the other way, it still does.
+#[test]
+fn a_moving_segment_pasted_into_a_reversed_layer_is_not_held() {
+    use kition_media_time::Tick;
+
+    let (mut s, src) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, src, path, &[(0.0, json!(0)), (1.0, json!(100))]);
+    select_prop_keys(&mut s, src, path);
+    s.execute("keyframe.interpolation", json!({"in": "hold", "out": "linear"})).unwrap();
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let dst = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.timeReverse", json!({"layers": [dst]})).unwrap();
+    s.execute("keyframe.paste", json!({"layers": [dst], "path": path, "time": 0})).unwrap();
+    let pasted = prop(&s, dst, path);
+    let middle = pasted.keys[0].time + Tick::from_seconds_f64(0.5);
+    assert!((pasted.value_at(middle).as_f64() - 50.0).abs() < 1e-6, "held at {:?}", pasted.value_at(middle));
+}
+
 #[test]
 fn time_reverse_keyframes() {
     let (mut s, l) = setup();

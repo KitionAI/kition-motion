@@ -250,8 +250,10 @@ pub struct KeyClip {
     pub layer: LayerId,
     /// Match-id path relative to the layer (`transform/position`), portable between layers.
     pub path: String,
-    /// Times relative to the earliest copied key and velocities, both in composition time.
+    /// Times relative to the earliest copied key, in composition time.
     pub keys: Vec<kition_motion_keyframe::Keyframe>,
+    /// The stretch of the layer they were copied from, whose clock their velocities are in.
+    pub stretch: f64,
 }
 
 /// A selected mask vertex: layer, mask group uid, vertex index.

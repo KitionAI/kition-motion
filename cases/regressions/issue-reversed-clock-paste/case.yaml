@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-reversed-clock-paste
+feature: motion.keys.properties
+intent: >-
+  Keyframes reversed in time, or pasted into a reversed layer, keep moving where they moved, also
+  into a key that holds. Between two reversed layers a pasted speed keeps its sign from Scale to
+  Position.
+layer: gate
+source:
+  kind: synthetic
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_speed_pasted_between_ }
+  - cargo-test: { package: kition-motion-engine, filter: a_moving_segment_pasted_ }
+  - cargo-test: { package: kition-motion-keyframe, filter: a_reversed_segment_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

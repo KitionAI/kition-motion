@@ -290,7 +290,7 @@ fn extract_face(s: &mut Session, p: &Value) -> Result<Value> {
                 k
             })
             .collect();
-        clip.push(crate::KeyClip { layer: lid, path, keys });
+        clip.push(crate::KeyClip { layer: lid, path, keys, stretch: layer.stretch });
     }
     super::edit::clear_clipboards(s);
     s.state.key_clipboard = clip;
