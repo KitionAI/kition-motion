@@ -711,6 +711,39 @@ fn trim_work_area_keeps_layers_after_the_end() {
     check_trim_outside(5.0, 6.0);
 }
 
+/// The playhead stays on its picture, or goes to the nearest one left.
+#[test]
+fn trim_work_area_keeps_the_playhead_inside() {
+    let at = Tick::from_seconds_f64;
+    for (before, after) in [(4.5, at(2.5)), (1.0, Tick::ZERO), (8.0, at(3.0) - at(1.0 / 30.0))] {
+        let mut s = comp();
+        s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+        s.execute("time.set", json!({"time": at(before).0})).unwrap();
+        s.execute("comp.trimToWorkArea", json!({})).unwrap();
+        assert_eq!(s.time(), after, "from {before} s");
+    }
+}
+
+/// Between the last frame and the end there is no next frame to mix in: a layer the trim left out
+/// starts there.
+#[test]
+fn a_layer_left_out_by_a_trim_is_not_mixed_into_the_last_frame() {
+    let at = Tick::from_seconds_f64;
+    let mut s = comp();
+    let inner = s.active_comp_id().unwrap();
+    let red = solid(&mut s, "#ff0000");
+    s.execute("layer.timing", json!({"layers": [red], "inPoint": at(5.0).0, "outPoint": at(6.0).0})).unwrap();
+    s.execute("comp.workArea", json!({"start": at(2.0).0, "end": at(5.0).0})).unwrap();
+    s.execute("comp.trimToWorkArea", json!({})).unwrap();
+    s.execute("comp.new", json!({"name": "Outer", "width": 640, "height": 360, "frameRate": 60, "duration": at(4.0).0})).unwrap();
+    let nested = s.execute("layer.addItem", json!({"item": inner.0})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.frameBlending", json!({"layers": [nested], "mode": "frameMix"})).unwrap();
+    s.execute("comp.setSwitch", json!({"switch": "frameBlending", "value": true})).unwrap();
+    let outer = s.active_comp().unwrap();
+    let last = kition_motion_render::render_frame(&s.project, s.active_comp_id().unwrap(), outer.frame_rate.tick_of(179), 1.0);
+    assert_eq!(last.get(320, 180), [0.0; 4]);
+}
+
 /// A project saved with an inverted work area (by an older build) is edited without a panic:
 /// `clamp` with crossed bounds would abort.
 #[test]

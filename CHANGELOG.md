@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- After Trim Comp to Work Area the playhead stays on its picture, and the layers outside the work area are not
+  heard, or blended into the last frame, where the composition is nested in a longer one.
 - Nested markers follow an expression on Time Remap, and a nested composition that preserves its frame rate.
 - Slip Edit keeps a reversed layer on its source after a change of the composition's frame rate. A slip by zero
   frames could move it.

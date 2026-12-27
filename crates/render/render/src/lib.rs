@@ -1168,7 +1168,12 @@ impl<'a> Renderer<'a> {
                     let (i, w) = frame_position(lt, nc.frame_rate);
                     if w > 1e-6 {
                         let a = sub.comp_frame(*item, nc.frame_rate.tick_of(i));
-                        let b = sub.comp_frame(*item, nc.frame_rate.tick_of(i + 1));
+                        let next = nc.frame_rate.tick_of(i + 1);
+                        // The last frame has no next one: what lies past the end is not shown.
+                        if !nc.covers(next) {
+                            return Some(Buf { img: a, offset: [0.0; 2], scale: bs });
+                        }
+                        let b = sub.comp_frame(*item, next);
                         return Some(Buf { img: blend_frames(mode, &a, &b, w as f32), offset: [0.0; 2], scale: bs });
                     }
                 }
