@@ -424,3 +424,18 @@ fn a_composition_name_that_two_have_is_refused_with_their_ids() {
     run(&mut doc, "comment.add", on(json!(other)));
     assert_eq!(threads(&mut doc).len(), 2);
 }
+
+/// A composition named with the number of another one got the comments meant for it, or the other way round.
+#[test]
+fn a_composition_name_that_is_anothers_id_is_refused_with_both_ids() {
+    let (mut doc, comp, _) = project();
+    let other = run(&mut doc, "comp.new", json!({ "name": "Other", "width": 48, "height": 48 }))["comp"].as_u64().unwrap();
+    let on = |page: Value| json!({ "anchor": { "page": page, "point": { "x": 1, "y": 2 }, "time": 0 }, "body": "Here" });
+    run(&mut doc, "comment.add", on(json!(comp.to_string())));
+    run(&mut doc, "project.rename", json!({ "id": other, "name": comp.to_string() }));
+    let why = doc.execute("comment.add", on(json!(comp.to_string()))).unwrap_err();
+    assert!(why.contains(&comp.to_string()) && why.contains(&other.to_string()), "{why}");
+    // A number is always the id.
+    run(&mut doc, "comment.add", on(json!(comp)));
+    assert_eq!(threads(&mut doc).len(), 2);
+}

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-comment-on-a-numbered-name
+feature: motion.review.comments
+intent: >-
+  A comment on a composition whose name is the number of another one is refused with both ids. It went to
+  the one with the number.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_composition_name_that_is_anothers_id_is_refused_with_both_ids }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

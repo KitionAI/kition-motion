@@ -126,8 +126,8 @@ pub fn comp_number(model: &MotionModel, id: &str) -> Option<ItemId> {
     model.ids().comps.iter().find(|(_, object)| object.as_str() == id).map(|(cid, _)| *cid)
 }
 
-/// The composition a `page` names: its `Comp` object id, its item's engine id, or its name, which
-/// is refused when several have it.
+/// The composition a `page` names: its `Comp` object id, its item's engine id, or its name. A text
+/// that names several, or is the name of one and the engine id of another, is refused.
 fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     let ids = model.ids();
     if let Some(text) = page.as_str()
@@ -135,12 +135,13 @@ fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     {
         return Ok(*cid);
     }
-    let engine = page.as_u64().or_else(|| page.as_str().and_then(|text| text.parse().ok())).map(ItemId);
-    if let Some(cid) = engine.filter(|cid| model.project.comp(*cid).is_some()) {
+    if let Some(cid) = page.as_u64().map(ItemId).filter(|cid| model.project.comp(*cid).is_some()) {
         return Ok(cid);
     }
-    let named =
-        |cid: &ItemId| model.project.items.get(cid).is_some_and(|item| page.as_str().is_some_and(|name| item.name.eq_ignore_ascii_case(name)));
+    let named = |cid: &ItemId| {
+        let name = model.project.items.get(cid).map(|item| item.name.as_str());
+        page.as_str().is_some_and(|text| text.parse() == Ok(cid.0) || name.is_some_and(|name| name.eq_ignore_ascii_case(text)))
+    };
     let found: Vec<ItemId> = model.project.comps().map(|(cid, _)| *cid).filter(named).collect();
     match found[..] {
         [one] => Ok(one),
