@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-queue-output-refusal
+feature: motion.editor.render-queue
+intent: >-
+  A host write failure leaves a failed job with the paths it already saved, even if the
+  user pressed Stop or Stop All during the write. The next job obeys that choice.
+  A failed first write shows no stale path and retrying delivers every frame.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/tests/renderStop.mjs, license: Apache-2.0 }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderStop.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderStop.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

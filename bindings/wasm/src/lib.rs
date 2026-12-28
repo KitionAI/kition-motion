@@ -76,10 +76,20 @@ fn io_error(message: String) -> std::io::Error {
     std::io::Error::new(kind, message)
 }
 
+/// A name can be taken once, whichever operation finished last. Only command files
+/// (a preset, for example) are also readable by the engine as inputs.
+#[derive(Clone)]
+enum Download {
+    Command(Arc<[u8]>),
+    Render(Arc<[u8]>),
+}
+
 /// The project file and what the engine writes live in memory; footage is a lent file.
 #[derive(Default)]
 struct KitServices {
-    memory: Mutex<HashMap<String, Arc<[u8]>>>,
+    /// The open project and generated footage stay private even on a name collision.
+    stored: Mutex<HashMap<String, Arc<[u8]>>>,
+    downloads: Mutex<HashMap<String, Download>>,
     /// Lent files found where the project names them, until one cannot be read.
     found: Mutex<HashSet<String>>,
     /// Lent files that are there and could not be read, with the reason.
@@ -87,8 +97,27 @@ struct KitServices {
 }
 
 impl KitServices {
+    fn downloads(&self) -> std::sync::MutexGuard<'_, HashMap<String, Download>> {
+        self.downloads.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn memory(&self, path: &str) -> Option<Arc<[u8]>> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned()
+        if let Some(bytes) = self.stored.lock().unwrap_or_else(PoisonError::into_inner).get(path) {
+            return Some(bytes.clone());
+        }
+        match self.downloads().get(path.trim_start_matches('/')) {
+            Some(Download::Command(bytes)) => Some(bytes.clone()),
+            _ => None,
+        }
+    }
+
+    fn publish(&self, files: impl IntoIterator<Item = (String, Arc<[u8]>)>) {
+        self.downloads().extend(files.into_iter().map(|(name, bytes)| (name, Download::Render(bytes))));
+    }
+
+    #[cfg(test)]
+    fn output_count(&self) -> usize {
+        self.downloads().len()
     }
 
     fn found(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
@@ -145,7 +174,9 @@ impl Services for KitServices {
     }
 
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+        let name = path.trim_start_matches('/').to_owned();
+        let bytes = Arc::from(data);
+        self.downloads().insert(name, Download::Command(bytes));
         Ok(())
     }
 
@@ -165,7 +196,8 @@ impl Services for KitServices {
     }
 
     fn store_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        self.write_file(path, data)
+        self.stored.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+        Ok(())
     }
 
     fn list_dir(&self, _dir: &str) -> Vec<String> {
@@ -329,7 +361,7 @@ pub struct MotionDocument {
     pub(crate) pen_masks: bool,
     /// The project as it was when the Render Queue panel's Render was pressed: every job of
     /// that run renders from it (see [`editor_reads`]).
-    render_snapshot: Option<Arc<kition_motion_project::Project>>,
+    render_snapshot: Option<editor_reads::QueueSnapshot>,
     /// What the canvas tools name a new shape layer (`形状图层` in Chinese), numbered; `None`: the
     /// engine's English name. The editor sets it in its language (`setLayerNames`).
     pub(crate) shape_layer_name: Option<String>,
@@ -465,23 +497,23 @@ impl MotionDocument {
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
     }
 
-    /// Renders land in memory, where the host takes them out and saves them as new files, and
-    /// their names on `files`.
-    fn exporter(services: &Arc<KitServices>, files: movie::Files) -> Arc<dyn kition_motion_engine::render_queue::Exporter> {
-        let services = services.clone();
+    /// The host takes files by the names in the report, without the virtual root.
+    fn exporter(write: impl Fn(String, Arc<[u8]>) + Send + Sync + 'static) -> Arc<dyn kition_motion_engine::render_queue::Exporter> {
         let sink: Arc<kition_motion_export::Sink> = Arc::new(move |path: &str, data: Vec<u8>| {
-            files.add(path);
-            services.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+            write(path.trim_start_matches('/').to_owned(), Arc::from(data));
         });
         Arc::new(kition_motion_host::FileExporter { sink: Some(sink) })
     }
 
-    /// The session an export of `project`, a copy of the document's, renders in, and the list its
-    /// files go on.
+    /// The session an export of `project`, a copy of the document's, renders in, and its own
+    /// files, including any log.
     pub(crate) fn export_session(&self, project: kition_motion_project::Project) -> (Session, movie::Files) {
         let files = movie::Files::default();
         let mut session = Self::new_session(&self.services, &self.pool);
-        session.exporter = Some(Self::exporter(&self.services, files.clone()));
+        let pending = files.clone();
+        session.exporter = Some(Self::exporter(move |name, bytes| {
+            pending.lock().unwrap_or_else(PoisonError::into_inner).insert(name, bytes);
+        }));
         session.max_pixels = self.session.max_pixels;
         session.state = self.session.state.clone();
         session.project = Arc::new(project);
@@ -493,7 +525,8 @@ impl MotionDocument {
         session.services = services.clone();
         session.footage = pool.clone();
         session.importer = Some(Arc::new(LentImporter { pool: pool.clone() }));
-        session.exporter = Some(Self::exporter(services, movie::Files::default()));
+        let host = services.clone();
+        session.exporter = Some(Self::exporter(move |name, bytes| host.publish([(name, bytes)])));
         session.models_dir = None;
         // The host owns every file (KHP A29): nothing reaches the file system by path, neither
         // the engine (auto-saves, the log file, disk caches, scripts, folders), the footage
@@ -593,7 +626,7 @@ impl MotionDocument {
     pub(crate) fn let_go_of_unused_footage(&mut self) {
         let mut used = footage_files(&self.session.project);
         if let Some(copy) = &self.render_snapshot {
-            used.extend(footage_files(copy));
+            used.extend(footage_files(&copy.project));
         }
         if let Some(running) = self.export.with(|job| job.render.as_ref().map(|export| export.footage().clone())).flatten() {
             used.extend(running);
@@ -863,8 +896,8 @@ impl MotionDocument {
         let request = ExportRequest::parse(params).map_err(command_failure)?;
         let mut export = self.new_request_export(&request, path)?;
         while !export.step(f64::INFINITY).finished {}
-        let path = export.finished().inspect_err(|_| self.drop_files(&export))?;
-        self.take_file(&path).ok_or_else(|| "the render produced no file".to_owned())
+        let path = export.finished()?;
+        export.take_files().remove(path.trim_start_matches('/')).map(|bytes| bytes.to_vec()).ok_or_else(|| "the render produced no file".to_owned())
     }
 
     /// The render of `request` (one the Render Queue's encoders make: [`ExportRequest::rendered`])
@@ -897,8 +930,7 @@ impl MotionDocument {
     fn request_job(&self, request: &ExportRequest) -> Result<movie::Job, String> {
         if !request.rendered() {
             let written = export::write(&self.session, request).map_err(command_failure)?;
-            self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(written.name.clone(), Arc::from(written.bytes));
-            return Ok(movie::Job::written(vec![written.name], request.format.mime(), written.facts));
+            return Ok(movie::Job::written(written.name, written.bytes, request.format.mime(), written.facts));
         }
         let (comp, name) = export::comp_of(&self.session, request).map_err(command_failure)?;
         let request = ExportRequest { comp: Some(json!(comp.0)), ..request.clone() };
@@ -927,15 +959,9 @@ impl MotionDocument {
     /// once finished its files in memory, or why it failed.
     fn step_job(&self, job: &mut movie::Job, milliseconds: f64) -> movie::Report {
         let Some(export) = job.render.as_mut() else {
-            return movie::Report {
-                done: 1,
-                total: 1,
-                finished: true,
-                files: job.files.clone(),
-                mime: job.mime,
-                facts: job.facts.clone(),
-                error: None,
-            };
+            let files = job.files.keys().cloned().collect();
+            self.services.publish(job.files.drain());
+            return movie::Report { done: 1, total: 1, finished: true, files, mime: job.mime, facts: job.facts.clone(), error: None };
         };
         let progress = export.step(milliseconds);
         if !progress.finished {
@@ -947,10 +973,7 @@ impl MotionDocument {
         report.facts = job.facts.clone();
         match self.finished_files(export) {
             Ok(files) => report.files = files,
-            Err(error) => {
-                self.drop_files(export);
-                report.error = Some(error);
-            }
+            Err(error) => report.error = Some(error),
         }
         report
     }
@@ -1070,24 +1093,25 @@ impl MotionDocument {
         Ok(report)
     }
 
-    /// A finished render's own files, by name, left in memory: the one file of a movie or a sound,
-    /// or every frame of an image sequence (its output named the frame number `[#####]`), in order.
-    /// A render that failed answers why.
+    /// Both the queue and the export dialog render a single output module into a private
+    /// list of writes. Its media files share the first output's extension. The render log
+    /// does not. A # in a movie name is literal, and a sequence can omit its frame token.
     fn finished_files(&self, export: &movie::Export) -> Result<Vec<String>, String> {
         let first = export.finished()?;
-        let pattern = export.path().to_owned();
-        let names = if pattern.contains('#') {
-            let own: HashSet<String> = export.files().iter().map(|name| name.trim_start_matches('/').to_owned()).collect();
-            self.sequence_files(&pattern).into_iter().filter(|name| own.contains(name)).collect()
-        } else {
-            vec![first.trim_start_matches('/').to_owned()]
-        };
+        let extension = std::path::Path::new(&first).extension();
+        let files = export.take_files();
+        let mut names: Vec<_> = files.keys().filter(|path| std::path::Path::new(path).extension() == extension).cloned().collect();
+        // The only varying part of a sequence name is the nonnegative frame number.
+        // It may outgrow its padding. With [#], frame 9 still comes before frame 10.
+        names.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
         if names.is_empty() {
             return Err("the render produced no file".to_owned());
         }
+        self.services.publish(files);
         Ok(names)
     }
 
+    #[cfg(test)]
     /// The files in memory an image sequence named `pattern` wrote (`Comp_[#####].png`: the
     /// part before the run of `#`, digits, the part after), in order.
     fn sequence_files(&self, pattern: &str) -> Vec<String> {
@@ -1095,7 +1119,7 @@ impl MotionDocument {
         let Some(at) = pattern.find('#') else { return Vec::new() };
         let prefix = pattern.get(..at).unwrap_or("").trim_end_matches('[');
         let suffix = pattern.get(at..).unwrap_or("").trim_start_matches('#').trim_start_matches(']');
-        let memory = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        let memory = self.services.downloads();
         let mut names: Vec<String> = memory
             .keys()
             .map(|key| key.trim_start_matches('/'))
@@ -1112,14 +1136,6 @@ impl MotionDocument {
         names.sort();
         names.dedup();
         names
-    }
-
-    /// Drops what `export` wrote, its render log too: a render that failed or was stopped leaves
-    /// nothing for a later one of the same name to answer with.
-    fn drop_files(&self, export: &movie::Export) {
-        for name in export.files() {
-            let _ = self.take_file(&name);
-        }
     }
 
     /// File ▸ Dependencies ▸ Collect Files: a copy of the project and every footage file it uses,
@@ -1158,10 +1174,10 @@ impl MotionDocument {
         let project_name = self.name.rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or("Project.kmotion").to_owned();
         // The project's own `.kmotion` file (its document, with the copied footage's paths).
         memory.push((format!("{folder}/{project_name}"), Arc::from(self.session.file_bytes_of(&project).map_err(|error| error.to_string())?)));
-        let mut written = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut written = self.services.downloads();
         for (name, bytes) in memory {
             files.push(name.clone());
-            written.insert(name, bytes);
+            written.insert(name, Download::Command(bytes));
         }
         Ok(json!({ "files": files, "missing": missing }))
     }
@@ -1265,13 +1281,10 @@ impl MotionDocument {
 
     /// Stops the running job, if any, and drops what it wrote; whether one was running.
     fn drop_job(&mut self) -> bool {
-        let Some(mut job) = self.export.take() else { return false };
-        for name in std::mem::take(&mut job.files) {
-            let _ = self.take_file(&name);
+        let Some(job) = self.export.take() else { return false };
+        if let Some(mut export) = job.render {
+            export.cancel();
         }
-        let Some(mut export) = job.render else { return true };
-        export.cancel();
-        self.drop_files(&export);
         true
     }
 
@@ -1341,12 +1354,13 @@ impl MotionDocument {
 
     /// Takes a file the engine wrote (an export) out of memory; the host saves it.
     pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
-        if path == self.name {
+        let name = path.trim_start_matches('/');
+        if name == self.name.trim_start_matches('/') {
             return None;
         }
-        let mut memory = self.services.memory.lock().unwrap_or_else(PoisonError::into_inner);
-        let rooted = format!("/{}", path.trim_start_matches('/'));
-        memory.remove(path).or_else(|| memory.remove(&rooted)).map(|bytes| bytes.to_vec())
+        let file = self.services.downloads().remove(name)?;
+        let (Download::Command(bytes) | Download::Render(bytes)) = file;
+        Some(bytes.to_vec())
     }
 }
 
@@ -1728,7 +1742,7 @@ impl KitDocument for MotionDocument {
 
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let services = Arc::new(KitServices::default());
-        services.write_file(name, bytes).map_err(|error| error.to_string())?;
+        services.store_file(name, bytes).map_err(|error| error.to_string())?;
         let pool = Arc::new(MediaPool::new());
         let mut session = Self::new_session(&services, &pool);
         session.execute("file.open", json!({ "path": name })).map_err(|error| error.to_string())?;
@@ -1969,8 +1983,16 @@ impl KitDocument for MotionDocument {
             Some(kdm_state) => Self::open_with_kdm_state(&self.name, &[], &kdm_state.snapshot().map_err(|error| error.to_string())?, &[])?,
             None => Self::open(&self.name, &self.session.file_bytes().map_err(|error| error.to_string())?)?,
         };
-        *copy.services.memory.lock().unwrap_or_else(PoisonError::into_inner) =
-            self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let stored = self.services.stored.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        *copy.services.stored.lock().unwrap_or_else(PoisonError::into_inner) = stored;
+        let commands = self
+            .services
+            .downloads()
+            .iter()
+            .filter(|(_, file)| matches!(file, Download::Command(_)))
+            .map(|(name, file)| (name.clone(), file.clone()))
+            .collect();
+        *copy.services.downloads() = commands;
         copy.session.state = self.session.state.clone();
         copy.session.prefs = self.session.prefs.clone();
         copy.restore_editor_state(&self.editor_state())?;
@@ -2481,6 +2503,12 @@ pub mod web {
         #[wasm_bindgen(js_name = renderSnapshot)]
         pub fn render_snapshot(&mut self) -> String {
             self.0.render_snapshot().to_string()
+        }
+
+        /// Render from this copy and return the destinations of its enabled jobs.
+        #[wasm_bindgen(js_name = renderSnapshotItems)]
+        pub fn render_snapshot_items(&mut self) -> String {
+            self.0.render_snapshot_items().to_string()
         }
 
         /// Drops the render queue's copy (see [`MotionDocument::drop_render_snapshot`]).
@@ -3146,7 +3174,7 @@ mod tests {
         doc.execute("prop.set", json!({ "layer": layer, "path": "transform/position", "value": [7_500, 15_000] })).unwrap();
         let mut doc = MotionDocument::open("Big.kmotion", &doc.save(None).unwrap()).unwrap();
         assert_eq!(doc.comp_size(), Some((30_000, 30_000)));
-        let written = |doc: &MotionDocument| doc.services.memory.lock().unwrap().len();
+        let written = |doc: &MotionDocument| doc.services.output_count();
         let files = written(&doc);
 
         for request in [r#"{"format":"mp4"}"#, r#"{"format":"png","timeSpan":"comp"}"#, r#"{"format":"png"}"#] {
@@ -3451,6 +3479,9 @@ mod tests {
         let job = doc.export_start(r#"{"format":"png","timeSpan":"comp"}"#).unwrap();
         doc.export_step(job, 0.0).unwrap();
         assert!(doc.export_cancel(job));
+        // The second frame of the earlier completed export still belongs to the host.
+        let previous = image::load_from_memory(&doc.take_file(&format!("{shot}_00001.png")).unwrap()).unwrap();
+        assert_eq!((previous.width(), previous.height()), (32, 18));
         assert!(doc.sequence_files(&format!("{shot}_[#####].png")).is_empty());
         let names = finish(&mut doc, r#"{"format":"wav"}"#);
         assert_eq!(names, vec![format!("{shot}.wav")]);
@@ -3484,7 +3515,7 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-        let before = doc.services.memory.lock().unwrap().len();
+        let before = doc.services.output_count();
         let whole = json!({ "format": "png", "timeSpan": "comp" });
         let job = doc.export_start(&whole.to_string()).unwrap();
         let mut held = 0;
@@ -3493,13 +3524,14 @@ mod tests {
             if report.finished {
                 break report.error.unwrap();
             }
-            held = held.max(doc.services.memory.lock().unwrap().len() - before);
+            held = held.max(doc.export.with(|job| job.render.as_ref().unwrap().file_count()).unwrap());
+            assert_eq!(doc.services.output_count(), before, "unfinished frames are private");
         };
         assert!(error.contains("moved.mp4"), "{error}");
         assert!(held > 2, "its first frames were there: {held}");
-        assert_eq!(doc.services.memory.lock().unwrap().len(), before, "a failed export leaves no file");
+        assert_eq!(doc.services.output_count(), before, "a failed export leaves no file");
         assert!(doc.execute("file.export", whole).is_err());
-        assert_eq!(doc.services.memory.lock().unwrap().len(), before, "nor one run to its end at once");
+        assert_eq!(doc.services.output_count(), before, "nor one run to its end at once");
 
         // A file of an earlier export that nobody took is not this one's either.
         let shot = export::comp_of(&doc.session, &ExportRequest::parse(&json!({ "format": "png" })).unwrap()).unwrap().1;

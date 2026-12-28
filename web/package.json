@@ -36,6 +36,8 @@
     "test:handFixes": "node tests/handFixes.mjs chromium && node tests/handFixes.mjs webkit",
     "test:project": "node tests/project.mjs chromium && node tests/project.mjs webkit",
     "test:renderQueue": "node tests/renderQueue.mjs chromium && node tests/renderQueue.mjs webkit",
+    "test:renderSnapshot": "node tests/renderSnapshot.mjs chromium && node tests/renderSnapshot.mjs webkit",
+    "test:renderStop": "node tests/renderStop.mjs chromium && node tests/renderStop.mjs webkit",
     "test:keyframes": "node tests/keyframes.mjs chromium && node tests/keyframes.mjs webkit",
     "test:info": "node tests/info.mjs chromium && node tests/info.mjs webkit",
     "test:shortcuts": "node scripts/shortcuts.mjs --check",

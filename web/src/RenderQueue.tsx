@@ -16,7 +16,7 @@ import { failed, failedReason } from './errors'
  * the project by the host.
  *
  * The rule for edits made while it renders: Render takes a copy of the project when it is pressed
- * (`renderSnapshot`), and every job of that run renders from the copy. The editor stays usable:
+ * (`renderSnapshotItems`), and every job of that run renders from the copy. The editor stays usable:
  * edits, undo and new jobs go on in the document and reach the next run, never a job already
  * started or waiting in this one. The jobs of the run cannot be moved or removed until it ends.
  */
@@ -73,6 +73,7 @@ export type QueueItem = {
   index: number
   comp: number
   compName?: string | null
+  outputPath?: string | null
   render: boolean
   width?: number
   height?: number
@@ -84,6 +85,8 @@ export type QueueItem = {
   output?: { format?: string; output?: string; channels?: string; resize?: { enabled?: boolean; width?: number; height?: number } }
 }
 
+type RenderItem = Pick<QueueItem, 'id' | 'compName' | 'frames' | 'output' | 'outputPath'>
+
 /** What happened to a job in this session's runs. */
 export type JobState = {
   state: 'waiting' | 'rendering' | 'done' | 'failed' | 'stopped'
@@ -92,7 +95,7 @@ export type JobState = {
   /** `performance.now()` when it started, and how long it took once it ended (ms). */
   started?: number
   elapsed?: number
-  /** The file written, or why it failed. */
+  /** A failed sequence can have both saved files and an error. */
   file?: string
   error?: string
 }
@@ -152,13 +155,13 @@ function outputParams(settings: JobSettings, compName: string) {
 }
 
 /** A job's format, from the item's stored format. */
-const formatOf = (item: QueueItem) => QUEUE_FORMATS.find((format) => format.id === item.output?.format)
+const formatOf = (item: RenderItem) => QUEUE_FORMATS.find((format) => format.id === item.output?.format)
 
-/** A job's output, folder and file, with `[compName]` and `[fileExtension]` filled in. */
-export function outputOf(item: QueueItem) {
+/** The engine resolves tokens and sanitizes names before we split the virtual path. */
+export function outputOf(item: RenderItem) {
   const format = formatOf(item)
   const extension = format?.extension ?? (item.output?.format ?? '').toLowerCase()
-  const raw = (item.output?.output || '[compName].[fileExtension]').replace(/\[compName\]/g, item.compName ?? 'Composition').replace(/\[fileExtension\]/g, extension)
+  const raw = item.outputPath || item.output?.output || fileName(item.compName ?? 'Composition')
   const parts = raw.replace(/\\/g, '/').split('/').filter(Boolean)
   const file = fileName(parts.pop() ?? 'Composition') || 'Composition'
   const named = extension && !file.toLowerCase().endsWith(`.${extension}`) ? `${file.replace(/\.[^.]*$/, '')}.${extension}` : file
@@ -223,7 +226,7 @@ function defaultFolder(format: QueueFormat, compName: string, t: Strings, taken:
 }
 
 /** A composition's image-sequence folder name, before any number, from a `queue.sequenceFolder` pattern. */
-const baseFrom = (pattern: string, compName: string) => presetFolder(fileName(pattern.replace('{name}', fileName(compName) || 'Composition'))) || 'sequence'
+const baseFrom = (pattern: string, compName: string) => presetFolder(fileName(pattern.replace('{name}', () => fileName(compName) || 'Composition'))) || 'sequence'
 
 /** The name of a composition's image-sequence folder in the interface's language, before any number (what a new folder is called). */
 const sequenceBase = (compName: string, t: Strings) => baseFrom(t('queue.sequenceFolder', { name: '{name}' }), compName)
@@ -265,7 +268,7 @@ const foldersOf = (items: readonly QueueItem[] | undefined, t: Strings) => new S
  * job keeps its folder from when it is made or becomes a sequence (the project holds it, so every
  * language renders to the same place); only a job saved without one falls back to this name.
  */
-function jobFolder(item: QueueItem, t: Strings) {
+function jobFolder(item: RenderItem, t: Strings) {
   const { folder } = outputOf(item)
   const format = formatOf(item)
   return folder || (format && SEQUENCES.has(format.id) ? sequenceBase(item.compName ?? '', t) : '')
@@ -277,6 +280,14 @@ function jobFolder(item: QueueItem, t: Strings) {
  * it. A job whose folder was typed or taken from a preset in its own dialog leaves this list.
  */
 const inheritedFolders = new Map<number, string>()
+
+// Only count paths acknowledged by the host. A later file in a sequence may fail.
+function savedFiles(paths: string[], folder: string, t: Strings) {
+  const path = paths[0]
+  if (!path) return ''
+  const first = path.split('/').slice(folder ? folder.split('/').length : 0).join('/') || path
+  return paths.length > 1 ? t('queue.files', { count: paths.length, first }) : first
+}
 
 /** Milliseconds as `1:05` (minutes and seconds). */
 const clock = (ms: number) => {
@@ -330,38 +341,48 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
 
   /** Render: every job whose Render box is on, one after another, from a copy of the project taken now. */
   const render = useCallback(
-    async (items: readonly QueueItem[]) => {
+    async () => {
       if (!doc || busy.current) return
       busy.current = true
+      stopOne.current = false
       stopAll.current = false
       setRendering(true)
-      let ids: number[] = []
+      // A just-saved output can still be missing from the panel. Render from the snapshot alone.
+      let items: RenderItem[] = []
       try {
-        ids = (parseAnswer<number[]>(await doc.invoke<string>('renderSnapshot')) ?? []).filter((id) => typeof id === 'number')
+        items = parseAnswer<RenderItem[]>(await doc.invoke<string>('renderSnapshotItems')) ?? []
       } catch (error) {
         failed(t, t('queue.failed'), error)
       }
-      const byId = new Map(items.map((item) => [item.id, item]))
       setJobs((now) => {
         const next = new Map(now)
-        for (const id of ids) next.set(id, { state: 'waiting', done: 0, total: byId.get(id)?.frames ?? 0 })
+        for (const item of items) next.set(item.id, { state: 'waiting', done: 0, total: item.frames ?? 0 })
         return next
       })
+      const stopped = () => stopOne.current || stopAll.current
       let written = 0
-      for (const id of ids) {
+      for (const item of items) {
         if (stopAll.current) break
-        const item = byId.get(id)
-        const { file } = item ? outputOf(item) : { file: `render-${id}.mp4` }
-        const inside = item ? jobFolder(item, t) : ''
-        stopOne.current = false
+        const { id } = item
+        const { file } = outputOf(item)
+        const inside = jobFolder(item, t)
         setCurrent(id)
         const started = performance.now()
         update(id, { state: 'rendering', started, done: 0 })
+        const paths: string[] = []
         let job: number | null = null
         try {
-          job = await startJob(doc, { queueItem: id, path: file })
-          let now: ExportReport = { finished: false, progress: 0, done: 0, total: byId.get(id)?.frames ?? 0 }
-          while (!now.finished && !stopOne.current && !stopAll.current) {
+          // Stop can arrive while the first snapshot is still being prepared.
+          if (stopOne.current) {
+            update(id, { state: 'stopped', elapsed: 0 })
+            continue
+          }
+          // The stepper expands the pattern itself. Pass only its original basename:
+          // a resolved name may itself contain literal text such as "[compName]".
+          const pattern = fileName(item.output?.output?.split(/[\\/]/).pop() ?? '')
+          job = await startJob(doc, { queueItem: id, path: pattern || file })
+          let now: ExportReport = { finished: false, progress: 0, done: 0, total: item.frames ?? 0 }
+          while (!now.finished && !stopped()) {
             now = await stepJob(doc, job)
             update(id, { done: now.done, total: now.total })
             // A pause between steps: the engine's queue empties, so keys held while it answered
@@ -374,22 +395,33 @@ export function useRenderQueue({ doc, host, run, query, t }: { doc: KitEngine | 
             continue
           }
           if (now.error) throw new Error(now.error)
-          // The movie or sound, or every frame of a sequence, into the job's folder.
+          // Take the completed job's files even on Stop so none stay pending in
+          // the engine. A write already sent to the host can finish. Check again
+          // before sending another and keep the paths the host actually wrote.
           const into = [folder, inside].filter(Boolean).join('/')
-          const paths: string[] = []
-          for (const each of await takeFiles(doc, now)) paths.push(await host.exportFile([into, each.name].filter(Boolean).join('/'), each.bytes))
-          written += 1
-          const shown = (path: string) => path.split('/').slice(folder ? folder.split('/').length : 0).join('/') || path
-          update(id, { state: 'done', elapsed: performance.now() - started, file: paths.length === 1 ? shown(paths[0]) : t('queue.files', { count: paths.length, first: shown(paths[0] ?? '') }) })
+          for (const each of await takeFiles(doc, now)) {
+            if (stopped()) break
+            paths.push(await host.exportFile([into, each.name].filter(Boolean).join('/'), each.bytes))
+          }
+          const state = stopped() ? 'stopped' : 'done'
+          if (state === 'done') written += 1
+          update(id, { state, elapsed: performance.now() - started, file: savedFiles(paths, folder, t) })
         } catch (error) {
           if (job !== null) await cancelJob(doc, job)
-          update(id, { state: 'failed', elapsed: performance.now() - started, error: failedReason(t, `render queue job ${id} (${file})`, error) })
+          update(id, {
+            state: 'failed',
+            elapsed: performance.now() - started,
+            file: savedFiles(paths, folder, t),
+            error: failedReason(t, `render queue job ${id} (${file})`, error),
+          })
+        } finally {
+          stopOne.current = false
         }
       }
       // Jobs this run never reached (Stop All) wait for the next.
       setJobs((now) => {
         const next = new Map(now)
-        for (const id of ids) if (next.get(id)?.state === 'waiting') next.delete(id)
+        for (const { id } of items) if (next.get(id)?.state === 'waiting') next.delete(id)
         return next
       })
       await doc.invoke<boolean>('dropRenderSnapshot').catch(() => false)
@@ -483,7 +515,7 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
               </Button>
             </>
           ) : (
-            <Button variant="ghost" disabled={readOnly || !anyOn} onClick={() => void queue.render(items)} title={anyOn ? undefined : t('queue.nothingOn')} data-testid="motion-queue-render">
+            <Button variant="ghost" disabled={readOnly || !anyOn} onClick={() => void queue.render()} title={anyOn ? undefined : t('queue.nothingOn')} data-testid="motion-queue-render">
               <PlayIcon size={12} aria-hidden="true" />
               {t('queue.render')}
             </Button>
@@ -500,6 +532,7 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
           const format = formatOf(item)
           const canRender = format != null
           const elapsed = job?.state === 'rendering' && job.started != null ? performance.now() - job.started : (job?.elapsed ?? 0)
+          const status = job?.file && (job.state === 'stopped' || job.state === 'failed') ? `${job.state}WithFile` : job?.state
           const left = job?.state === 'rendering' && job.done > 0 && job.total > job.done ? (elapsed * (job.total - job.done)) / job.done : null
           return (
             <div key={item.id} className="motion-queue-row" data-state={job?.state ?? (item.render ? 'queued' : 'off')} data-testid={`motion-queue-item-${item.id}`}>
@@ -546,7 +579,7 @@ export function RenderQueuePanel({ queue, onClose }: { queue: RenderQueueRuns; o
                       <span>{t('queue.progress', { done: job.done, total: job.total, elapsed: clock(elapsed), left: left == null ? '–' : clock(left) })}</span>
                     </>
                   ) : (
-                    <span>{t(`queue.state.${job.state}`, { file: job.file ?? '', error: job.error ?? '', elapsed: clock(job.elapsed ?? 0) })}</span>
+                    <span>{t(`queue.state.${status}`, { file: job.file ?? '', error: job.error ?? '', elapsed: clock(job.elapsed ?? 0) })}</span>
                   )}
                 </div>
               ) : !canRender ? (

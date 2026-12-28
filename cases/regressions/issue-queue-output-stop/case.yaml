@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-queue-output-stop
+feature: motion.editor.render-queue
+intent: >-
+  Stop and Stop All work while the editor prepares the queue, receives the final step,
+  takes the sequence from the engine or waits for the host to write a frame.
+  Only writes already sent to the host may finish. Stop lets the next job run,
+  Stop All leaves it queued, and a fresh run delivers the whole sequence.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/tests/renderStop.mjs, license: Apache-2.0 }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderStop.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderStop.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300
