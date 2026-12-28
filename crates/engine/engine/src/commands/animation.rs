@@ -383,7 +383,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Exponential Scale",
             ["Animation", "Keyframe Assistant"],
             None,
-            "{} — two selected Scale keys",
+            "{}",
             has_keys,
             exponential_scale
         ),
