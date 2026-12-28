@@ -917,7 +917,7 @@ fn import_preset(s: &mut Session, p: &Value) -> Result<Value> {
     let (manifest, mut sub, entries) = read_preset(&bytes).map_err(|e| bad(C, e))?;
     let name = manifest.get("name").and_then(Value::as_str).unwrap_or("Graphic Preset").to_string();
     let tcomp = manifest.get("comp").and_then(Value::as_u64).map(ItemId).ok_or_else(|| bad(C, "manifest has no `comp`"))?;
-    let base = s.project.next_id;
+    let base = s.next_id();
     let new_comp = ItemId(tcomp.0.checked_add(base).ok_or_else(|| bad(C, "graphic preset composition ID offset exceeds the supported range"))?);
     controls::offset_ids(&mut sub, base).map_err(|error| bad(C, error.to_string()))?;
     // Media next to the graphic preset: `<dir>/<stem> Media/<item>/<file>`.

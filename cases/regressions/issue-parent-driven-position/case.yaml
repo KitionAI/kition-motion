@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-parent-driven-position
+feature: motion.layer.basics
+intent: >-
+  Changing the parent stops before any edit when an expression controls Position
+  or a 3D layer turns along its path. A parent change without compensation keeps the authored values.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/parenting_3d_position.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: parenting_3d_position, filter: parenting_driven_position }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-collect-missing-parent-folder
+feature: motion.file.projects
+intent: >-
+  A collected project keeps the original location of a missing file above its folder.
+  An image beside the collection with the same name stays unrelated.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: collect_missing_parent_folder }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -450,7 +450,11 @@ impl Session {
         let finished = job.is_finished();
         let changed = !frames.is_empty();
         if changed {
-            write_frames(Arc::make_mut(&mut self.project), job, &frames);
+            // Face tracking can add an effect outside Session::edit.
+            let next = self.next_id();
+            let project = Arc::make_mut(&mut self.project);
+            project.next_id = next;
+            write_frames(project, job, &frames);
             if self.state.active_comp == Some(job.comp)
                 && let Some(last) = frames.last()
             {

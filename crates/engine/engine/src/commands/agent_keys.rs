@@ -65,6 +65,7 @@ fn keep_unsaid(k: &mut Keyframe, old: &Keyframe) {
 /// neighbours, wherever that falls. Answers the keys as [`read_keys`] reads them.
 pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd: &str) -> Result<Value> {
     let (cid, lid, uid) = resolve(s, layer, path, cmd)?;
+    super::unlocked(s, cid, vec![lid], cmd)?;
     let (times, replaced) = {
         let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
         let l = comp.layer(lid).ok_or(EngineError::NoComp)?;

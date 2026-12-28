@@ -57,7 +57,7 @@ impl Collected {
             *path = done.clone();
             return;
         }
-        let Some(bytes) = self.bytes(services, path) else { return };
+        let Some(bytes) = self.source(services, path) else { return };
         let to = format!("{FOLDER}/{}", self.name(services, file_name(path), true));
         self.read.push((to.clone(), bytes));
         self.files.insert(std::mem::replace(path, to.clone()), to);
@@ -73,7 +73,7 @@ impl Collected {
             *path = done.clone();
             return;
         }
-        let Some(bytes) = self.bytes(services, path) else { return };
+        let Some(bytes) = self.source(services, path) else { return };
         let name = file_name(path);
         let from = path[..path.len() - name.len()].trim_end_matches(['/', '\\']).to_owned();
         let mut folder = self.folders.get(&from).cloned();
@@ -92,6 +92,16 @@ impl Collected {
         };
         self.read.push((to.clone(), bytes));
         self.frames.insert(std::mem::replace(path, to.clone()), to);
+    }
+
+    /// A link going up from the project must also climb out of the collection.
+    /// Report the original name before changing the copy.
+    fn source(&mut self, services: &dyn Services, path: &mut String) -> Option<Arc<[u8]>> {
+        let bytes = self.bytes(services, path);
+        if bytes.is_none() && path.split(['/', '\\']).find(|part| *part != ".") == Some("..") {
+            path.insert_str(0, &"../".repeat(self.into.split('/').count()));
+        }
+        bytes
     }
 
     fn bytes(&mut self, services: &dyn Services, path: &str) -> Option<Arc<[u8]>> {

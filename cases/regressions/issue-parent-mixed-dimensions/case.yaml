@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-parent-mixed-dimensions
+feature: motion.layer.basics
+intent: >-
+  A 2D layer keeps its screen position under a 3D parent. A camera and a spot light
+  keep their positions, points of interest and directions when the parent changes.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/parenting_3d_position.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: parenting_3d_position, filter: parenting_mixed_dimensions }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -4,6 +4,7 @@ import { Button, IconButton, Segmented, Select, useKitEditor } from '@kition/sdk
 import type { MotionLayer } from '../motion'
 import { snapIn, useTimeline } from './context'
 import { keysInSeconds, sideOf, type PropRead, type Side } from './interp'
+import { graphKeys, layerEase, type Ease, type GraphKey } from './graphTime'
 import { keyId, keyParams } from './keys'
 import { secondsOf, ticks } from '../ticks'
 import { pathId } from './PropertyRows'
@@ -18,11 +19,7 @@ export type GraphTarget = { layer: MotionLayer; path: string; name: string; perc
 export type GraphMode = 'value' | 'speed'
 
 /** One side's temporal ease as `keyframe.info` answers it, per dimension (null where it has none). */
-type Ease = { speed: number; influence: number } | null
 type KeyInfo = { time: number; inEase?: Ease[]; outEase?: Ease[] }
-
-/** One key of a curve: its times, its value per dimension, its sides, and its eases. */
-type GraphKey = { compTime: number; layerTime: number; value: number[]; in: Side; out: Side; inEase: Ease[]; outEase: Ease[] }
 
 /** A property's curves: one per dimension, sampled over the stretch in view. */
 /** `time`: a time property (Time Remap), whose values the engine answers in ticks and the graph draws in seconds. */
@@ -91,7 +88,7 @@ function useCurves(targets: readonly GraphTarget[], from: number, to: number, co
         const samples = values.map((value) => numbersOf(value, dims, time)).filter((value): value is number[] => value !== null)
         // A spatial property (Position, Anchor Point) eases its speed along its path: one ease for all its dimensions.
         const spatial = dims > 1 && keys.some((key) => key.outEase.length === 1 || key.inEase.length === 1)
-        read.push({ target, uid: prop.uid, dims, keys, samples, from, to, spatial, time })
+        read.push({ target, uid: prop.uid, dims, keys: graphKeys(keys, target.layer.stretch, spatial), samples, from, to, spatial, time })
       }
       if (ask === asked.current) setCurves({ curves: read, of: targets })
     })()
@@ -430,7 +427,7 @@ export function GraphEditor({
       return
     }
     const ease = handleEase(drag, key, mode)
-    if (ease) void run('keyframe.setEase', { layer: layer.id, path, time: ticks(key.layerTime), side: drag.side, dim, influence: ease.influence, speed: ease.speed })
+    if (ease) void run('keyframe.setEase', { layer: layer.id, path, time: ticks(key.layerTime), dim, ...layerEase(drag.side, ease, layer.stretch, curve.spatial) })
   }
 
   // The layer whose curves show, chosen here as well as in the viewer (the timeline's layer rows

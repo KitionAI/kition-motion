@@ -129,7 +129,7 @@ fn sync_keys(pr: &mut kition_motion_project::Property, lt: kition_media_time::Ti
 fn edit_path_counted<T>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut ShapePath) -> Result<(T, Option<CountOp>)>) -> Result<(Uid, T)> {
     let (cid, lid) = layer_p(s, p, label)?;
     let key = p.get("mask").cloned().ok_or_else(|| bad(label, "missing `mask` (uid, index or name)"))?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let preserve = s.prefs.general.preserve_constant_vertex_count;
     s.edit(label, merge_p(p), |proj, _| {
         let l = layer_mut(proj, cid, lid)?;
@@ -243,8 +243,8 @@ fn set_closed(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Selected (or given) vertices grouped per (layer, mask).
-fn vertex_groups(s: &Session, p: &Value) -> Result<std::collections::BTreeMap<(u64, Uid), Vec<usize>>> {
-    let comp = s.active_comp().ok_or(EngineError::NoComp)?;
+fn vertex_groups(s: &Session, p: &Value, cid: kition_motion_project::ItemId) -> Result<std::collections::BTreeMap<(u64, Uid), Vec<usize>>> {
+    let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let mut g: std::collections::BTreeMap<(u64, Uid), Vec<usize>> = Default::default();
     if let Some(Value::Array(a)) = p.get("vertices") {
         for v in a {
@@ -253,7 +253,7 @@ fn vertex_groups(s: &Session, p: &Value) -> Result<std::collections::BTreeMap<(u
             let i = v.get("index").and_then(Value::as_u64).ok_or_else(|| bad("mask", "vertex needs `index`"))?;
             g.entry((l.0, m)).or_default().push(i as usize);
         }
-    } else {
+    } else if s.active_comp_id() == Some(cid) {
         for v in &s.state.selected_vertices {
             g.entry((v.layer.0, v.mask)).or_default().push(v.index);
         }
@@ -262,7 +262,8 @@ fn vertex_groups(s: &Session, p: &Value) -> Result<std::collections::BTreeMap<(u
 }
 
 fn select_vertices(s: &mut Session, p: &Value) -> Result<Value> {
-    let g = vertex_groups(s, &json!({"vertices": p.get("vertices").cloned().unwrap_or(json!([]))}))?;
+    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+    let g = vertex_groups(s, &json!({"vertices": p.get("vertices").cloned().unwrap_or(json!([]))}), cid)?;
     let sel: Vec<VertexRef> = g
         .into_iter()
         .flat_map(|((l, m), is)| is.into_iter().map(move |i| VertexRef { layer: kition_motion_project::LayerId(l), mask: m, index: i }))
@@ -296,11 +297,11 @@ fn edit_vertices(s: &mut Session, p: &Value, label: &str, f: impl Fn(&mut ShapeP
 /// [`edit_vertices`]; `removes`: `f` deletes the given vertices (repeated on the other keyframes
 /// when Preserve Constant Vertex Count is on).
 fn edit_vertices_counted(s: &mut Session, p: &Value, label: &str, removes: bool, f: impl Fn(&mut ShapePath, &[usize])) -> Result<Value> {
-    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
-    let groups = vertex_groups(s, p)?;
-    let t = s.time();
+    let cid = super::comp_id(s, p)?;
+    let groups = vertex_groups(s, p, cid)?;
+    let t = s.time_of(cid);
     let preserve = removes && s.prefs.general.preserve_constant_vertex_count;
-    s.edit(label, merge_p(p), |proj, _| {
+    s.edit(label, merge_p(p), |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for ((l, m), idx) in &groups {
             let Some(layer) = comp.layer_mut(kition_motion_project::LayerId(*l)) else { continue };
@@ -317,6 +318,9 @@ fn edit_vertices_counted(s: &mut Session, p: &Value, label: &str, removes: bool,
             if preserve {
                 sync_keys(pr, lt, &CountOp::Remove(idx.clone()));
             }
+        }
+        if removes && st.active_comp == Some(cid) {
+            st.selected_vertices.clear();
         }
         Ok(())
     })?;
@@ -336,7 +340,7 @@ fn move_vertices(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn delete_vertices(s: &mut Session, p: &Value) -> Result<Value> {
-    let n = edit_vertices_counted(s, p, "Delete Mask Vertices", true, |sp, idx| {
+    edit_vertices_counted(s, p, "Delete Mask Vertices", true, |sp, idx| {
         let mut idx = idx.to_vec();
         idx.sort_unstable();
         idx.dedup();
@@ -351,9 +355,7 @@ fn delete_vertices(s: &mut Session, p: &Value) -> Result<Value> {
         if sp.vertices.len() < 3 {
             sp.closed = false;
         }
-    })?;
-    s.state.selected_vertices.clear();
-    Ok(n)
+    })
 }
 
 /// Convert Vertex tool: a corner vertex becomes smooth (tangents along its neighbours, a sixth
@@ -612,7 +614,7 @@ fn feather_list(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "mask.featherPoint.list";
     let (cid, lid) = layer_p(s, p, c)?;
     let key = p.get("mask").cloned().ok_or_else(|| bad(c, "missing `mask`"))?;
-    let t = s.time();
+    let t = s.time_of(cid);
     let mut props = s.project.comp(cid).and_then(|cc| cc.layer(lid)).ok_or(EngineError::NoComp)?.props.clone();
     let lt = s.project.comp(cid).and_then(|cc| cc.layer(lid)).map(|l| l.layer_time(t)).unwrap_or(t);
     let g = path_group(&mut props, &key).ok_or_else(|| bad(c, "no such mask"))?;

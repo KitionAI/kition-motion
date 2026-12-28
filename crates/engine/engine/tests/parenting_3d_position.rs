@@ -510,3 +510,142 @@ fn parenting_uniform_parent_preserves_eased_position_at_quarter_times_and_undo()
     }
     assert!(maximum_error < 1e-8, "3D uniform parent compensation must preserve eased Position at quarter and three-quarter times");
 }
+
+#[test]
+fn parenting_mixed_dimensions() {
+    use kition_motion_engine::render::three_d::camera::layer_frame;
+    let (mut s, p, c) = fixture(false, false);
+    command(&mut s, "layer.setSwitch", json!({"layers":[p],"switch":"threeD","value":true}));
+    set(&mut s, p, "transform/rotationY", json!(30));
+    set(&mut s, p, "transform/rotation", json!(25));
+    let anchor = |s: &Session| points(world(s, c, Tick::ZERO))[0];
+    let a = anchor(&s);
+    for to in [Some(p), None] {
+        parent(&mut s, c, to, true);
+        let b = anchor(&s);
+        assert!((a.x - b.x).hypot(a.y - b.y) < 1e-8);
+    }
+    for (cmd, params) in [("layer.newCamera", json!({})), ("layer.newLight", json!({"kind":"spot"}))] {
+        let id = command(&mut s, cmd, params)["layer"].as_u64().unwrap();
+        set(&mut s, id, "transform/pointOfInterest", json!([10, 20, 30]));
+        set(&mut s, id, "transform/rotation", json!(15));
+        let frame = |s: &Session| {
+            let comp = s.active_comp().unwrap();
+            let ctx = EvalCtx::new(&s.project, s.active_comp_id().unwrap(), comp, Tick::ZERO);
+            let l = comp.layer(LayerId(id)).unwrap();
+            let (eye, forward, down) = layer_frame(&ctx, l);
+            let space = l.parent.map_or(Mat4::IDENTITY, |i| ctx.world_matrix(comp.layer(i).unwrap()));
+            [eye, forward, down, space.apply(Vec3::from(ctx.v3(l, l.transform().unwrap(), "pointOfInterest", [0.0; 3])))]
+        };
+        let before = frame(&s);
+        for to in [Some(p), None] {
+            parent(&mut s, id, to, true);
+            for (a, b) in before.into_iter().zip(frame(&s)) {
+                assert!((a - b).length() < 1e-8, "{cmd} {a:?} {b:?}");
+            }
+        }
+        command(&mut s, "prop.addKey", json!({"layer":id, "path":"transform/rotation", "time":0, "value":15}));
+        command(&mut s, "prop.addKey", json!({"layer":id, "path":"transform/rotation", "time":Tick::from_seconds_f64(1.0).0, "value":30}));
+        let saved = s.project.clone();
+        let error = s.execute("layer.setParent", json!({"layers":[id],"parent":p})).unwrap_err();
+        assert!(error.to_string().contains("animated direction"));
+        assert!(Arc::ptr_eq(&saved, &s.project));
+    }
+}
+
+#[test]
+fn parenting_driven_position_is_refused_before_any_edit() {
+    for path in ["position", "positionX", "alongPath"] {
+        let (mut s, p, c) = fixture(path == "alongPath", false);
+        let other = solid(&mut s, "Other");
+        let reason = if path == "alongPath" {
+            command(&mut s, "layer.autoOrient", json!({"layer":c,"mode":"alongPath"}));
+            for (t, x) in [(0, 10), (1, 30)] {
+                command(
+                    &mut s,
+                    "prop.addKey",
+                    json!({"layer":c,"path":"transform/position","time":Tick::from_seconds_f64(t as f64).0,"value":[x,20,5]}),
+                );
+            }
+            "Auto-Orient"
+        } else {
+            if path == "positionX" {
+                command(&mut s, "prop.separateDimensions", json!({"layer":c,"value":true}));
+            }
+            let expression = if path == "positionX" { "42" } else { "[42,20,0]" };
+            command(&mut s, "prop.setExpression", json!({"layer":c,"path":format!("transform/{path}"),"expression":expression}));
+            "expression"
+        };
+        let before = s.project.clone();
+        let undo = s.history.undo.len();
+        let error = s.execute("layer.setParent", json!({"layers":[other,c],"parent":p})).unwrap_err().to_string();
+        assert!(error.contains("Child") && error.contains(reason), "{error}");
+        assert!(Arc::ptr_eq(&before, &s.project));
+        assert_eq!(s.history.undo.len(), undo);
+        parent(&mut s, c, Some(p), false);
+        assert_eq!(s.active_comp().unwrap().layer(LayerId(c)).unwrap().parent, Some(LayerId(p)));
+    }
+}
+
+#[test]
+fn parenting_path_speed_and_roving_follow_each_segment() {
+    use kition_motion_engine::keyframe::{Ease, Interp, Keyframe, Value as KV};
+    for three in [false, true] {
+        for roving in [false, true] {
+            let (mut s, p, c) = fixture(three, false);
+            set(&mut s, p, "transform/scale", json!([2, 1, 1]));
+            let cid = s.active_comp_id().unwrap();
+            let layer = Arc::make_mut(&mut s.project).comp_mut(cid).unwrap().layer_mut(LayerId(c)).unwrap();
+            let position = layer.props.prop_mut("transform/position").unwrap();
+            position.keys = [[0., 0., 0.], [60., 0., 0.], [60., 60., 0.]]
+                .into_iter()
+                .enumerate()
+                .map(|(i, point)| {
+                    let mut k = Keyframe::new(Tick(i as i64 * 300), KV::Vec3(point));
+                    k.spatial_auto = false;
+                    k.roving = roving && i == 1;
+                    if !k.roving {
+                        k.in_interp = Interp::Bezier;
+                        k.out_interp = Interp::Bezier;
+                        k.in_ease = vec![Ease { speed: 12.0, influence: 0.4 }];
+                        k.out_ease = vec![Ease { speed: 18.0, influence: 0.3 }];
+                    }
+                    k
+                })
+                .collect();
+            let old = s.project.clone();
+            parent(&mut s, c, Some(p), true);
+            let keys = &s.active_comp().unwrap().layer(LayerId(c)).unwrap().props.prop("transform/position").unwrap().keys;
+            assert_eq!(keys[1].time, Tick(if roving { 200 } else { 300 }));
+            assert_eq!(keys[1].roving, roving);
+            if !roving {
+                assert!((keys[1].in_ease[0].speed - 6.0).abs() < 1e-9);
+                assert!((keys[1].out_ease[0].speed - 18.0).abs() < 1e-9);
+            }
+            assert!(s.undo());
+            assert!(Arc::ptr_eq(&old, &s.project));
+        }
+    }
+}
+
+#[test]
+fn parenting_along_path_turns_once() {
+    let (mut s, p, c) = fixture(false, false);
+    set(&mut s, p, "transform/rotation", json!(70));
+    set(&mut s, c, "transform/rotation", json!(12));
+    for (time, value) in [(0., [20, 5]), (1., [20, 35])] {
+        command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time":Tick::from_seconds_f64(time).0,"value":value}));
+    }
+    command(&mut s, "layer.autoOrient", json!({"layer":c,"mode":"alongPath"}));
+    let t = Tick::from_seconds_f64(0.5);
+    let before = world(&s, c, t);
+    for to in [Some(p), None] {
+        parent(&mut s, c, to, true);
+        assert!(displacement(before, world(&s, c, t)) < 1e-8);
+    }
+    command(&mut s, "time.set", json!({"time":Tick::from_seconds_f64(1.5).0}));
+    let saved = s.project.clone();
+    let error = s.execute("layer.setParent", json!({"layers":[c],"parent":p})).unwrap_err();
+    assert!(error.to_string().contains("no direction"));
+    assert!(Arc::ptr_eq(&saved, &s.project));
+}

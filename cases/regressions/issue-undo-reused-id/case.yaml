@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-undo-reused-id
+feature: motion.edit.history
+intent: >-
+  A new layer after Undo uses fresh ids for the layer, its source and its properties.
+  The old branch keeps its own ids and a no-op edit leaves Redo available.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_history.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: undo_keeps_ids_taken }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

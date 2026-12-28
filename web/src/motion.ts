@@ -51,6 +51,7 @@ export type MotionLayer = {
   in: number
   out: number
   start: number
+  stretch: number
   selected: boolean
   switches: MotionSwitches
   animated: Animated[]
@@ -106,6 +107,7 @@ type Inspected = {
       inPoint?: number
       outPoint?: number
       startTime?: number
+      stretch?: number
       selected?: boolean
       switches?: {
         video?: boolean
@@ -192,6 +194,7 @@ export function describe(info: KitEngineInfo): MotionInfo {
       in: secondsOf(layer.inPoint),
       out: secondsOf(layer.outPoint),
       start: secondsOf(layer.startTime),
+      stretch: layer.stretch ?? 1,
       selected: layer.selected === true,
       switches: {
         video: layer.switches?.video !== false,

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-graph-layer-time
+feature: motion.editor.graph
+intent: >-
+  Graph handles show speed per composition second. Dragging a handle changes the
+  matching side in layer time, including on a reversed path.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/graphTime.test.mjs
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/tests/graphTime.test.mjs] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

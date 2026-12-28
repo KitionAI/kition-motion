@@ -411,12 +411,15 @@ impl crate::MotionDocument {
                 .map(|s| (s.command.to_owned(), s.params))
                 .collect(),
             Plan::Keys { comp, layer, path, .. } => {
-                // The whole key list replaces what the property holds (its value, its keys): it
-                // rests on that property, on where the layer starts in time (comp time to layer
-                // time), on the composition's frame rate (its times snap to the frames), and on
-                // the layer staying in that composition.
+                // Replacing the list needs the property and an unlocked layer. The layer's
+                // timing and the composition's frame rate determine which keys are replaced.
                 let mut under = Under::default();
-                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Layer, layer.0)).fields([path, "startTime".to_owned()]));
+                under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Layer, layer.0)).fields([
+                    path,
+                    "startTime".to_owned(),
+                    "attrs.stretch".to_owned(),
+                    "switches.locked".to_owned(),
+                ]));
                 under.premises.push(kition_kit::Premise::on(ids::typed(Kind::Comp, comp.0)).fields(["comp.attrs.frameRate"]));
                 hold_named(&self.session.project, params, &mut under);
                 return Ok(Some(under));

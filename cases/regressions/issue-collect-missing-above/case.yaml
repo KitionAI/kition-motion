@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-collect-missing-above
+feature: motion.editor.labels-collect
+intent: >-
+  A missing file in a folder above the project still points there from a nested
+  collection. The list of missing files uses the original names.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/src/lib.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: collect_missing_above }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

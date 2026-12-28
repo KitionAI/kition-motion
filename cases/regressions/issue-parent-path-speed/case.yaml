@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-parent-path-speed
+feature: motion.layer.basics
+intent: >-
+  When a parent scales the axes differently, each side of a Position key uses the length
+  of its own segment. Roving keys divide the time in proportion to the new lengths.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/parenting_3d_position.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: parenting_3d_position, filter: parenting_path_speed }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

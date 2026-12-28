@@ -533,7 +533,18 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
                 copied += 1;
                 done.insert(std::mem::replace(path, dst.clone()), dst);
             }
-            Err(e) => errors.push(format!("{path}: {e}")),
+            Err(e) => {
+                errors.push(format!("{path}: {e}"));
+                // An upward link is relative to the original project folder.
+                if Path::new(path).starts_with("..")
+                    && !services.exists(path)
+                    && let Some(dir) = s.path.as_deref().and_then(|file| Path::new(file).parent())
+                    && let Ok(source) = std::path::absolute(dir.join(&*path))
+                    && let Some(source) = source.to_str()
+                {
+                    *path = source.to_owned();
+                }
+            }
         }
     };
     crate::assets::sources_mut(&mut proj, &mut |source| match source {

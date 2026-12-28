@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-background-paste-selection
+feature: motion.keys.properties
+intent: >-
+  An agent pasting keys in either composition keeps the viewer's key selection.
+  A locked layer keeps its keys on paste and when an agent supplies a whole key list.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: background_paste_keeps }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

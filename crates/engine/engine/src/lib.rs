@@ -899,10 +899,17 @@ impl Session {
         commands::find(id).is_some_and(|c| (c.enabled)(self).is_ok())
     }
 
+    /// Undo restores the exact snapshot. Allocate beyond ids issued since then.
+    pub(crate) fn next_id(&self) -> u64 {
+        self.project.next_id.max(self.bridge.id_floor)
+    }
+
     /// Apply an undoable edit. `merge`: consecutive edits with the same key fold into one step.
     pub fn edit<T>(&mut self, label: &str, merge: Option<&str>, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<T>) -> Result<T> {
         let before = self.project.clone();
         let mut p = (*self.project).clone();
+        let next = self.next_id();
+        p.next_id = next;
         let mut st = self.state.clone();
         let r = f(&mut p, &mut st)?;
         // A layer a Layer ▸ New command made in the editor: the editor's label for its kind.
@@ -939,6 +946,10 @@ impl Session {
             }
         }
         // Nothing changed (a value set to what it already was): no undo step, not modified.
+        if p.next_id == next {
+            // Raising the starting point alone is not an allocation.
+            p.next_id = before.next_id;
+        }
         if p.same_content(&before) {
             self.state = st;
             return Ok(r);
@@ -961,6 +972,7 @@ impl Session {
     }
 
     pub fn bump(&mut self) {
+        self.bridge.id_floor = self.next_id();
         self.revision += 1;
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
         if self.saved_project.as_ref().is_some_and(|saved| Arc::ptr_eq(&self.project, saved)) {

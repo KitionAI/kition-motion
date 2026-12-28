@@ -2368,3 +2368,89 @@ fn background_clock_composition_crops_to_the_animated_layer() {
     assert_eq!(s.time().seconds(), 0.5);
     undo_redo_roundtrip(&mut s, |s| assert_eq!(s.project.comp(cid).unwrap().width, 100), |s| assert_eq!(s.project.comp(cid).unwrap().width, 400));
 }
+
+#[test]
+fn background_paste_keeps_the_viewer_selection_and_locked_keys() {
+    let (mut s, locked) = setup();
+    let target = s.active_comp_id().unwrap();
+    let free = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "transform/rotation";
+    animate(&mut s, locked, path, &[(2.0, json!(45))]);
+    s.execute("layer.setSwitch", json!({"layers":[locked],"switch":"locked","value":true})).unwrap();
+    open_other_viewer(&mut s);
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    animate(&mut s, source, path, &[(0.0, json!(90)), (0.5, json!(180))]);
+    select_prop_keys(&mut s, source, path);
+    s.execute("keyframe.copy", json!({})).unwrap();
+    let selected = s.state.selected_keys.clone();
+    assert_eq!(selected.len(), 2);
+    let agent = crate::Origin::agent("test");
+    let same_comp = json!({"layer":source,"path":path,"time":kition_media_time::Tick::from_seconds_f64(1.0).0});
+    assert_eq!(s.execute_as("keyframe.paste", same_comp, &agent).unwrap(), 2);
+    assert_eq!(s.state.selected_keys, selected);
+
+    let params = json!({"comp":target.0,"layers":[locked,free],"path":path});
+    assert_eq!(s.execute_as("keyframe.paste", params, &agent).unwrap(), 2);
+    assert_eq!(s.state.selected_keys, selected);
+    assert_eq!(scalar_keys(&s, target, free, path), [(2., 90.), (2.5, 180.)]);
+    let layer = kition_motion_project::LayerId(locked);
+    let error = crate::commands::agent_keys::set_keys(&mut s, layer, path, &[], "prop.set").unwrap_err();
+    assert!(error.to_string().contains("locked"));
+    assert_eq!(scalar_keys(&s, target, locked, path), [(2., 45.)]);
+}
+
+#[test]
+fn mask_path_time_uses_the_target_playhead() {
+    let (mut s, layer) = setup();
+    let comp = s.active_comp_id().unwrap();
+    s.execute("layer.timeStretch", json!({"layers":[layer], "stretch":2, "hold":"in"})).unwrap();
+    let mask = s.execute("mask.new", json!({"layer":layer, "vertices":[[10,10],[90,10],[90,90]], "closed":true})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.toggleAnimation", json!({"layer":layer, "path":"masks/#1/path"})).unwrap();
+    open_other_viewer(&mut s);
+
+    s.execute_checked("mask.setVertex", json!({"comp":comp.0,"layer":layer,"mask":1,"index":0,"point":[30,20]})).unwrap();
+    let vertices = json!([{"layer":layer,"mask":mask,"index":1}]);
+    s.execute_checked("mask.moveVertices", json!({"comp":comp.0,"vertices":vertices,"delta":[0,10]})).unwrap();
+    let target = s.project.comp(comp).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+    let keys = &target.props.prop("masks/#1/path").unwrap().keys;
+    assert_eq!(keys.len(), 2);
+    assert_eq!(keys[0].value.as_path().unwrap().vertices[0], [10.0, 10.0]);
+    assert_eq!(keys[1].time.seconds(), 1.0);
+    assert_eq!(keys[1].value.as_path().unwrap().vertices[0], [30.0, 20.0]);
+    assert_eq!(keys[1].value.as_path().unwrap().vertices[1], [90.0, 20.0]);
+
+    let r = s.execute_checked("track.mask", json!({"comp":comp.0,"layer":layer,"mask":1,"direction":"frameForward","wait":true})).unwrap();
+    assert_eq!(r["start"], kition_media_time::Tick::from_seconds_f64(2.0).0);
+    assert_eq!(s.time().seconds(), 0.5);
+}
+
+#[test]
+fn mask_path_time_interpolates_on_composition_frames() {
+    for stretch in [2.0, -2.0] {
+        let (mut s, layer) = setup();
+        let cid = s.active_comp_id().unwrap();
+        let frame = s.active_comp().unwrap().frame_duration();
+        s.execute("mask.new", json!({"layer":layer, "vertices":[[10,10],[90,10],[90,90]], "closed":true})).unwrap();
+        s.edit("Mask keys", None, |p, _| {
+            let l = p.comp_mut(cid).unwrap().layer_mut(kition_motion_project::LayerId(layer)).unwrap();
+            l.stretch = stretch;
+            l.start_time = kition_media_time::Tick(10 * frame.0);
+            let times = [10, 11, 15].map(|f| l.layer_time(kition_media_time::Tick(f * frame.0)));
+            let uid = l.props.prop("masks/#1/path").unwrap().uid;
+            let pr = l.props.find_mut(uid).unwrap();
+            for time in times {
+                kition_motion_keyframe::set_key(&mut pr.keys, kition_motion_keyframe::Keyframe::new(time, pr.value.clone()));
+            }
+            Ok(())
+        })
+        .unwrap();
+        let r = s.execute_checked("mask.interpolate", json!({"layer":layer,"mask":1,"times":[11*frame.0,15*frame.0]})).unwrap();
+        assert_eq!(r["keys"], 3);
+        let l = s.project.comp(cid).unwrap().layer(kition_motion_project::LayerId(layer)).unwrap();
+        let mut times: Vec<_> = l.props.prop("masks/#1/path").unwrap().keys.iter().map(|key| l.comp_time(key.time).0).collect();
+        times.sort();
+        assert_eq!(times, (10..=15).map(|n| n * frame.0).collect::<Vec<_>>());
+        assert!(s.undo());
+        assert_eq!(prop(&s, layer, "masks/#1/path").keys.len(), 3);
+    }
+}

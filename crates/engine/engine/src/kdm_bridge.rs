@@ -88,6 +88,8 @@ pub struct Bridge {
     /// The project as last written to (or read from) the KDM state; a command's change is what
     /// [`Session::project`] differs from it by.
     pub(crate) synced: Arc<Project>,
+    /// First unused id across both scopes and all branches of this open project.
+    pub(crate) id_floor: u64,
     pub(crate) resets: u64,
     pub(crate) live: bool,
     /// Why a change was taken back ([`Session::give_up_change`]), until the command that made it
@@ -121,6 +123,7 @@ impl Bridge {
     pub(crate) fn new(project: Arc<Project>) -> Self {
         Self {
             kdm_state: None,
+            id_floor: project.next_id,
             synced: project,
             resets: 0,
             live: false,
@@ -171,6 +174,7 @@ impl Session {
     /// Drops the KDM state (a later request makes a fresh one): for a command that replaces the
     /// whole project and its history ([`Session::replace_project`]: new, open, demo).
     pub(crate) fn reset_kdm(&mut self) {
+        self.bridge.id_floor = self.project.next_id;
         self.bridge.live = false;
         self.bridge.kdm_state = None;
         self.bridge.synced = self.project.clone();
@@ -725,6 +729,7 @@ impl Session {
         self.bridge.file_base = None;
         self.bridge.left = None;
         let project = Arc::new(kdm.project().clone());
+        self.bridge.id_floor = project.next_id;
         self.project = project.clone();
         self.bridge.synced = project.clone();
         self.saved_project = Some(project);
@@ -1059,6 +1064,21 @@ impl Session {
         let mut owed = usize::try_from(steps).unwrap_or(usize::MAX);
         let (mut made, mut beyond) = (0u32, 0usize);
         while owed > 0 {
+            // An edit whose targets disappeared uses one step of this entry. Ordinary
+            // undo would continue into the previous entry in the same call.
+            if undo && self.history.is_old(&self.project) {
+                match kdm.discard_missing_edit(scope) {
+                    Ok(true) => {
+                        owed -= 1;
+                        continue;
+                    }
+                    Ok(false) => {}
+                    Err(_) => {
+                        self.detach_kdm();
+                        return;
+                    }
+                }
+            }
             let outcome = match if undo { kdm.undo_in(scope) } else { kdm.redo_in(scope) } {
                 Ok((outcome, _)) => outcome,
                 Err(_) => {

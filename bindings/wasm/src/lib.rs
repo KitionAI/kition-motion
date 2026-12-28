@@ -3326,6 +3326,34 @@ mod tests {
         assert!(refused.contains("(Footage)/shot/0001 2.png") && refused.contains("another folder"), "{refused}");
     }
 
+    #[test]
+    fn collect_missing_above_the_project_keeps_its_location() {
+        let mut doc = MotionDocument::create("Shots/Motion.kmotion", 64, 36).unwrap();
+        doc.services.write_file("logo.png", b"another picture").unwrap();
+        let missing = "../logo.png";
+        let clip = Footage {
+            path: missing.into(),
+            sequence: vec![missing.into(), "../next.png".into()],
+            has_video: true,
+            width: 8,
+            height: 8,
+            ..Default::default()
+        };
+        let project = Arc::make_mut(&mut doc.session.project);
+        let id = project.add_item("frames", Default::default(), None, ItemKind::Footage(clip));
+        let still = Footage { path: missing.into(), has_video: true, width: 8, height: 8, ..Default::default() };
+        project.items.get_mut(&id).unwrap().proxy = Some(Box::new(kition_motion_project::Proxy { footage: still, enabled: true }));
+        let answer = doc.collect_files("Job/Copy").unwrap();
+        assert_eq!(answer["missing"], json!([missing, "../next.png"]));
+        let copy = kdm_model::file::decode(&doc.take_file("Job/Copy/Motion.kmotion").unwrap()).unwrap();
+        let item = copy.item(id).unwrap();
+        let ItemKind::Footage(f) = &item.kind else { panic!("footage") };
+        assert_eq!(f.path, "../../../logo.png");
+        assert_eq!(f.sequence, ["../../../logo.png", "../../../next.png"]);
+        assert_eq!(item.proxy.as_ref().unwrap().footage.path, f.path);
+        assert_eq!(doc.session.project.item(id).unwrap().proxy.as_ref().unwrap().footage.path, missing);
+    }
+
     /// A file that is missing in the project's own `(Footage)` stays missing: a readable one of the same
     /// name was copied to that very path and stood for both, and where a host wrote it under another
     /// name both were pointed there.

@@ -15,6 +15,23 @@
   finish. The stopped job shows what was written and sends no further frames. If a later
   frame fails to save, the row keeps the first saved path and file count alongside the error.
 
+- Mask paths use their own composition's playhead and frame rate. Graph handles show
+  and edit the right speed on stretched and reversed layers.
+- A background paste keeps the viewer's keyframe selection. Locked layers keep their
+  keys when an agent sends a new keyframe list.
+- After Undo or a jump in History, new objects get fresh ids. Returning to an earlier branch
+  keeps the ids of the objects there.
+- Going back one step in History stops at an edit to a layer an agent deleted.
+  The preceding edit stays in place.
+- Collect Files keeps links to missing files above the project pointing to the same place,
+  even when the copy is several folders deep.
+- A 2D layer set to Orient Along Path keeps its angle when its parent turns the path.
+- When a parent stretches the axes differently, Position speeds and roving key times
+  now follow the new length of each part of the path.
+- Changing parents now names the layer and stops before editing if an expression controls Position
+  or a 3D layer uses Auto-Orient along a motion path.
+- A 2D layer keeps its position when it gets or leaves a 3D parent. Cameras and lights
+  keep their position and aim. If the new axes cannot preserve an animated aim, the change stops first.
 - Pressing Enter as you release the expression pick whip now keeps text typed after the link.
   Escape after release discards that text. While editing, Escape before release cancels the drag and
   discards the draft. In both cases focus leaves the field and the next edit can be committed normally.

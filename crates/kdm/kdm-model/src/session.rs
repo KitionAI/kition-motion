@@ -293,6 +293,20 @@ impl MotionSession {
         self.group.is_some()
     }
 
+    /// Consume just the top edit if it only wrote fields on objects that are gone.
+    /// A deletion can bring objects back, so leave whole-object changes to ordinary undo.
+    pub fn discard_missing_edit(&mut self, scope: UndoScope) -> Result<bool> {
+        let touches = self.inner.undo_touches_in(scope);
+        if touches.is_empty()
+            || touches.iter().any(|t| t.fields.is_none() || self.inner.kdm_state().exists(&kition_kit::kdm::ObjectId::from_string(&t.id)))
+        {
+            return Ok(false);
+        }
+        self.group = None;
+        let step = self.inner.undo_step(scope);
+        self.inner.take_back_step(scope, step).map(|(taken, _)| taken)
+    }
+
     /// Undoes this KDM state's last undo step in `scope` (never imports or repairs, and never the
     /// other scope's steps, Kition platform KitModel 1.1 M12a), repairs the result and reloads the
     /// view. Answers which steps the undo took off the stack ([`UndoOutcome`]: a step with nothing

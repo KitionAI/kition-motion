@@ -163,7 +163,7 @@ fn track_mask(s: &mut Session, p: &Value) -> Result<Value> {
         Some(d) => Direction::from_name(d).ok_or_else(|| bad(CMD, "direction: forward|backward|frameForward|frameBackward"))?,
         None => Direction::Forward,
     };
-    let now = comp.frame_rate.snap_nearest(if s.state.active_comp == Some(cid) { s.time() } else { Tick::ZERO });
+    let now = comp.frame_rate.snap_nearest(s.time_of(cid));
     let start = super::tick_p(p, "start", CMD)?.map(|v| comp.frame_rate.snap_nearest(v));
     let end = super::tick_p(p, "end", CMD)?.map(|v| comp.frame_rate.snap_nearest(v));
     let times = super::track::analysis_times(comp, layer, dir, now, start, end);
@@ -475,12 +475,14 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
         Some(a) => {
             let ts: Vec<Tick> = a
                 .iter()
-                .map(|t| {
-                    super::tick_of(t).map(|t| layer.layer_time(comp.frame_rate.snap_nearest(t))).map_err(|why| bad(CMD, format!("`times`: {why}")))
-                })
+                .map(|t| super::tick_of(t).map(|t| comp.frame_rate.snap_nearest(t)).map_err(|why| bad(CMD, format!("`times`: {why}"))))
                 .collect::<Result<_>>()?;
             ts.into_iter()
-                .filter_map(|t| path_prop.keys.iter().find(|k| (k.time.0 - t.0).abs() <= comp.frame_duration().0 / 2).map(|k| k.time))
+                .filter_map(|t| {
+                    let distance = |k: &Keyframe| layer.comp_time(k.time).0.abs_diff(t.0);
+                    let nearest = path_prop.keys.iter().min_by_key(|k| distance(k))?;
+                    (distance(nearest) <= comp.frame_duration().0.unsigned_abs() / 2).then_some(nearest.time)
+                })
                 .collect()
         }
         None => s.state.selected_keys.iter().filter(|k| k.layer == lid && k.prop == path_prop.uid).map(|k| k.time).collect(),
@@ -489,6 +491,10 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
     times.dedup();
     if times.len() < 2 {
         return Err(bad(CMD, "select two or more Mask Path keyframes (or pass `times` of existing keys)"));
+    }
+    let (first, last) = (times[0], times[times.len() - 1]);
+    if layer.stretch < 0.0 {
+        times.reverse();
     }
     let rate = o.keyframe_rate.unwrap_or_else(|| comp.frame_rate.as_f64()) * if o.keyframe_fields { 2.0 } else { 1.0 };
     let step = Tick::from_seconds_f64(1.0 / rate.max(0.01));
@@ -506,16 +512,17 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
         let (a, b) = interp::correspond(&shapes[i], &shapes[i + 1], &opts);
         vertices = vertices.max(a.len());
         out.push((t0, a.clone()));
-        let mut t = t0 + step;
-        while t1.0 - t.0 > step.0 / 4 {
-            let u = (t.0 - t0.0) as f64 / (t1.0 - t0.0) as f64;
-            out.push((t, interp::interpolate(&a, &b, u, &opts)));
+        // Step in composition time. Keep the original layer ticks at both ends.
+        let (start, end) = (layer.comp_time(t0), layer.comp_time(t1));
+        let mut t = start + step;
+        while end.0 - t.0 > step.0 / 4 {
+            let u = (t.0 - start.0) as f64 / (end.0 - start.0) as f64;
+            out.push((layer.layer_time(t), interp::interpolate(&a, &b, u, &opts)));
             t += step;
         }
         out.push((t1, b));
     }
     let created = out.len() - times.len().min(out.len());
-    let (first, last) = (times[0], times[times.len() - 1]);
     s.state.mask_interp = o;
     s.edit("Mask Interpolation", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;

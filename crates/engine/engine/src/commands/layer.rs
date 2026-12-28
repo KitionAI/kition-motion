@@ -602,7 +602,7 @@ pub(crate) struct ParentFix {
     turn: f64,
     /// Multiply Scale.
     scale: [f64; 2],
-    /// 3D AV layers retain their world-space anchor, including Z.
+    /// 3D layers retain their world-space position, including Z.
     position_3d: Option<kition_motion_geom::Mat4>,
     /// A uniform relative parent transform can preserve static Orientation and Scale.
     pose_3d: Option<([f64; 3], f64)>,
@@ -700,7 +700,8 @@ impl ParentFix {
                 let q = m.apply(kition_motion_geom::Vec3::from(v.as_vec3()));
                 KV::Vec3([q.x, q.y, q.z])
             };
-            if let Some(pr) = tr.get_mut("position") {
+            for name in ["position", "pointOfInterest"] {
+                let Some(pr) = tr.get_mut(name) else { continue };
                 let turned = |v: [f64; 3]| {
                     let v = m.apply_vec(kition_motion_geom::Vec3::from(v));
                     [v.x, v.y, v.z]
@@ -740,10 +741,7 @@ impl ParentFix {
                 KV::Vec3([q.x, q.y, c[2]])
             };
             let turned = |v: [f64; 3]| [a[0][0] * v[0] + a[0][1] * v[1], a[1][0] * v[0] + a[1][1] * v[1], v[2]];
-            // One factor in every direction, or there is none for the speed along the path.
-            let (across, down) = (a[0][0].hypot(a[1][0]), a[0][1].hypot(a[1][1]));
-            let uniform = (across - down).abs() <= across * 1e-9 && (a[0][0] * a[0][1] + a[1][0] * a[1][1]).abs() <= across * across * 1e-9;
-            map_path(pr, &moved, &turned, uniform.then_some(across));
+            map_path(pr, &moved, &turned, uniform_scale_2d(m));
         }
         let (dr, k) = (self.rotation, self.scale);
         if let Some(pr) = tr.get_mut("rotation") {
@@ -761,9 +759,22 @@ impl ParentFix {
     }
 }
 
+fn uniform_scale_2d(m: kition_motion_geom::Mat3) -> Option<f64> {
+    let a = m.0;
+    let (across, down) = (a[0][0].hypot(a[1][0]), a[0][1].hypot(a[1][1]));
+    let uniform = (across - down).abs() <= across * 1e-9 && (a[0][0] * a[0][1] + a[1][0] * a[1][1]).abs() <= across * across * 1e-9;
+    uniform.then_some(across)
+}
+
 /// Takes Position, or its motion path, into another space: each value with `moved`, the tangents,
 /// which are vectors, with `turned`, and the speeds along the path times `speed`.
 fn map_path(pr: &mut kition_motion_project::Property, moved: &dyn Fn(&KV) -> KV, turned: &dyn Fn([f64; 3]) -> [f64; 3], speed: Option<f64>) {
+    use kition_motion_keyframe::{retime_roving, spatial_segment_length};
+    let lengths = if pr.spatial && speed.is_none() {
+        (0..pr.keys.len().saturating_sub(1)).map(|i| spatial_segment_length(&pr.keys, i)).collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
     pr.value = moved(&pr.value);
     for key in &mut pr.keys {
         key.value = moved(&key.value);
@@ -771,7 +782,23 @@ fn map_path(pr: &mut kition_motion_project::Property, moved: &dyn Fn(&KV) -> KV,
             *tangent = turned(*tangent);
         }
     }
-    if let Some(factor) = speed
+    if !lengths.is_empty() {
+        // Each side uses the length of its own segment, including both handles.
+        for (i, old) in lengths.into_iter().enumerate() {
+            if old <= 1e-12 {
+                continue;
+            }
+            let factor = spatial_segment_length(&pr.keys, i) / old;
+            let (left, right) = pr.keys.split_at_mut(i + 1);
+            for ease in left[i].out_ease.iter_mut().chain(&mut right[0].in_ease) {
+                let speed = ease.speed * factor;
+                if speed.is_finite() {
+                    ease.speed = speed;
+                }
+            }
+        }
+        retime_roving(&mut pr.keys, true);
+    } else if let Some(factor) = speed
         .filter(|_| pr.spatial)
         .filter(|factor| pr.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * *factor).is_finite()))
     {
@@ -832,7 +859,50 @@ pub(super) fn orphan_fixes_at(s: &Session, cid: ItemId, gone: &[LayerId], time: 
     parent_fixes(s, cid, &ids, None, time, (cmd, instead))
 }
 
-/// A parent change retains 2D transforms and the world-space anchor of 3D AV layers. Position is
+/// Keep a camera or light aimed the same way. Its point of interest supplies the
+/// first rotation and its axis rotations come after Orientation.
+fn rig_pose(
+    ctx: &kition_motion_render::EvalCtx,
+    layer: &Layer,
+    m: kition_motion_geom::Mat4,
+) -> std::result::Result<Option<([f64; 3], f64)>, &'static str> {
+    use kition_motion_geom::{Mat4, Vec3, vec3};
+    use kition_motion_render::three_d::camera::{basis_rotation, is_two_node, rig_rotation};
+    let Some(tr) = layer.transform() else { return Ok(None) };
+    if tr.get("position").is_none() {
+        return Ok(None);
+    }
+    if tr.get("positionX").is_some() {
+        return Err("uses separate Position dimensions");
+    }
+    if tr.get("pointOfInterest").is_some_and(Property::has_expression) {
+        return Err("has an expression on Point of Interest");
+    }
+    // A translation or a positive uniform scale leaves all directions alone.
+    if uniform_parent_pose(m, [0.0; 3]).is_some_and(|(angles, k)| k > 0.0 && angles == [0.0; 3]) {
+        return Ok(None);
+    }
+    let animated = |name| tr.get(name).is_some_and(|p| !p.keys.is_empty() || p.has_expression());
+    if ["orientation", "rotationX", "rotationY", "rotation"].into_iter().any(animated)
+        || is_two_node(layer) && (animated("position") || animated("pointOfInterest"))
+    {
+        return Err("cannot keep its animated direction under this parent");
+    }
+    let down = vec3(0.0, 1.0, 0.0);
+    let frame = m * rig_rotation(ctx, layer);
+    let aim = basis_rotation(frame.apply_vec(vec3(0.0, 0.0, 1.0)), frame.apply_vec(down));
+    let base = if is_two_node(layer) {
+        let point = |name| m.apply(Vec3::from(ctx.v3(layer, tr, name, [0.0; 3])));
+        basis_rotation(point("pointOfInterest") - point("position"), down)
+    } else {
+        Mat4::IDENTITY
+    };
+    let angle = |name| ctx.f(layer, tr, name, 0.0);
+    let axes = Mat4::rotate_z(angle("rotation")) * Mat4::rotate_y(angle("rotationY")) * Mat4::rotate_x(angle("rotationX"));
+    uniform_parent_pose(base.transpose() * aim * axes.transpose(), [0.0; 3]).map(Some).ok_or("cannot keep its direction under this parent")
+}
+
+/// A parent change retains 2D transforms and the world-space position of 3D layers. Position is
 /// re-expressed in the new parent's space (`None`: the composition), evaluated at comp time `time`.
 /// `cmd` is refused when a layer cannot keep its place, or its movement ([`ParentFix::loses`]);
 /// `instead`: what else there is to do that loses nothing.
@@ -848,7 +918,7 @@ pub(crate) fn parent_fixes(
     let ectx =
         kition_motion_render::EvalCtx { project: &s.project, comp_id: cid, comp, time, expr: s.expr.as_deref(), footage: Some(s.footage.as_ref()) };
     let space = |id: Option<LayerId>| -> kition_motion_geom::Mat3 {
-        let Some(l) = id.and_then(|i| comp.layer(i)).filter(|l| !l.is_3d()) else { return kition_motion_geom::Mat3::IDENTITY };
+        let Some(l) = id.and_then(|i| comp.layer(i)) else { return kition_motion_geom::Mat3::IDENTITY };
         let m = ectx.children_matrix(l).0;
         kition_motion_geom::Mat3([[m[0][0], m[0][1], m[0][3]], [m[1][0], m[1][1], m[1][3]], [0.0, 0.0, 1.0]])
     };
@@ -868,6 +938,16 @@ pub(crate) fn parent_fixes(
             ),
         )
     };
+    for l in comp.layers.iter().filter(|l| ids.contains(&l.id) && l.parent != parent) {
+        let Some(tr) = l.transform() else { continue };
+        let mut position = ["position", "positionX", "positionY", "positionZ"].into_iter().filter_map(|name| tr.get(name));
+        if let Some(p) = position.clone().find(|p| p.has_expression()) {
+            return Err(bad(cmd, format!("`{}` has an expression on {}. Turn it off first{instead}", l.name, p.name)));
+        }
+        if l.is_3d() && l.auto_orient == kition_motion_project::AutoOrient::AlongPath && position.any(|p| p.keys.len() > 1) {
+            return Err(bad(cmd, format!("`{}` turns along its path. Turn off Auto-Orient first{instead}", l.name)));
+        }
+    }
     let new_m = space(parent);
     let new_inv = new_m.inverse();
     let (rn, sxn, syn) = decompose(&new_m);
@@ -890,30 +970,46 @@ pub(crate) fn parent_fixes(
                 let (turned, sx, sy) = decompose(&m);
                 (fix.rotation, fix.turn, fix.scale) = (turned, -1.0, [sx, sy]);
             }
+            if l.auto_orient == kition_motion_project::AutoOrient::AlongPath
+                && let Some(tr) = l.transform()
+                && ["position", "positionX", "positionY"].iter().any(|name| tr.get(name).is_some_and(|p| p.keys.len() > 1))
+            {
+                if uniform_scale_2d(m).is_none() || tr.get("positionX").is_some() || tr.get("rotation").is_some_and(Property::has_expression) {
+                    return Err(bad(cmd, format!("`{}` cannot keep its angle along this path. Turn off Auto-Orient first{instead}", l.name)));
+                }
+                // Auto-Orient reads the transformed tangent. It already includes the turn.
+                if kition_motion_render::three_d::camera::path_tangent(&ectx, l).is_some() {
+                    fix.rotation = 0.0;
+                } else if fix.rotation.abs() > 1e-9 {
+                    return Err(bad(
+                        cmd,
+                        format!("`{}` has no direction here. Choose a time when it moves or turn off Auto-Orient{instead}", l.name),
+                    ));
+                }
+            }
             Ok(fix)
         })
         .collect::<Result<_>>()?;
-    let space_3d = |id: Option<LayerId>| {
-        id.and_then(|id| comp.layer(id)).map_or(kition_motion_geom::Mat4::IDENTITY, |layer| {
-            // Parent transforms do not inherit the parent's source pixel-aspect stretch.
-            let world = ectx.world_matrix(layer);
-            let par = ectx.par_ratio(layer);
-            let a = layer.transform().map(|tr| ectx.v3(layer, tr, "origin", [0.0; 3])).unwrap_or([0.0; 3]);
-            let anchor = kition_motion_geom::vec3(a[0], a[1], if layer.is_3d() { a[2] } else { 0.0 });
-            world
-                * kition_motion_geom::Mat4::translate(anchor)
-                * kition_motion_geom::Mat4::scale(kition_motion_geom::vec3(1.0 / par, 1.0, 1.0))
-                * kition_motion_geom::Mat4::translate(-anchor)
-        })
-    };
-    for layer in comp.layers.iter().filter(|l| ids.contains(&l.id) && l.is_3d() && !l.is_camera() && !l.is_light() && l.parent != parent) {
+    for layer in comp.layers.iter().filter(|l| ids.contains(&l.id) && l.is_3d() && l.parent != parent) {
+        let rig = layer.is_camera() || layer.is_light();
+        let space_3d = |id: Option<LayerId>| {
+            id.and_then(|id| comp.layer(id)).map_or(kition_motion_geom::Mat4::IDENTITY, |p| {
+                // Match the parent space used by the camera and light frame.
+                if rig { ectx.world_matrix(p) } else { ectx.children_matrix(p) }
+            })
+        };
         let old = space_3d(layer.parent);
         if old.inverse().is_none() {
             return Err(flat(layer, "present"));
         }
         let m = space_3d(parent).inverse().ok_or_else(|| flat(layer, "new"))? * old;
-        if m.0.iter().flatten().all(|v| v.is_finite()) {
-            let pose_3d = layer.transform().and_then(|tr| {
+        if !m.0.iter().flatten().all(|v| v.is_finite()) {
+            return Err(bad(cmd, format!("`{}` cannot keep its position in this parent space{instead}", layer.name)));
+        }
+        let pose_3d = if rig {
+            rig_pose(&ectx, layer, m).map_err(|why| bad(cmd, format!("`{}` {why}{instead}", layer.name)))?
+        } else {
+            layer.transform().and_then(|tr| {
                 let orientation = tr.get("orientation")?;
                 let scale = tr.get("scale")?;
                 // Animated Euler Orientation and auto-orient cannot be re-expressed by
@@ -933,17 +1029,17 @@ pub(crate) fn parent_fixes(
                 let speeds_finite =
                     scale.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * factor).is_finite());
                 (values_finite && speeds_finite).then_some(pose)
-            });
-            fixes.push(ParentFix {
-                layer: layer.id,
-                m: kition_motion_geom::Mat3::IDENTITY,
-                rotation: 0.0,
-                turn: 1.0,
-                scale: [1.0; 2],
-                position_3d: Some(m),
-                pose_3d,
-            });
-        }
+            })
+        };
+        fixes.push(ParentFix {
+            layer: layer.id,
+            m: kition_motion_geom::Mat3::IDENTITY,
+            rotation: 0.0,
+            turn: 1.0,
+            scale: [1.0; 2],
+            position_3d: Some(m),
+            pose_3d,
+        });
     }
     let lost = |fix: &ParentFix| comp.layer(fix.layer).and_then(|l| Some((l, fix.loses(l)?)));
     if let Some((l, why)) = fixes.iter().find_map(lost) {

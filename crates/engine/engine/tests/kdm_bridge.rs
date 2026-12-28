@@ -1595,3 +1595,26 @@ fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
     assert!(holds(&a));
     assert_eq!(a.kdm_resets(), 0);
 }
+
+#[test]
+fn history_stops_at_a_deleted_target() {
+    for by_index in [false, true] {
+        let mut s = new_session();
+        let (red, blue) = (layer(&s, "Red"), layer(&s, "Blue"));
+        s.execute("layer.rename", json!({"layer": red, "name": "Keep"})).unwrap();
+        let target = s.history.undo.len();
+        s.execute("layer.rename", json!({"layer": blue, "name": "Gone"})).unwrap();
+        s.execute_as("edit.delete", json!({"layers": [blue]}), &Origin::agent("test")).unwrap();
+        let params = if by_index { json!({"index":target}) } else { json!({"steps":-1}) };
+        let moved = s.execute("edit.history.goto", params).unwrap();
+        assert_eq!(moved["current"], target);
+        assert_eq!(names(&s), ["Keep", "Green"]);
+        assert!(holds(&s));
+        assert!(s.undo());
+        assert_eq!(names(&s), ["Red", "Green"]);
+        assert!(s.redo());
+        assert_eq!(names(&s), ["Keep", "Green"]);
+        assert!(holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}

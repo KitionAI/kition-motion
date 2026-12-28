@@ -2229,6 +2229,28 @@ fn duplicate_with_shape_items_selected_duplicates_them_in_place() {
 }
 
 #[test]
+fn collect_missing_parent_folder() {
+    use kition_motion_project::Footage;
+    let mut s = comp();
+    let shots = std::path::PathBuf::from(tmp("missing-parent")).join("Shots");
+    std::fs::create_dir_all(&shots).unwrap();
+    s.path = Some(shots.join("Project.kmotion").to_string_lossy().into_owned());
+    let name = "absent-in-parent.png";
+    std::fs::write(shots.join(name), b"another image").unwrap();
+    let relative = format!("../{name}");
+    let clip = Footage { path: relative.clone(), has_video: true, width: 8, height: 8, ..Default::default() };
+    let id = std::sync::Arc::make_mut(&mut s.project).add_item(name, Default::default(), None, ItemKind::Footage(clip));
+    let answer = s.execute("file.collectFiles", json!({"folder":shots.join("Copy")})).unwrap();
+    assert_eq!(answer["copied"], 0);
+    let opened = kdm_model::file::open_file(&std::fs::read(answer["project"].as_str().unwrap()).unwrap()).unwrap();
+    let ItemKind::Footage(f) = &opened.session.project().item(id).unwrap().kind else { panic!("footage") };
+    assert_eq!(std::path::Path::new(&f.path), std::path::absolute(shots.join(&relative)).unwrap());
+    assert!(!std::path::Path::new(&f.path).exists());
+    let ItemKind::Footage(original) = &s.project.item(id).unwrap().kind else { panic!("footage") };
+    assert_eq!(original.path, relative);
+}
+
+#[test]
 fn collect_files_writes_a_kmotion_file_of_the_project() {
     let mut s = comp();
     solid(&mut s, "#ff0000");

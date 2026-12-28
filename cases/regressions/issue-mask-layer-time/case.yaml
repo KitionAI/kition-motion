@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-mask-layer-time
+feature: motion.layer.masks
+intent: >-
+  Editing and tracking a mask use the playhead of its composition. Interpolation on a
+  stretched or reversed layer puts the new keys on the requested composition frames.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: mask_path_time_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

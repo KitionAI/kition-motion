@@ -141,6 +141,7 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
     if plan.is_empty() {
         return Err(bad("keyframe.paste", "no compatible property to paste into (select a property of the same type)"));
     }
+    let select = s.history_scope == crate::UndoScope::Person && s.state.active_comp == Some(cid);
     s.edit("Paste Keyframes", merge_p(p), |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let mut sel = vec![];
@@ -169,8 +170,11 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
             }
             retime_roving(&mut pr.keys, pr.spatial);
         }
-        st.selected_keys = sel;
-        Ok(json!(st.selected_keys.len()))
+        let count = sel.len();
+        if select {
+            st.selected_keys = sel;
+        }
+        Ok(json!(count))
     })
 }
 

@@ -257,3 +257,36 @@ fn undoing_a_delete_selects_the_layers_it_brings_back() {
     s.execute("edit.undo", json!({})).unwrap();
     assert_eq!(s.state.selected_layers, vec![ids[1]], "an undo that brings no layer back keeps the selection");
 }
+
+#[test]
+fn undo_keeps_ids_taken_across_branches() {
+    for replicated in [false, true] {
+        let (mut s, base) = crate::tests_timeline::setup();
+        if replicated {
+            assert!(s.ensure_kdm().is_some());
+        }
+        let ids = |s: &Session, name: &str| {
+            let l = s.active_comp().unwrap().layers.iter().find(|l| l.name == name).unwrap();
+            [l.id.0, l.source.item().unwrap().0, l.props.prop("transform/position").unwrap().uid]
+        };
+        let saved = s.project.clone();
+        s.mark_saved();
+        solid(&mut s, "First");
+        let first = ids(&s, "First");
+        let branch = s.history_tree().into_iter().find(|n| n.current).unwrap().id;
+        assert!(s.undo());
+        assert!(Arc::ptr_eq(&s.project, &saved));
+        s.execute("prop.set", json!({"layer":base,"path":"transform/rotation","value":0})).unwrap();
+        assert!(!s.is_dirty());
+        assert!(s.redo());
+        assert_eq!(ids(&s, "First"), first);
+        assert!(s.undo());
+        solid(&mut s, "Second");
+        let second = ids(&s, "Second");
+        assert!(second.iter().all(|id| !first.contains(id)));
+        s.execute("edit.history.goto", json!({"id":branch})).unwrap();
+        assert_eq!(ids(&s, "First"), first);
+        solid(&mut s, "Third");
+        assert!(ids(&s, "Third").iter().all(|id| !second.contains(id)));
+    }
+}

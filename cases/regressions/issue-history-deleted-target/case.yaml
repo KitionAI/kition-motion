@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-history-deleted-target
+feature: motion.edit.history
+intent: >-
+  A jump back over an edit to a layer deleted by an agent stops at that step.
+  The preceding change can still be undone and redone on its own.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: history_stops_at_a_deleted_target }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"
