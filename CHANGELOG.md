@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Pressing Enter as you release the expression pick whip now keeps text typed after the link.
+  Escape after release discards that text. While editing, Escape before release cancels the drag and
+  discards the draft. In both cases focus leaves the field and the next edit can be committed normally.
+  Escape also cancels a drag started directly on the handle without changing a draft in another field.
+  Removing the source during a drag clears the target highlight.
+  If an effect moves while the link is being made, the edit follows it. Removing the effect or
+  changing its expression leaves the other effects and the newer text untouched.
+  Moving an effect while you type keeps the draft and text selection with it, even if the
+  destination group was closed. Enter saves the draft and Escape restores the latest expression.
+
 - A nested composition is silent before its start and from its new end after shortening it, even with
   Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
   A brief turn back inside the composition stays audible even when two Time Remap readings coincide.

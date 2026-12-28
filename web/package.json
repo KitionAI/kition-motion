@@ -47,6 +47,7 @@
     "test:cacheAhead": "node tests/cacheAhead.mjs chromium && node tests/cacheAhead.mjs webkit",
     "test:outputs": "node tests/outputs.mjs chromium && node tests/outputs.mjs webkit",
     "test:expressionTools": "node tests/expressionTools.mjs chromium && node tests/expressionTools.mjs webkit",
+    "test:expressionRelease": "node tests/expressionRelease.mjs chromium && node tests/expressionRelease.mjs webkit",
     "test:multiEdit": "node tests/multiEdit.mjs chromium && node tests/multiEdit.mjs webkit",
     "test:effectBrowser": "node tests/effectBrowser.mjs chromium && node tests/effectBrowser.mjs webkit",
     "test:graphTools": "node tests/graphTools.mjs chromium && node tests/graphTools.mjs webkit",

@@ -1,0 +1,30 @@
+format: 1
+id: regressions/issue-expression-whip-release
+feature: motion.editor.expression-drafts
+intent: >-
+  Enter just as the expression pick-whip is released keeps the suffix typed after the link.
+  Escape after release keeps the link. Escape before release cancels the drag and discards
+  the draft over both the source property and another property. Focus stays outside the
+  field and the next edit commits. Releasing over the source property also lets Enter commit.
+  Moving the picked effect while the reply is pending saves the suffix on that same
+  effect. Removing it leaves the replacement at its old path untouched. A newer
+  expression on the same property survives both a delayed link and a delayed
+  check of the linked text just before saving the suffix.
+  Reordering an effect during typing keeps the draft, focus and selected text on
+  the moved property. Enter commits to that property. Escape restores its latest text.
+  Start a drag without focusing its field. Escape cancels it and preserves any
+  draft in another field. Removing the source expression clears the target
+  highlight and line, and releasing after cancellation writes no link.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/tests/expressionRelease.mjs, license: Apache-2.0 }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionRelease.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/expressionRelease.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

@@ -96,11 +96,13 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
   const parents = useMemo(() => (tree?.properties ? parentsOf(tree.properties) : new Map<string, TreeNode>()), [tree])
   // A Rectangle, Ellipse or Polystar Path row's right-click menu (Convert to Bezier Path).
   const [shapeMenu, setShapeMenu] = useState<{ uid: number; name: string; id: string; at: ContextMenuPoint } | null>(null)
+  const [editing, setEditing] = useState<number>()
   if (!tree?.properties) return null
-  const rows = propertyRows(tree.properties, layer, twirl, toggled)
+  const rows = propertyRows(tree.properties, layer, twirl, toggled, editing)
   return (
     <>
-      {rows.map((row) => {
+      {/* Keep expressions in one keyed list. A nested array per row would scope its UID to the old slot. */}
+      {rows.flatMap((row) => {
         const { node, depth } = row
         // Group and property names are the engine's English ones, translated where the editor knows
         // them (a layer setting's source, a name that reads differently in its effect, a 3D layer's Z Rotation).
@@ -156,7 +158,9 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
         const expression =
           node.expression !== undefined ? (
             <ExpressionRow
-              key={`${node.path}=`}
+              key={`${node.uid ?? node.path}=`}
+              uid={node.uid}
+              onEditing={setEditing}
               layer={layer.id}
               path={node.path}
               name={name}
@@ -172,7 +176,7 @@ export function PropertyRows({ layer, twirl, toggled, onToggle, selected }: { la
           ) : null
         return [
           // A pick-whip let go over this row references this property (ExpressionRow.tsx).
-          <div key={node.path} className="motion-row motion-prop-row" data-selected={layer.selectedProps.includes(node.path) || undefined} data-pick-layer={layer.id} data-pick-path={node.path} data-testid={`motion-prop-row-${id}`}>
+          <div key={node.path} className="motion-row motion-prop-row" data-selected={layer.selectedProps.includes(node.path) || undefined} data-pick-layer={layer.id} data-pick-path={node.path} data-pick-uid={node.uid} data-testid={`motion-prop-row-${id}`}>
             <div className="motion-timeline-names motion-prop-names" style={{ paddingLeft: 36 + depth * 14 }}>
               <KeyDiamond layer={layer.id} path={node.path} name={name} times={times} time={info.time} frame={info.frame} testId={`motion-row-add-key-${id}`} readOnly={readOnly} expression={node.expression !== undefined} />
               {/* A click on the name selects the property (Shift or Cmd adds it): what Add Expression, Copy and the keyframe commands act on. */}

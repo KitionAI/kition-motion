@@ -83,9 +83,13 @@ try {
   h.step('the function menu has its groups in Chinese', ['全局', '向量数学', '随机数', '插值', '图层', '属性', '关键帧', '时间转换'].every((name) => groups.some((text) => text.includes(name))), groups.join(' | '))
   await group.hover()
   await kit.getByTestId(`${row}-fn-random-random-0-100-`).click()
-  await h.until(async () => (await field.inputValue()) === 'time + random(0, 100)')
+  // The text can reach the field a turn before focus returns from the menu.
+  const positioned = await h.until(() => field.evaluate((element) =>
+    element.value === 'time + random(0, 100)' && element === document.activeElement &&
+    element.selectionStart === element.value.length && element.selectionEnd === element.value.length,
+  ))
   h.step('choosing random(0, 100) inserts it at the cursor', (await field.inputValue()) === 'time + random(0, 100)', await field.inputValue())
-  h.step('and the cursor is back in the field after it', await field.evaluate((element) => element === document.activeElement && element.selectionStart === element.value.length))
+  h.step('and the cursor is back in the field after it', positioned)
   await field.press('Enter')
   await h.until(async () => (await expression()) === 'time + random(0, 100)')
   h.step('Enter keeps it', (await expression()) === 'time + random(0, 100)')

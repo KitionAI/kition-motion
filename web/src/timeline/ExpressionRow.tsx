@@ -177,12 +177,17 @@ export const EXPRESSION_FUNCTIONS: ReadonlyArray<readonly [group: string, entrie
 ]
 
 /** What a pick-whip was let go over: a property's row (`data-pick-path`) or a layer's (`data-pick-layer`). */
-function pickTarget(x: number, y: number): { layer: number; path?: string; name?: string } | null {
+function pickTarget(x: number, y: number): { layer: number; path?: string; uid?: number; name?: string } | null {
   const under = document.elementFromPoint(x, y)
   const row = under?.closest<HTMLElement>('[data-pick-path], [data-pick-layer]')
   const layer = Number(row?.dataset.pickLayer)
   if (!row || !Number.isFinite(layer)) return null
-  return { layer, ...(row.dataset.pickPath ? { path: row.dataset.pickPath } : {}), ...(row.dataset.pickName ? { name: row.dataset.pickName } : {}) }
+  return { layer, path: row.dataset.pickPath, uid: row.dataset.pickUid ? Number(row.dataset.pickUid) : undefined, name: row.dataset.pickName }
+}
+
+// A stack edit can give another effect the same path while the engine is answering.
+function property(layer: number, path: string, uid?: number) {
+  return uid == null ? { layer, path } : { layer, prop: uid }
 }
 
 /** Calls `onClosed` when a menu that was open closes. */
@@ -233,8 +238,9 @@ function withReference(base: string, from: number, to: number, reference: string
  * that turns it on and off, Remove, and, when it fails, why. Each change is one undo step
  * (`prop.setExpression`).
  */
-export function ExpressionRow({ layer, path, name, text, enabled, error, line, depth, time, testId, readOnly }: { layer: number; path: string; name: string; text: string; enabled: boolean; error: string | null; /** The line the error is on (from 1), highlighted in the field. */ line?: number | null; depth: number; time: number; testId: string; readOnly: boolean }) {
-  const { run, t } = useKitEditor()
+export function ExpressionRow({ layer, path, uid, onEditing, name, text, enabled, error, line, depth, time, testId, readOnly }: { layer: number; path: string; uid?: number; onEditing: (uid: number | undefined) => void; name: string; text: string; enabled: boolean; error: string | null; /** The line the error is on (from 1), highlighted in the field. */ line?: number | null; depth: number; time: number; testId: string; readOnly: boolean }) {
+  const { run, query, session, t } = useKitEditor()
+  const source = property(layer, path, uid)
   const [draft, setDraft] = useState(text)
   const dropped = useRef(false)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -268,8 +274,8 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     if (at !== null && element && document.activeElement === element) element.setSelectionRange(at, at)
   }, [draft])
   /** Writes `next` as the property's expression (one undo step), unless it is that; an emptied field keeps what was there. */
-  const write = (next: string) => {
-    if (next !== known.current) void run('prop.setExpression', { layer, path, expression: next.trim() ? next : known.current })
+  const write = (next: string, inOrder = false) => {
+    if (next !== known.current) return run('prop.setExpression', { ...source, expression: next.trim() ? next : known.current }, { inOrder })
   }
   // A pick-whip's link on its way to the engine: the draft it was let go over, the characters the
   // reference goes in place of, whether that draft held typed text, and whether the field was left
@@ -281,7 +287,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     linking.current = asked
     // The text typed up to now is written with the link; from here on `typed` is what comes after it.
     typed.current = false
-    const answered = (answer: string | null) => {
+    const answered = async (answer: string | null) => {
       if (linking.current !== asked) return
       linking.current = null
       remember()
@@ -304,7 +310,17 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
       }
       if (asked.left && typed.current) {
         typed.current = false
-        write(latest.current)
+        const next = latest.current
+        // The host may have removed the effect or replaced the link since the drop.
+        // A discarded reply must not restore an old expression or report a missing property.
+        if (uid != null && typeof written === 'string') {
+          // Keep the read and the suffix write in one turn. Otherwise a later host edit
+          // can land between them and be overwritten by the answer to the earlier read.
+          await session.inOrder(async () => {
+            const current = await query<{ expression?: string }>('prop.get', source).catch(() => null)
+            if (current?.expression === written) await write(next, true)
+          })
+        } else void write(next)
       }
     }
     void run(command, params).then(answered, () => answered(null))
@@ -344,6 +360,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
   }
   // The pick-whip being dragged: from its handle to the pointer, the row under it lit.
   const [whip, setWhip] = useState<{ from: [number, number]; to: [number, number] } | null>(null)
+  const pointer = useRef<number | null>(null)
   const lit = useRef<HTMLElement | null>(null)
   const light = (row: HTMLElement | null) => {
     if (lit.current === row) return
@@ -352,7 +369,8 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     lit.current = row
   }
   const whipDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (readOnly || event.button !== 0) return
+    if (readOnly || event.button !== 0 || pointer.current !== null) return
+    pointer.current = event.pointerId
     event.preventDefault()
     // The text being typed stays a draft while the whip is out (it is not committed on the way).
     held.current = true
@@ -363,41 +381,64 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
     setWhip({ from: [box.left + box.width / 2, box.top + box.height / 2], to: [event.clientX, event.clientY] })
   }
   const whipMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!whip) return
+    if (!whip || pointer.current !== event.pointerId) return
     setWhip({ ...whip, to: [event.clientX, event.clientY] })
     const under = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-pick-path], [data-pick-layer]') ?? null
     light(under)
   }
-  /** Let go over a property: the engine writes the reference where the cursor was (one undo step); over a layer, `thisComp.layer("name")`. */
-  const whipUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!whip) return
+  // The whip normally keeps the field focused. Let an immediate Enter or Escape commit or
+  // discard the draft on blur, without a timer that would take the focus back afterwards.
+  const releaseWhip = () => {
+    pointer.current = null
     setWhip(null)
     light(null)
+    if (caret.current && document.activeElement !== field.current) refocus()
+    else held.current = false
+  }
+  const cancelPointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (pointer.current === event.pointerId) releaseWhip()
+  }
+  // A drag can start on the handle while another row is being edited. In
+  // that case Escape cancels only the drag, before the other field sees it.
+  // The source field handles its own Escape so it can discard its draft too.
+  const dragging = whip !== null
+  useLayoutEffect(() => {
+    if (!dragging) return
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.target === field.current || pointer.current === null) return
+      event.preventDefault()
+      event.stopPropagation()
+      releaseWhip()
+    }
+    window.addEventListener('keydown', cancel, true)
+    return () => {
+      window.removeEventListener('keydown', cancel, true)
+      // Removing the source row can unmount the handle before pointerup.
+      light(null)
+    }
+  }, [dragging])
+  /** Let go over a property: the engine writes the reference where the cursor was (one undo step); over a layer, `thisComp.layer("name")`. */
+  const whipUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!whip || pointer.current !== event.pointerId) return
     const target = pickTarget(event.clientX, event.clientY)
     // In the text being edited the reference goes at the cursor (in place of the selection);
     // otherwise it replaces the whole expression.
-    const editingText = caret.current !== null
     const [from, to] = caret.current ?? [0, draft.length]
     const unchanged = !target || (target.path !== undefined && target.layer === layer && target.path === path)
-    if (unchanged) {
-      if (editingText) refocus()
-      else held.current = false
-      return
-    }
-    if (editingText) refocus()
-    else held.current = false
+    releaseWhip()
+    if (unchanged) return
     if (target.path) {
       // The engine counts characters, not UTF-16 units.
       const chars = (end: number) => [...draft.slice(0, end)].length
-      link('prop.pickWhip', { layer, path, target: { layer: target.layer, path: target.path }, expression: draft, range: [chars(from), chars(to)] }, from, to)
+      link('prop.pickWhip', { ...source, target: property(target.layer, target.path, target.uid), expression: draft, range: [chars(from), chars(to)] }, from, to)
       return
     }
     const reference = target.layer === layer ? 'thisLayer' : `thisComp.layer(${JSON.stringify(target.name ?? '')})`
     const next = draft.slice(0, from) + reference + draft.slice(to)
-    link('prop.setExpression', { layer, path, expression: next }, from, to)
+    link('prop.setExpression', { ...source, expression: next }, from, to)
   }
   // What the expression makes of the property now (what renders), as `prop.get` evaluates it.
-  const read = useEngineQuery<{ evaluated?: unknown }>('prop.get', { layer, path }, `${text} ${enabled} ${time}`)
+  const read = useEngineQuery<{ evaluated?: unknown }>('prop.get', source, `${text} ${enabled} ${time}`)
   const result = shownValue(read?.evaluated)
   if (readOnly) {
     // A read-only document: the expression's text (to read and copy), what it makes now and why it
@@ -440,7 +481,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
       return
     }
     typed.current = false
-    write(draft)
+    void write(draft)
   }
   return (
     <div className="motion-row motion-prop-row motion-expr-row" data-failed={error ? true : undefined} data-testid={testId}>
@@ -452,13 +493,13 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
           title={t(enabled ? 'expr.disable' : 'expr.enable', { name })}
           aria-label={t(enabled ? 'expr.disable' : 'expr.enable', { name })}
           disabled={readOnly}
-          onClick={() => void run('prop.setExpression', { layer, path, enabled: !enabled })}
+          onClick={() => void run('prop.setExpression', { ...source, enabled: !enabled })}
           data-testid={`${testId}-switch`}
         >
           =
         </Button>
         <span className="motion-row-name kui-muted">{t('expr.label')}</span>
-        <Button size="3xs" className="motion-expr-remove" disabled={readOnly} title={t('expr.remove')} onClick={() => void run('prop.setExpression', { layer, path, expression: '' })} data-testid={`${testId}-remove`}>
+        <Button size="3xs" className="motion-expr-remove" disabled={readOnly} title={t('expr.remove')} onClick={() => void run('prop.setExpression', { ...source, expression: '' })} data-testid={`${testId}-remove`}>
           {t('expr.removeShort')}
         </Button>
       </div>
@@ -474,12 +515,8 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
             onPointerDown={whipDown}
             onPointerMove={whipMove}
             onPointerUp={whipUp}
-            onPointerCancel={() => {
-              setWhip(null)
-              light(null)
-              if (caret.current !== null) refocus()
-              else held.current = false
-            }}
+            onPointerCancel={cancelPointer}
+            onLostPointerCapture={cancelPointer}
             // The field keeps the focus (and its cursor) while the whip is pressed.
             onMouseDown={(event) => event.preventDefault()}
             data-testid={`${testId}-whip`}
@@ -542,6 +579,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
             show(event.target.value)
           }}
           onFocus={() => {
+            onEditing(uid)
             // Back in the field before a pick-whip's link was answered: it is being edited again.
             if (linking.current) linking.current.left = false
           }}
@@ -550,6 +588,7 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
           onScroll={(event) => setScroll(event.currentTarget.scrollTop)}
           onBlur={() => {
             if (held.current) return
+            onEditing(undefined)
             commit()
           }}
           onKeyDown={(event) => {
@@ -560,6 +599,8 @@ export function ExpressionRow({ layer, path, name, text, enabled, error, line, d
             }
             if (event.key === 'Escape') {
               event.preventDefault()
+              // End the drag before blur so this draft is discarded now and pointerup cannot link it.
+              if (whip) releaseWhip()
               dropped.current = true
               event.currentTarget.blur()
             }
