@@ -435,7 +435,10 @@ fn a_composition_name_that_is_anothers_id_is_refused_with_both_ids() {
     run(&mut doc, "project.rename", json!({ "id": other, "name": comp.to_string() }));
     let why = doc.execute("comment.add", on(json!(comp.to_string()))).unwrap_err();
     assert!(why.contains(&comp.to_string()) && why.contains(&other.to_string()), "{why}");
-    // A number is always the id.
+    // A number is always the id, and so is the editor's `comp:<n>`.
     run(&mut doc, "comment.add", on(json!(comp)));
-    assert_eq!(threads(&mut doc).len(), 2);
+    run(&mut doc, "project.rename", json!({ "id": other, "name": format!("comp:{comp}") }));
+    run(&mut doc, "comment.add", on(json!(format!("comp:{comp}"))));
+    assert_eq!(threads(&mut doc).len(), 3);
+    assert!(threads(&mut doc).iter().all(|thread| thread["comp"] == comp));
 }

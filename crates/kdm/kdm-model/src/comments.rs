@@ -126,8 +126,9 @@ pub fn comp_number(model: &MotionModel, id: &str) -> Option<ItemId> {
     model.ids().comps.iter().find(|(_, object)| object.as_str() == id).map(|(cid, _)| *cid)
 }
 
-/// The composition a `page` names: its `Comp` object id, its item's engine id, or its name. A text
-/// that names several, or is the name of one and the engine id of another, is refused.
+/// The composition a `page` names: its `Comp` object id, its item's engine id (a number, or
+/// `comp:<n>`), or its name. A text that names several, or is the name of one and the number of
+/// another, is refused.
 fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     let ids = model.ids();
     if let Some(text) = page.as_str()
@@ -135,7 +136,8 @@ fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     {
         return Ok(*cid);
     }
-    if let Some(cid) = page.as_u64().map(ItemId).filter(|cid| model.project.comp(*cid).is_some()) {
+    let number = page.as_str().and_then(|text| text.strip_prefix("comp:")?.parse().ok()).or(page.as_u64());
+    if let Some(cid) = number.map(ItemId).filter(|cid| model.project.comp(*cid).is_some()) {
         return Ok(cid);
     }
     let named = |cid: &ItemId| {

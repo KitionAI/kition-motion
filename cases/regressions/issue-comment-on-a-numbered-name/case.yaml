@@ -3,7 +3,7 @@ id: regressions/issue-comment-on-a-numbered-name
 feature: motion.review.comments
 intent: >-
   A comment on a composition whose name is the number of another one is refused with both ids. It went to
-  the one with the number.
+  the one with the number. The editor names a composition as `comp:<n>`, which is always its id.
 layer: gate
 source:
   kind: synthetic

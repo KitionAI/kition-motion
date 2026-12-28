@@ -5,6 +5,7 @@ import type { ViewStore } from './CanvasScrollbars'
 import { sceneOf, type Box, type Scene } from './collaboration'
 import { timecode } from './motion'
 import { secondsOrNull, ticks } from './ticks'
+import { compPage } from './viewState'
 
 /*
  * Comments in the composition (KitCommon CM-C; comments-by-hand-1216). Every thread has a time
@@ -79,13 +80,13 @@ export function CommentDraftProvider({ draft, children }: { draft: CommentDraft;
 
 export const useCommentDraft = () => useContext(CommentDraftContext)
 
+/** A place in the composition `comp`, by its id: a bare number may be another composition's name too. */
+export const compositionAnchor = (comp: number, place: Omit<CommentAnchor, 'page'>): CommentAnchor => ({ ...place, page: compPage(comp) })
+
 /**
  * Starts a comment on `anchor` (a context menu's place); `ask` asks for a place in the picture as
  * well, which then replaces it. Null when the person may not comment.
  */
-/** A place in the composition `comp`: its id goes as a number, since a text may be another composition's name too. */
-export const compositionAnchor = (comp: number, place: Omit<CommentAnchor, 'page'>) => ({ ...place, page: comp }) as unknown as CommentAnchor
-
 export function useStartComment(): ((anchor: CommentAnchor, ask?: CommentAsk) => void) | null {
   const comments = useFrameComments()
   const draft = useCommentDraft()
