@@ -25,7 +25,8 @@ pub fn source_with_parent(path: &str) -> Option<&str> {
 
 /// The names a file of the project may have in the collection, in lower case, only to be compared
 /// there. What lies after a parent reference keeps its name even when the folder before is unknown: that
-/// folder may be a link. A host that knows no links takes the reference away with the folder.
+/// folder may be a link. A host that knows no links takes the reference away with the folder. A path
+/// that leaves the project's folder can come back to it, to a `(Footage)` folder there.
 pub fn collection_names(path: &str) -> Vec<String> {
     let Some(path) = relative_source(path) else { return Vec::new() };
     let parts: Vec<_> = path.split(['/', '\\']).filter(|p| !matches!(*p, "" | ".")).collect();
@@ -43,8 +44,13 @@ pub fn collection_names(path: &str) -> Vec<String> {
             plain.pop();
         }
     }
-    let plain = plain.join("/").to_lowercase();
-    if plain == name { vec![name] } else { vec![name, plain] }
+    let mut names = vec![plain.join("/").to_lowercase()];
+    if from > 0 {
+        // The folders on the way may lead back to the collection: which one it is, the path does not tell.
+        names.extend(names[0].match_indices("/(footage)/").map(|(at, _)| names[0][at + 1..].to_owned()).collect::<Vec<_>>());
+        names.push(name);
+    }
+    names
 }
 
 /// Keeps `bytes` as an asset this process holds and answers its reference (`name`: the file's

@@ -845,6 +845,24 @@ fn key_drag_keeps_the_preview_across_other_calls_but_not_across_a_batch() {
     assert!(holds(&s));
 }
 
+/// So does the drag of a batch that failed later and keeps what it did.
+#[test]
+fn key_drag_keeps_the_preview_across_other_calls_but_not_across_a_failed_batch() {
+    let mut s = new_session();
+    let (green, frame) = three_keys(&mut s, 2, 4);
+    let select = |n: i64| json!({"keys":[{"layer":green,"path":"transform/opacity","time":n*frame}]});
+    let drag = json!({"delta":frame,"merge":"drag"});
+    let steps = json!([{"command":"keyframe.move","params":drag.clone()}, {"command":"layer.rename","params":{"layer":999_999,"name":"None"}}]);
+    s.execute("keyframe.select", select(0)).unwrap();
+    s.execute("engine.batch", json!({"steps":steps.clone()})).unwrap_err();
+    assert_eq!(key_frames(&s, green), [(0, 0.), (2, 0.5), (4, 1.)], "rolled back");
+    s.execute("engine.batch", json!({"steps":steps,"atomic":false})).unwrap_err();
+    s.execute("keyframe.select", select(4)).unwrap();
+    s.execute("keyframe.move", drag).unwrap();
+    assert_eq!(key_frames(&s, green), [(1, 0.), (2, 0.5), (5, 1.)]);
+    assert!(holds(&s));
+}
+
 /// So does a drag in a batch that moved nothing: what it was short of a frame does not count later.
 #[test]
 fn key_drag_keeps_the_preview_across_other_calls_but_not_across_an_idle_batch() {

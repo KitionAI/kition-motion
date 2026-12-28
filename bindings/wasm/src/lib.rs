@@ -1152,7 +1152,7 @@ impl MotionDocument {
             return Err("the folder must be a name inside the project's folder".to_owned());
         }
         let mut project = (*self.session.project).clone();
-        let mut collected = collect::Collected::new(&self.name, folder);
+        let mut collected = collect::Collected::new(folder);
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) => {
                 std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(&*self.services, path));
@@ -3386,7 +3386,8 @@ mod tests {
     #[test]
     fn collect_linked_folder_reserves_the_folder_of_a_link_through_the_parent() {
         use kition_motion_project::FootageKind;
-        let mut doc = MotionDocument::create("Shots/Motion.kmotion", 64, 36).unwrap();
+        // A host names the project without its folder.
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
         doc.services.write_file("src/shot/0001.png", b"frame").unwrap();
         let project = Arc::make_mut(&mut doc.session.project);
         let clip = |path: &str| Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };

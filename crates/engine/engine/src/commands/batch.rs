@@ -81,9 +81,9 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         // A key that is no longer where they lead was moved by its time: the first time stands for it.
-        let project = s.project.clone();
+        let now = s.project.clone();
         retimed.retain(|(comp, key), time| {
-            let prop = project.comp(*comp).and_then(|c| c.layer(key.layer)).and_then(|l| l.props.find(key.prop));
+            let prop = now.comp(*comp).and_then(|c| c.layer(key.layer)).and_then(|l| l.props.find(key.prop));
             prop.is_some_and(|p| kition_motion_keyframe::key_at(&p.keys, *time).is_some())
         });
         for (key, time) in s.state.retimed_keys.drain() {
