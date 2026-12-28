@@ -1,14 +1,15 @@
 //! Audio effects through the mixdown (the path preview playback and export share).
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Keyframe, Value};
 use kition_motion_project::build::{self, Ids};
-use kition_motion_project::{Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
+use kition_motion_project::{Comp, Expression, Footage, FootageKind, ItemId, ItemKind, Layer, LayerSource, Project, Property, Solid};
 
 use crate::audio::{Mixdown, comp_has_audio, footage_peaks, mix_comp, peak_summary};
-use crate::{FootageSource, Image};
+use crate::{EvalCtx, ExprHost, FootageSource, Image};
 
 const SR: u32 = 8000;
 
@@ -325,11 +326,15 @@ fn remapped(p: &mut Project, cid: ItemId, keys: &[(f64, f64)]) {
 
 /// The sound from `from` on in blocks of these many samples, one after the other.
 fn in_blocks(p: &Project, src: &dyn FootageSource, cid: ItemId, from: usize, blocks: &[usize]) -> Vec<f32> {
+    in_blocks_with_expr(p, src, None, cid, from, blocks)
+}
+
+fn in_blocks_with_expr(p: &Project, src: &dyn FootageSource, expr: Option<&dyn ExprHost>, cid: ItemId, from: usize, blocks: &[usize]) -> Vec<f32> {
     let mut sound = Mixdown::default();
     let mut at = from as i64;
     let mut out = vec![];
     for frames in blocks {
-        out.extend(sound.mix(p, src, None, cid, Tick::from_units(at, i64::from(SR)), *frames, SR));
+        out.extend(sound.mix(p, src, expr, cid, Tick::from_units(at, i64::from(SR)), *frames, SR));
         at += *frames as i64;
     }
     out
@@ -567,6 +572,280 @@ fn time_remap_is_heard() {
         assert!((left(at) - place).abs() < 2e-3, "{at}: {}", left(at));
     }
     assert!(m[(0.78 * 16000.0) as usize..].iter().all(|v| *v == 0.0), "a still has no sound");
+}
+
+/// Shorten the source after nesting it. The sound still spans both ends of the shorter comp.
+fn shortened_precomp(duration: Tick) -> (Project, ItemId) {
+    let (mut p, inner) = comp_with(None, &[], false);
+    let tone = &mut p.comp_mut(inner).unwrap().layers[0];
+    tone.start_time = Tick::from_seconds_f64(-0.25);
+    tone.in_point = tone.start_time;
+    let mut outer = Comp::new(64, 64, FrameRate::new(25, 1), Tick::from_seconds_f64(2.0));
+    let mut nested = build::layer(&mut p, &outer, "Nested", LayerSource::Comp { item: inner }, (64, 64), None);
+    nested.out_point = outer.duration;
+    outer.layers = vec![nested];
+    let cid = p.add_item("Outer", kition_motion_color::Label::Sandstone, None, ItemKind::Comp(outer.into()));
+    p.comp_mut(inner).unwrap().duration = duration;
+    (p, cid)
+}
+
+#[test]
+fn nested_audio_stops_at_the_new_duration_without_muting_the_parent() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    let track = p.add_item("track.wav", kition_motion_color::Label::SeaFoam, None, ItemKind::Footage(audio_footage()));
+    let mut outer = p.comp(cid).unwrap().clone();
+    let layer = build::layer(&mut p, &outer, "Track", LayerSource::Footage { item: track }, (0, 0), None);
+    outer.layers.push(layer);
+    outer.layers[0].start_time = Tick::from_seconds_f64(0.25);
+    *p.comp_mut(cid).unwrap() = outer;
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = mix(&p, &src, cid, 0.0, 8000);
+    for (i, frame) in heard.as_chunks::<2>().0.iter().enumerate() {
+        let level = if (2000..6000).contains(&i) { 0.5 } else { 0.25 };
+        assert_eq!(*frame, [level, -level], "sample {i}");
+    }
+    assert_eq!(heard, in_blocks(&p, &src, cid, 0, &[1999, 2, 3999, 1, 1999]));
+}
+
+#[test]
+fn nested_audio_keeps_the_last_sample_before_a_fractional_end() {
+    let (mut p, cid) = shortened_precomp(Tick::from_units(8001, 16_000));
+    for start in [Tick::ZERO, Tick::from_units(1, 16_000)] {
+        p.comp_mut(cid).unwrap().layers[0].start_time = start;
+        let heard = mix(&p, &Signal(|_| (0.25, -0.25)), cid, 0.5, 2);
+        assert_eq!(heard, [0.25, -0.25, 0.0, 0.0]);
+    }
+}
+
+#[test]
+fn nested_audio_stays_silent_past_the_end_when_resampled() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    p.comp_mut(cid).unwrap().layers[0].stretch = 0.5;
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = mix(&p, &src, cid, 0.24, 160);
+    assert!(heard[0] > 0.24);
+    assert!(heard[160..].iter().all(|v| *v == 0.0));
+    assert_eq!(heard, in_blocks(&p, &src, cid, 1920, &[79, 2, 79]));
+}
+
+#[test]
+fn nested_audio_returns_when_time_remap_runs_back_inside() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    remapped(&mut p, cid, &[(0.0, 1.0), (1.0, 0.0)]);
+    let heard = mix(&p, &Signal(|_| (0.25, -0.25)), cid, 0.5, 2);
+    assert_eq!(heard, [0.0, 0.0, 0.25, -0.25]);
+}
+
+fn check_nested_audio_at_fractional_speed(stretch: f64, start: f64, at: usize) {
+    let end = Tick::from_seconds_f64(0.5);
+    let (mut p, cid) = shortened_precomp(end);
+    let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+    layer.stretch = stretch;
+    layer.start_time = Tick::from_seconds_f64(start);
+    assert_eq!(layer.layer_time(Tick::from_units(at as i64, i64::from(SR))), end);
+    let src = Signal(|_| (0.25, -0.25));
+    let block = in_blocks(&p, &src, cid, at - 2, &[5]);
+    assert_eq!(block, in_blocks(&p, &src, cid, at - 2, &[2, 1, 2]));
+    assert_eq!(&block[4..6], &[0.0, 0.0], "the exclusive end was audible at {stretch}");
+    assert!(block[if stretch > 0.0 { 0 } else { 8 }] > 0.2);
+}
+
+#[test]
+fn nested_audio_boundary_forward_at_52_percent() {
+    check_nested_audio_at_fractional_speed(0.52, 0.0, 2080);
+}
+
+#[test]
+fn nested_audio_boundary_backward_at_52_percent() {
+    check_nested_audio_at_fractional_speed(-0.52, 1.0, 5920);
+}
+
+/// Compare the same time remap with and without an expression on it. The render
+/// crate calls the expression host without needing the scripting engine.
+#[derive(Default)]
+struct RemapExpression {
+    held: Option<Tick>,
+    calls: AtomicUsize,
+}
+
+impl ExprHost for RemapExpression {
+    fn eval(&self, _: &EvalCtx, _: &Layer, _: &Property, value: &Value) -> Result<Value, String> {
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        Ok(self.held.map_or_else(|| value.clone(), Value::Time))
+    }
+}
+
+fn expressed_remap(keys: &[(f64, f64)], text: &str) -> (Project, ItemId) {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    remapped(&mut p, cid, keys);
+    let prop = p.comp_mut(cid).unwrap().layers[0].props.get_mut("timeRemap").unwrap();
+    prop.expr = Some(Expression { text: text.into(), enabled: true });
+    (p, cid)
+}
+
+#[test]
+fn nested_audio_expression_keeps_a_keyed_turn_between_control_readings() {
+    for (side, turn) in [(0.0, 0.5005), (1.0, 0.4995), (0.5, -0.0005), (-0.5, 0.0005)] {
+        let (p, cid) = expressed_remap(&[(0.0, side), (0.5, turn), (1.0, side)], "value");
+        let src = Signal(|_| (0.25, -0.25));
+        let expected = in_blocks(&p, &src, cid, 3980, &[41]);
+        let expression = RemapExpression::default();
+        let read = |blocks: &[usize]| in_blocks_with_expr(&p, &src, Some(&expression), cid, 3980, blocks);
+        let heard = read(&[41]);
+        assert_eq!(heard, read(&[18, 3, 1, 19]));
+        assert!(apart(&heard, &expected) < 1e-6, "turn at {turn}: sample 4000 was {}, expected {}", heard[40], expected[40]);
+    }
+}
+
+#[test]
+fn nested_audio_expression_keeps_a_jump_from_a_held_key_outside_the_child() {
+    let keys = [(0.0, 0.25), (0.498, 0.499625), (0.5, 0.50025), (1.0, 0.25)];
+    let (mut p, cid) = expressed_remap(&keys, "value");
+    let remap = p.comp_mut(cid).unwrap().layers[0].props.get_mut("timeRemap").unwrap();
+    remap.keys[1].out_interp = kition_motion_keyframe::Interp::Hold;
+    let src = Signal(|_| (0.25, -0.25));
+    let expression = RemapExpression::default();
+    let heard = in_blocks_with_expr(&p, &src, Some(&expression), cid, 3980, &[20, 1, 20]);
+    assert_eq!(heard[40], 0.0, "the jump beyond the end was audible");
+    assert_eq!(heard, in_blocks(&p, &src, cid, 3980, &[41]));
+}
+
+#[test]
+fn nested_audio_expression_preserves_holds_and_the_control_rate_between_keys() {
+    for (held, text) in [(None, "value"), (Some(Tick::ZERO), "0"), (Some(Tick::from_seconds_f64(0.5)), "0.5")] {
+        let (p, cid) = expressed_remap(&[(0.0, 0.0), (1.0, 1.0)], text);
+        let expression = RemapExpression { held, ..Default::default() };
+        let src = Signal(|_| (0.25, -0.25));
+        let heard = mix_comp(&p, &src, Some(&expression), cid, Tick::ZERO, SR as usize, SR);
+        if held.is_some() {
+            assert!(heard.iter().all(|sample| *sample == 0.0));
+        } else {
+            assert_eq!(heard, mix(&p, &src, cid, 0.0, SR as usize));
+        }
+        let calls = expression.calls.load(Ordering::Relaxed);
+        assert!(calls > 0 && calls < SR as usize / 2, "{calls} evaluations in one second");
+    }
+}
+
+#[test]
+fn nested_audio_boundary_remap_turns_past_the_end() {
+    check_remap_turn(0.0, 0.5005);
+}
+
+#[test]
+fn nested_audio_boundary_remap_turns_before_the_start() {
+    check_remap_turn(0.5, -0.0005);
+}
+
+fn check_remap_turn(inside: f64, outside: f64) {
+    let end = Tick::from_seconds_f64(0.5);
+    let (mut p, cid) = shortened_precomp(end);
+    // At 8 kHz samples 3990 and 4011 both play from inside the child, but the key at 4000 is outside.
+    remapped(&mut p, cid, &[(0.0, inside), (0.5, outside), (1.0, inside)]);
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = in_blocks(&p, &src, cid, 3980, &[41]);
+    assert_eq!(heard, in_blocks(&p, &src, cid, 3980, &[17, 3, 1, 3, 17]));
+    assert!(heard[0] > 0.2 && heard[80] > 0.2);
+    let comp = p.comp(cid).unwrap();
+    for i in 3997..=4003 {
+        let t = Tick::from_units(i, i64::from(SR));
+        let mapped = crate::EvalCtx::new(&p, cid, comp, t).source_time(&comp.layers[0]);
+        assert!(!(Tick::ZERO..end).contains(&mapped));
+        let at = (i as usize - 3980) * 2;
+        assert_eq!(&heard[at..at + 2], &[0.0, 0.0], "remap leaked at sample {i}");
+    }
+}
+
+#[test]
+fn nested_audio_boundary_keeps_protected_intros_and_outros_inside_the_child() {
+    use kition_motion_project::Marker;
+
+    for intro in [false, true] {
+        let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.25));
+        let layer = &mut p.comp_mut(cid).unwrap().layers[0];
+        layer.stretch = 2.0;
+        let LayerSource::Comp { item } = layer.source else { panic!("expected a nested comp") };
+        let half = Tick::from_seconds_f64(0.125);
+        if intro {
+            layer.start_time = Tick::from_seconds_f64(0.5);
+        }
+        let time = if intro { Tick::ZERO } else { half };
+        p.comp_mut(item).unwrap().markers.push(Marker { time, duration: half, protected: true, ..Default::default() });
+        // At 8 kHz a control interval straddles sample 4000. The protected part plays at
+        // normal speed while the unprotected half absorbs the whole stretch.
+        let src = Signal(|_| (0.25, -0.25));
+        let heard = in_blocks(&p, &src, cid, 3998, &[4]);
+        assert_eq!(heard, in_blocks(&p, &src, cid, 3998, &[1, 1, 2]));
+        let (outside, inside) = if intro { (&heard[..4], &heard[4..]) } else { (&heard[4..], &heard[..4]) };
+        assert_eq!(outside, &[0.0; 4], "a protected region crossed the source boundary");
+        assert!(inside[0] > 0.2 && inside[2] > 0.2);
+    }
+}
+
+#[test]
+fn nested_audio_boundary_remap_returns_inside_between_control_samples() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    remapped(&mut p, cid, &[(0.0, 1.0), (0.5, 0.4995), (1.0, 1.0)]);
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = in_blocks(&p, &src, cid, 3980, &[41]);
+    assert_eq!(heard, in_blocks(&p, &src, cid, 3980, &[19, 2, 20]));
+    assert_eq!(heard[0], 0.0);
+    assert!(heard[40] > 0.2, "the key inside the child was silent");
+    assert_eq!(heard[80], 0.0);
+}
+
+fn check_nested_audio_midpoint_turn(outside: f64, inside: f64) {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    // At 8 kHz the two control readings at 3990 and 4011 coincide in the source.
+    // At 4000.5 the sound turns around inside the child, playing at half speed on each side.
+    p.comp_mut(cid).unwrap().layers[0].start_time = Tick::from_units(2001, 16_000);
+    remapped(&mut p, cid, &[(0.0, outside), (0.375, inside), (0.75, outside)]);
+    let src = Signal(|_| (0.25, -0.25));
+    let heard = in_blocks(&p, &src, cid, 3994, &[14]);
+    assert_eq!(heard, in_blocks(&p, &src, cid, 3994, &[4, 3, 1, 6]));
+    assert_eq!(&heard[..2], &[0.0; 2]);
+    assert_eq!(&heard[26..], &[0.0; 2]);
+    for i in [3998, 4003] {
+        assert!(heard[(i - 3994) * 2] > 0.2, "silent at sample {i}");
+    }
+}
+
+#[test]
+fn nested_audio_midpoint_turn_reenters_at_the_end() {
+    check_nested_audio_midpoint_turn(0.687125, 0.499625);
+}
+
+#[test]
+fn nested_audio_midpoint_turn_reenters_at_the_start() {
+    check_nested_audio_midpoint_turn(-0.187125, 0.000375);
+}
+
+#[test]
+fn nested_audio_still_and_very_slow_remaps_stay_silent() {
+    for travel in [0.0, 0.005] {
+        let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+        remapped(&mut p, cid, &[(0.0, 0.25), (0.5, 0.25 + travel * 0.5), (1.0, 0.25)]);
+        let heard = in_blocks(&p, &Signal(|_| (0.25, -0.25)), cid, 3980, &[41]);
+        assert!(heard.iter().all(|v| *v == 0.0));
+    }
+}
+
+#[test]
+fn nested_audio_a_small_step_into_a_hold_does_not_sound_like_a_turn() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5));
+    // Move a tenth of a sample, then hold until the next control reading.
+    remapped(&mut p, cid, &[(0.49875, 0.125), (0.498875, 0.1250125), (0.501375, 0.1250125), (0.625, 0.25)]);
+    let heard = in_blocks(&p, &Signal(|_| (0.25, -0.25)), cid, 3992, &[18]);
+    assert!(heard.iter().all(|v| *v == 0.0));
+}
+
+#[test]
+fn nested_audio_keeps_a_sample_one_tick_before_the_end() {
+    let (mut p, cid) = shortened_precomp(Tick::from_seconds_f64(0.5) + Tick(1));
+    p.comp_mut(cid).unwrap().layers[0].stretch = 0.52;
+    let heard = in_blocks(&p, &Signal(|_| (0.25, -0.25)), cid, 2080, &[1, 1]);
+    assert!(heard[0] > 0.1);
+    assert_eq!(&heard[2..], &[0.0, 0.0]);
 }
 
 /// A precomp is heard as fast as it is seen too, with the effects inside it.
