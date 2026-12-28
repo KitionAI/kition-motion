@@ -2439,6 +2439,60 @@ fn roving_selection_on_paste() {
 }
 
 #[test]
+fn roving_key_call_restores_the_key_that_left_the_selected_time() {
+    let (mut s, layer) = setup();
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "transform/position";
+    animate(&mut s, source, path, &[(0., json!([120, 0]))]);
+    select_prop_keys(&mut s, source, path);
+    s.execute("keyframe.copy", json!({})).unwrap();
+    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0])), (3., json!([60, 0]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+    let second = kition_media_time::Tick::from_seconds_f64(1.).0;
+    let select = json!({"keys":[{"layer":layer,"path":path,"time":second}]});
+    s.execute("keyframe.select", select.clone()).unwrap();
+    let saved = s.call_state();
+    let steps = json!({"steps":[
+        {"command":"keyframe.paste","params":{"layer":layer,"path":path,"time":3*second}},
+        {"command":"keyframe.select","params":select}
+    ]});
+    s.execute_as("engine.batch", steps, &crate::Origin::agent("test")).unwrap();
+    assert_eq!(s.state.selected_keys[0].time.0, second);
+    s.restore_call_state(&saved);
+    let info = s.execute("keyframe.info", json!({})).unwrap();
+    assert_eq!(info[0]["time"], second / 2);
+    assert_eq!(info[0]["value"][0].as_f64(), Some(20.));
+
+    // A later read starts after the viewer has moved the same key back to one second.
+    s.execute("keyframe.set", json!({"layer":layer,"path":path,"time":3*second,"value":[60,0]})).unwrap();
+    let saved = s.call_state();
+    s.execute_as("keyframe.info", json!({}), &crate::Origin::agent("test")).unwrap();
+    s.restore_call_state(&saved);
+    assert_eq!(s.state.selected_keys[0].time.0, second);
+}
+
+#[test]
+fn roving_key_call_follows_the_final_time_after_setting_time_and_value() {
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+    let second = kition_media_time::Tick::from_seconds_f64(1.).0;
+    let key = json!({"layer":layer,"path":path,"time":second});
+    s.execute("keyframe.select", json!({"keys":[key]})).unwrap();
+    let saved = s.call_state();
+    let params = json!({"layer":layer,"path":path,"time":second,"newTime":3*second/2,"value":[10,0]});
+    s.execute_as("keyframe.set", params, &crate::Origin::agent("test")).unwrap();
+    assert_eq!(s.state.selected_keys[0].time.0, second / 2);
+    s.restore_call_state(&saved);
+    let info = s.execute("keyframe.info", json!({})).unwrap();
+    assert_eq!(info[0]["time"], second / 2);
+    assert_eq!(info[0]["value"][0].as_f64(), Some(10.));
+}
+
+#[test]
 fn roving_selection_on_paste_can_take_another_keys_old_time() {
     use kition_media_time::Tick;
     let (mut s, layer) = setup();

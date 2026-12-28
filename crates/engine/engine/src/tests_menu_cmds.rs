@@ -2228,6 +2228,32 @@ fn duplicate_with_shape_items_selected_duplicates_them_in_place() {
     assert_eq!(s.active_comp().unwrap().layers.len(), n + 1);
 }
 
+#[cfg(unix)]
+#[test]
+fn collect_linked_folder_keeps_the_missing_target() {
+    use kition_motion_project::Footage;
+    let mut s = comp();
+    let base = std::path::PathBuf::from(tmp("linked-folder"));
+    let shots = base.join("Project/Shots");
+    let images = base.join("Assets/Images");
+    std::fs::create_dir_all(&shots).unwrap();
+    std::fs::create_dir_all(&images).unwrap();
+    std::os::unix::fs::symlink(&images, base.join("Project/media")).unwrap();
+    std::fs::write(base.join("Project/logo.png"), b"other").unwrap();
+    s.path = Some(shots.join("Film.kmotion").to_string_lossy().into_owned());
+    let path = "../media/../logo.png";
+    let clip = Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };
+    let id = std::sync::Arc::make_mut(&mut s.project).add_item("Logo", Default::default(), None, ItemKind::Footage(clip));
+    let answer = s.execute("file.collectFiles", json!({"folder":base.join("Copy")})).unwrap();
+    assert_eq!(answer["copied"], 0);
+    let mut copy = comp();
+    copy.execute("file.open", json!({"path":answer["project"]})).unwrap();
+    let ItemKind::Footage(f) = &copy.project.item(id).unwrap().kind else { panic!("footage") };
+    assert!(!std::path::Path::new(&f.path).exists());
+    std::fs::write(base.join("Assets/logo.png"), b"original").unwrap();
+    assert_eq!(std::fs::read(&f.path).unwrap(), b"original");
+}
+
 #[test]
 fn collect_dot_segments_keep_missing_files_above_the_project() {
     use kition_motion_project::Footage;
@@ -2249,30 +2275,37 @@ fn collect_dot_segments_keep_missing_files_above_the_project() {
     assert_eq!(answer["copied"], 0);
     let mut copy = comp();
     copy.execute("file.open", json!({"path":answer["project"]})).unwrap();
-    for (i, (id, path)) in links.into_iter().enumerate() {
+    for (id, path) in links {
         let ItemKind::Footage(original) = &s.project.item(id).unwrap().kind else { panic!("footage") };
         assert_eq!(original.path, path);
         assert!(answer["errors"].as_array().unwrap().iter().any(|e| e.as_str().unwrap().starts_with(&path)));
         let ItemKind::Footage(f) = &copy.project.item(id).unwrap().kind else { panic!("footage") };
-        if i == 2 {
-            assert_eq!(f.path, path);
-        } else {
-            assert_eq!(std::path::Path::new(&f.path), std::path::absolute(shots.join("..").join(name)).unwrap());
-            assert!(!std::path::Path::new(&f.path).exists());
-        }
+        assert_eq!(std::path::Path::new(&f.path), std::path::absolute(&shots).unwrap().join(&path));
+        assert!(!std::path::Path::new(&f.path).exists());
     }
 }
 
 #[test]
 fn collect_dot_segments_reserve_missing_names_in_the_copy() {
+    reserve_missing_name("dot-footage", "media/../(Footage)/./clip.png");
+}
+
+#[test]
+fn collect_linked_folder_reserves_names_in_any_case() {
+    reserve_missing_name("lower-footage", "media/../(footage)/./clip.png");
+    reserve_missing_name("inner-footage", "(Footage)/media/../clip.png");
+}
+
+fn reserve_missing_name(dir: &str, missing: &str) {
     use kition_motion_project::Footage;
     let mut s = comp();
-    let base = std::path::PathBuf::from(tmp("dot-footage"));
+    let base = std::path::PathBuf::from(tmp(dir));
     let folder = base.join("Copy");
     std::fs::create_dir_all(folder.join("media")).unwrap();
+    std::fs::create_dir_all(folder.join("(Footage)/media")).unwrap();
     let file = base.join("clip.png");
     std::fs::write(&file, b"clip").unwrap();
-    for path in [file.to_str().unwrap(), "media/../(Footage)/./clip.png"] {
+    for path in [file.to_str().unwrap(), missing] {
         let clip = Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };
         std::sync::Arc::make_mut(&mut s.project).add_item(path, Default::default(), None, ItemKind::Footage(clip));
     }

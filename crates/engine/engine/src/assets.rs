@@ -11,28 +11,29 @@ use kition_motion_keyframe::{AssetRef, FileRef, Value as KV};
 use kition_motion_project::{Footage, ItemKind, Project, PropGroup};
 use serde_json::Value;
 
-/// A relative file link with dot segments resolved.
-/// The file or any of its parent folders may be missing.
-pub fn relative_source(path: &str) -> Option<String> {
+fn relative_source(path: &str) -> Option<&str> {
     if path.starts_with(['/', '\\']) || path.as_bytes().get(1) == Some(&b':') {
         return None;
     }
-    let mut parts = Vec::new();
-    for part in path.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." if parts.last().is_some_and(|p| *p != "..") => {
-                parts.pop();
-            }
-            _ => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
+    Some(path)
 }
 
-/// A link above the project needs a new base in the collected copy.
-pub fn above_project(path: &str) -> Option<String> {
-    relative_source(path).filter(|p| p == ".." || p.starts_with("../"))
+/// A folder before `..` may be a link. Keep the whole path relative to the original project.
+pub fn source_with_parent(path: &str) -> Option<&str> {
+    relative_source(path).filter(|p| p.split(['/', '\\']).any(|part| part == ".."))
+}
+
+/// Reserve the name after a parent reference even when its folder is unknown.
+/// This is only for comparing names in the collection.
+pub fn collection_name(path: &str) -> Option<String> {
+    let parts: Vec<_> = relative_source(path)?.split(['/', '\\']).filter(|p| !matches!(*p, "" | ".")).collect();
+    let from = parts.iter().rposition(|p| *p == "..").map_or(0, |i| i + 1);
+    let mut name = parts[from..].join("/").to_lowercase();
+    // The parent of a subfolder may itself be the footage folder.
+    if !name.starts_with("(footage)/") && parts[..from].iter().any(|p| p.eq_ignore_ascii_case("(Footage)")) {
+        name.insert_str(0, "(footage)/");
+    }
+    Some(name)
 }
 
 /// Keeps `bytes` as an asset this process holds and answers its reference (`name`: the file's

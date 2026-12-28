@@ -293,6 +293,7 @@ impl Session {
         if self.history_scope != scope {
             if self.history_scope == UndoScope::Agent {
                 self.history.merge_key = None;
+                self.history.key_move = None;
                 if self.bridge.grouped == Some(UndoScope::Agent) {
                     self.open_or_close_kdm_group(false);
                 }
@@ -344,6 +345,8 @@ impl Session {
     /// steps (a host's `system`) only reads writes nothing: the frames of an analysis that is still
     /// running stay to be written with the rest of it.
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
+        // Even a read may restore the viewer's selection after this call.
+        self.state.retimed_keys.clear();
         // A command the journal leaves out reads, but for a batch, whose steps journal themselves.
         let reads = crate::commands::find(id).is_some_and(|spec| !spec.journal && spec.id != "engine.batch");
         if reads && UndoScope::of(origin.kind).is_none() {
@@ -508,6 +511,7 @@ impl Session {
             if parted {
                 // Something of the gesture may be gone: what it does next is a step of its own.
                 merge = None;
+                self.history.key_move = None;
                 self.open_or_close_kdm_group(false);
             }
         }
@@ -635,6 +639,7 @@ impl Session {
             self.history.undo.push((name, project));
         }
         self.follow_kdm();
+        self.history.key_move = None;
         self.align_live_history();
         self.settle_saved();
         self.threads_since(&threads);

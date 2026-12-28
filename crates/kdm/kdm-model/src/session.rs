@@ -23,10 +23,10 @@ use crate::{Ids, MotionModel, Result, create_kdm_state, normalize, read_document
 /// One open project as a KDM state and the engine's view of it. See the module docs.
 pub struct MotionSession {
     inner: KitSession<MotionModel>,
-    /// An undo group is open, and whether a transaction in it already made it an undo step.
-    group: Option<bool>,
-    /// Undo steps whose whole objects were all present when written.
-    creations: HashMap<UndoScope, Vec<u64>>,
+    /// The open group's starting version and whether it already made an undo step.
+    group: Option<(Version, bool)>,
+    /// Steps whose whole objects were all present when written, with the start of a merged edit.
+    creations: HashMap<UndoScope, Vec<(u64, Option<Version>)>>,
 }
 
 impl std::fmt::Debug for MotionSession {
@@ -160,7 +160,7 @@ impl MotionSession {
         let steps = match &mut self.group {
             _ if !wrote || !undoable => 0,
             None => 1,
-            Some(counted) if !*counted => {
+            Some((_, counted)) if !*counted => {
                 *counted = true;
                 1
             }
@@ -283,7 +283,7 @@ impl MotionSession {
     pub fn begin_undo_group(&mut self) -> Result<()> {
         self.end_undo_group();
         self.inner.begin_undo_group()?;
-        self.group = Some(false);
+        self.group = Some((self.inner.version(), false));
         Ok(())
     }
 
@@ -302,13 +302,14 @@ impl MotionSession {
     fn note_creations(&mut self, scope: UndoScope) {
         let step = self.inner.undo_step(scope);
         let steps = self.creations.entry(scope).or_default();
-        if steps.last() == Some(&step) {
+        if steps.last().is_some_and(|(n, _)| *n == step) {
             steps.pop();
         }
         let touches = self.inner.undo_touches_in(scope);
         let mut whole = touches.iter().filter(|t| t.fields.is_none()).peekable();
         if whole.peek().is_some() && whole.all(|t| self.inner.kdm_state().exists(&ObjectId::from_string(&t.id))) {
-            steps.push(step);
+            let start = self.group.as_ref().filter(|(_, counted)| *counted).map(|(version, _)| version.clone());
+            steps.push((step, start));
         }
         steps.drain(..steps.len().saturating_sub(self.inner.undo_depth(scope)));
     }
@@ -316,7 +317,7 @@ impl MotionSession {
     fn forget_taken(&mut self, scope: UndoScope) {
         let top = self.inner.undo_step(scope);
         if let Some(steps) = self.creations.get_mut(&scope) {
-            while steps.last().is_some_and(|step| *step > top) {
+            while steps.last().is_some_and(|(step, _)| *step > top) {
                 steps.pop();
             }
         }
@@ -326,25 +327,38 @@ impl MotionSession {
     /// a new key can still exist after the key itself has gone.
     pub fn discard_missing_edit(&mut self, scope: UndoScope) -> Result<bool> {
         let step = self.inner.undo_step(scope);
-        let created = self.creations.get(&scope).is_some_and(|steps| steps.last() == Some(&step));
+        let creation = self.creations.get(&scope).and_then(|steps| steps.last()).filter(|(n, _)| *n == step);
         let state = self.inner.kdm_state();
         let touches = self.inner.undo_touches_in(scope);
-        if touches.is_empty() {
+        // Undo can still remove a surviving creation or bring back a deletion.
+        if touches.is_empty() || touches.iter().any(|t| t.fields.is_none() && (creation.is_none() || state.exists(&ObjectId::from_string(&t.id)))) {
             return Ok(false);
         }
+        let start = std::cell::LazyCell::new(|| {
+            let version = creation?.1.as_ref()?;
+            state.fork_at(version, state.actor()).ok()
+        });
         for touch in touches {
             let id = ObjectId::from_string(&touch.id);
             if !state.exists(&id) {
-                if touch.fields.is_none() && !created {
-                    return Ok(false); // Undo can bring back a deleted object.
-                }
                 continue;
             }
-            // A list move also touches the moved item. Only the list owner
-            // can remain when all the items this step added are gone.
-            let Some(fields) = touch.fields.filter(|f| created && !f.is_empty()) else { return Ok(false) };
+            // A list move also touches the moved item. An added item can leave only its list.
+            let Some(fields) = touch.fields.filter(|f| creation.is_some() && !f.is_empty()) else { return Ok(false) };
             let Ok(ty) = state.object_type(&id) else { return Ok(false) };
-            if !fields.iter().all(|f| state.schema().field(&ty, f).is_ok_and(|field| field.kind == FieldKind::List)) {
+            for field in fields {
+                if state.schema().field(&ty, &field).is_ok_and(|f| f.kind == FieldKind::List) {
+                    continue;
+                }
+                // A merged edit can put a property back at its starting value.
+                if ty == "Node"
+                    && field == "value"
+                    && let Some(before) = start.as_ref()
+                    && let Ok(old) = before.get(&id, &field)
+                    && state.get(&id, &field).is_ok_and(|now| now == old)
+                {
+                    continue;
+                }
                 return Ok(false);
             }
         }

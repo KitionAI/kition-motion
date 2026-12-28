@@ -764,6 +764,54 @@ impl Live {
 }
 
 #[test]
+fn key_drag_keeps_the_preview_across_other_calls() {
+    let (agent, host) = (Origin::agent("test"), Origin::system("sync"));
+    for (other, shift) in [(&agent, false), (&host, false), (&agent, true), (&host, true)] {
+        for transform in [false, true] {
+            let mut s = new_session();
+            let green = layer(&s, "Green");
+            let path = "transform/opacity";
+            let frame = s.active_comp().unwrap().frame_duration().0;
+            for (n, value) in [(0, 0.), (1, 0.5), (3, 1.)] {
+                s.execute("prop.addKey", json!({"layer":green,"path":path,"time":n*frame,"value":value})).unwrap();
+            }
+            let keys = |n: i64| json!([{"layer":green,"path":path,"time":n*frame}]);
+            s.execute("keyframe.select", json!({"keys":keys(0)})).unwrap();
+            let drag = |s: &mut Session, n: i64| {
+                if transform {
+                    s.execute("keyframe.transform", json!({"timeOffset":n*frame,"merge":"drag","fromStart":true}))
+                } else {
+                    s.execute("keyframe.move", json!({"delta":frame,"merge":"drag"}))
+                }
+            };
+            drag(&mut s, 1).unwrap();
+            assert_eq!(opacity_keys(&s, green), [0., 1.]);
+            if shift {
+                s.execute_as("keyframe.move", json!({"keys":keys(3),"delta":-frame,"merge":"drag"}), other).unwrap();
+            } else {
+                s.execute_as("keyframe.transform", json!({"keys":keys(3),"timeOffset":-frame}), other).unwrap();
+            }
+            let before = s.project.clone();
+            let error = drag(&mut s, 2).unwrap_err().to_string();
+            assert!(error.contains("changed during the drag"), "{error}");
+            assert!(Arc::ptr_eq(&before, &s.project));
+            assert_eq!(s.state.selected_keys[0].time.0, frame);
+            assert_eq!(opacity_keys(&s, green), [0., 1.]);
+            // Move past the occupied frame. The refused move did not advance the drag.
+            if transform {
+                drag(&mut s, 3).unwrap();
+            } else {
+                s.execute("keyframe.move", json!({"delta":2*frame,"merge":"drag"})).unwrap();
+            }
+            assert_eq!(opacity_keys(&s, green), [0.5, 1., 0.]);
+            let l = s.active_comp().unwrap().layer(LayerId(green)).unwrap();
+            assert_eq!(l.props.prop(path).unwrap().keys.iter().map(|k| k.time.0).collect::<Vec<_>>(), [frame, 2 * frame, 3 * frame]);
+            assert!(holds(&s));
+        }
+    }
+}
+
+#[test]
 fn live_key_drag_leaves_a_new_key_at_the_destination_alone() {
     for transform in [false, true] {
         let mut live = Live::new();
@@ -1659,6 +1707,47 @@ fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
     assert_eq!(names(&a), ["Red", "Green", "Blue"], "and no empty layer");
     assert!(holds(&a));
     assert_eq!(a.kdm_resets(), 0);
+}
+
+#[test]
+fn history_stops_at_a_merged_value_and_a_missing_key() {
+    for end in [1., 0.75] {
+        let mut s = new_session();
+        let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+        let path = "transform/opacity";
+        let time = kition_media_time::Tick::from_seconds_f64(2.).0;
+        let opacity = |s: &Session| s.active_comp().unwrap().layer(LayerId(green)).unwrap().props.prop(path).unwrap().value.as_f64();
+        s.execute("layer.rename", json!({"layer":blue,"name":"Keep"})).unwrap();
+        let target = s.history.undo.len();
+        s.execute("layer.select", json!({"layers":[red,green]})).unwrap();
+        for value in [0.5, end] {
+            let params = json!({"layer":red,"path":path,"time":time,"selected":true,"value":value,"merge":"opacity"});
+            s.execute("prop.set", params).unwrap();
+            assert_eq!(opacity(&s), value);
+        }
+        assert_eq!(s.history.undo.len(), target + 1);
+        assert_eq!(opacity_keys(&s, red), [0., 1., end]);
+        let keys = json!({"keys":[{"layer":red,"path":path,"time":time}]});
+        assert_eq!(s.execute_as("keyframe.delete", keys, &Origin::agent("test")).unwrap(), 1);
+        let moved = s.execute("edit.history.goto", json!({"steps":-1})).unwrap();
+        assert_eq!(moved["current"], target);
+        assert_eq!(names(&s), ["Red", "Green", "Keep"]);
+        assert_eq!(opacity_keys(&s, red), [0., 1.]);
+        assert_eq!(opacity(&s), 1.);
+        assert!(holds(&s));
+        if end != 1. {
+            assert!(s.redo());
+            assert_eq!(opacity(&s), end);
+            assert_eq!(opacity_keys(&s, red), [0., 1.]);
+            assert!(s.undo());
+        }
+        assert!(s.undo());
+        assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+        assert!(s.redo());
+        assert_eq!(names(&s), ["Red", "Green", "Keep"]);
+        assert!(holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
 }
 
 #[test]

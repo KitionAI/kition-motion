@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-history-merged-value
+feature: motion.edit.history
+intent: >-
+  History stops at a merged step when one value returned to its starting point
+  and the added key was deleted. A value still changed can be undone and redone.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: history_stops_at_a_merged_value }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -991,13 +991,24 @@ pub(super) fn drag_keys(
     edit: impl FnOnce(ItemId, &mut Comp, &mut crate::EditorState, &[KeyRef], Tick) -> Result<Value>,
 ) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+    let origin = s.origin();
+    // A host shares the person's history but acts on its own targets.
+    let own = s.records_steps() && s.history.key_move.as_ref().is_none_or(|g| g.origin == origin);
+    let merge = merge.filter(|_| own);
     let gesture = merge.filter(|_| from_start);
-    let previous = s.key_move.take();
-    let last = previous.as_ref().filter(|g| Some(g.merge.as_str()) == gesture && s.history.merge_key.as_deref() == gesture);
-    let source = last.and_then(|_| s.history.undo.last()).map(|(_, p)| p).unwrap_or(&s.project).clone();
+    let previous = s.history.key_move.as_ref().filter(|g| Some(g.merge.as_str()) == gesture).cloned();
+    let last = previous.as_ref();
+    let source = last.map_or(&s.project, |g| &g.start).clone();
     let from = last.map_or(&s.state.selected_keys, |g| &g.from).clone();
     let total = last.map_or(delta, |g| g.total + delta);
-    let mut next = gesture.map(|m| crate::KeyMove { merge: m.to_owned(), from: from.clone(), total, written: Default::default() });
+    let mut next = gesture.map(|m| crate::KeyMove {
+        origin,
+        start: source.clone(),
+        merge: m.to_owned(),
+        from: from.clone(),
+        total,
+        written: Default::default(),
+    });
     let answer = s.edit(label, merge, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let Some(drag) = &mut next else { return edit(cid, comp, st, &from, total) };
@@ -1029,7 +1040,7 @@ pub(super) fn drag_keys(
                     }
                 }
             }
-            // Without an intervening edit, the history already holds this input.
+            // Without an intervening edit, the drag already holds this input.
             let edited = (pr.keys != *original).then(|| pr.keys.clone());
             inputs.push((lid, uid, original, edited));
         }
@@ -1054,7 +1065,9 @@ pub(super) fn drag_keys(
         }
         Ok(result)
     });
-    s.key_move = if answer.is_ok() { next } else { previous };
+    if own && answer.is_ok() {
+        s.history.key_move = next.map(std::sync::Arc::new);
+    }
     answer
 }
 

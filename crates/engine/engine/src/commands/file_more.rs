@@ -476,6 +476,12 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     let services = s.services.clone();
     let real = |dir: &Path| -> PathBuf { Path::new(".").join(dir).canonicalize().unwrap_or_else(|_| dir.to_path_buf()) };
     let footage = real(Path::new(&format!("{folder}/(Footage)")));
+    // Resolve only the base. A folder in the link may be a symlink.
+    let project_file = s.path.as_ref().and_then(|file| std::path::absolute(file).ok());
+    let original = |path: &str| {
+        let relative = crate::assets::source_with_parent(path)?;
+        project_file.as_ref()?.parent()?.join(relative).to_str().map(str::to_owned)
+    };
     // The name of a file of the project that lies in the footage folder.
     let own_name = |path: &str| {
         let path = Path::new(path);
@@ -490,14 +496,14 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             crate::assets::Source::Link(path) => vec![path],
         };
         for path in paths {
-            if let Some(name) = own_name(path) {
+            if let Some(name) = own_name(path).or_else(|| original(path).as_deref().and_then(own_name)) {
                 own_names.insert(name.to_lowercase());
-            } else if let Some(relative) = crate::assets::relative_source(path)
-                && let Some(name) = relative.strip_prefix("(Footage)/")
+            } else if let Some(relative) = crate::assets::collection_name(path)
+                && let Some(name) = relative.strip_prefix("(footage)/")
                 && !services.exists(path)
             {
                 // A missing relative link will be read beside the new project.
-                own_names.insert(name.to_lowercase());
+                own_names.insert(name.to_owned());
             }
         }
     });
@@ -545,14 +551,10 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             }
             Err(e) => {
                 errors.push(format!("{path}: {e}"));
-                // An upward link is relative to the original project folder.
                 if !services.exists(path)
-                    && let Some(relative) = crate::assets::above_project(path)
-                    && let Some(dir) = s.path.as_deref().and_then(|file| Path::new(file).parent())
-                    && let Ok(source) = std::path::absolute(dir.join(relative))
-                    && let Some(source) = source.to_str()
+                    && let Some(source) = original(path)
                 {
-                    *path = source.to_owned();
+                    *path = source;
                 }
             }
         }

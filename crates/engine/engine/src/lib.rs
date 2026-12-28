@@ -240,6 +240,8 @@ pub struct KeyRef {
 /// counts, as is usual.
 #[derive(Clone, Debug)]
 pub struct KeyMove {
+    pub(crate) origin: Origin,
+    pub(crate) start: Arc<Project>,
     pub merge: String,
     pub from: Vec<KeyRef>,
     pub total: Tick,
@@ -582,8 +584,6 @@ pub struct Session {
     /// The last physical-memory reading (Settings ▸ Memory & CPU budgets); `None` = unknown
     /// (headless sessions don't query it, see [`Session::memory_tick`]).
     pub sys_memory: Option<sysinfo::SysMemory>,
-    /// The keyframe drag in progress (`keyframe.move` with a merge key).
-    pub key_move: Option<KeyMove>,
     /// The project an undo or redo just left, for [`Session::sanitize_state`] to move the
     /// keyframe selection along with the keys the step moved (taken there).
     pub keys_moved_from: Option<Arc<Project>>,
@@ -746,7 +746,6 @@ impl Default for Session {
             plugin_loader: None,
             script_windows: script_windows::ScriptWindows::default(),
             sys_memory: None,
-            key_move: None,
             keys_moved_from: None,
             memory_watch: Default::default(),
             applied_nested_switches: None,
@@ -999,7 +998,9 @@ impl Session {
             if !same {
                 // Undone steps aren't lost: they stay in the History panel as a branch.
                 let levels = self.prefs.general.undo_levels.max(1) as usize;
+                let other = self.history.key_move.clone().filter(|g| g.origin != self.origin());
                 self.history.record(label, before, levels);
+                self.history.key_move = other;
             } else {
                 self.history.abandon_redo(&before);
             }
@@ -1055,6 +1056,7 @@ impl Session {
         self.history.kdm.set_redo(&cur, steps);
         self.history.redo.push((label, cur.clone()));
         self.history.merge_key = None;
+        self.history.key_move = None;
         self.step_kdm(steps, true, floor, &cur);
         self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
@@ -1092,6 +1094,7 @@ impl Session {
         self.history.kdm.set_undo(&cur, steps);
         self.history.undo.push((label, cur.clone()));
         self.history.merge_key = None;
+        self.history.key_move = None;
         self.step_kdm(steps, false, floor, &cur);
         self.threads_since(&threads);
         self.keys_moved_from = Some(cur);

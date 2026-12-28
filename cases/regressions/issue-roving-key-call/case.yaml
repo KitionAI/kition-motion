@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-roving-key-call
+feature: motion.keys.properties
+intent: >-
+  A selection follows its roving key through a background batch even if a different
+  key takes its old time. Editing time and value together uses the final path time.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: roving_key_call }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

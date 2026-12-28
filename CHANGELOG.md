@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Moving or transforming keyframes keeps edits that arrive during the drag.
+  Keys you drag past reappear even if an agent or the host moves another key.
   If the same key changed, the editor asks you to start the drag again.
 
 - Pressing Render immediately after changing an output now writes to the saved name and folder.
@@ -27,14 +28,16 @@
 - After Undo or a jump in History, new objects get fresh ids. Returning to an earlier branch
   keeps the ids of the objects there.
 - Going back one step in History stops at an edit even if someone has since
-  deleted the key it added or the layer it changed.
+  deleted the key it added or the layer it changed. This includes a merged
+  edit that returned another property to its original value.
 - Collect Files keeps links to missing files above the project pointing to the same place,
-  even when the path starts in a subfolder or the copy is several folders deep.
+  even through a symbolic link. It reserves missing names in (Footage) regardless of case.
 - For a 2D layer set to Orient Along Path, a parent change stops if it cannot
   keep the layer's angle both while moving and at rest.
 - When a parent stretches the axes differently, Position speeds and roving key times
   follow the new length of each part of the path. Selected keys stay selected when
-  a parent change or a paste moves them.
+  a parent change or a paste moves them. Background edits keep the same roving
+  key selected even if another key takes its old time.
 - Changing parents now names the layer and stops before editing if an expression controls Position
   or a 3D layer uses Auto-Orient along a motion path.
 - A 2D layer keeps its position when it gets or leaves a 3D parent. Cameras and lights

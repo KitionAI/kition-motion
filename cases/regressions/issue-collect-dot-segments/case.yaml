@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-collect-dot-segments
 feature: motion.file.projects
 intent: >-
-  Collect Files resolves dot segments before it checks for links above the project
-  or reserves names for missing files. The original project keeps the supplied paths.
+  Collect Files keeps parent references in missing links and reserves their names.
+  The original project keeps the supplied paths.
 layer: gate
 source:
   kind: synthetic

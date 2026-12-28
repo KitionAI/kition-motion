@@ -39,9 +39,9 @@ impl Collected {
     /// they go to: a file that is missing there does not become another one. One that is missing in
     /// the project's own [`FOLDER`] keeps its path, which names a file among the copies then.
     pub fn keep(&mut self, services: &dyn Services, path: &str) {
-        let named = |path: &str| Some(path.strip_prefix(FOLDER)?.strip_prefix('/')?.split('/').next()?.to_lowercase());
-        let Some(relative) = kition_motion_engine::assets::relative_source(path) else { return };
-        let there = relative.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
+        let named = |path: &str| Some(path.strip_prefix("(footage)/")?.split('/').next()?.to_owned());
+        let Some(relative) = kition_motion_engine::assets::collection_name(path) else { return };
+        let there = relative.strip_prefix(&self.into.to_lowercase()).and_then(|rest| rest.strip_prefix('/')).and_then(named);
         let missing = || named(&relative).filter(|_| self.bytes(services, path).is_none());
         if let Some(name) = there.or_else(missing) {
             self.taken.insert(name);
@@ -100,9 +100,10 @@ impl Collected {
     fn source(&mut self, services: &dyn Services, path: &mut String) -> Option<Arc<[u8]>> {
         let bytes = self.bytes(services, path);
         if bytes.is_none()
-            && let Some(relative) = kition_motion_engine::assets::above_project(path)
+            && let Some(relative) = kition_motion_engine::assets::source_with_parent(path)
         {
-            *path = "../".repeat(self.into.split('/').count()) + &relative;
+            let relative = relative.replace('\\', "/");
+            *path = "../".repeat(self.into.split('/').count()) + relative.trim_start_matches("./");
         }
         bytes
     }

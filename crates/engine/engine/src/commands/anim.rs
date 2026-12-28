@@ -292,11 +292,17 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
             nt = if lo <= hi { Tick(nt.0.clamp(lo, hi)) } else { old_t };
             pr.keys[i].time = nt;
         }
-        for k in st.selected_keys.iter_mut().filter(|k| k.layer == lid && k.prop == uid && k.time == old_t) {
-            k.time = nt;
-        }
         st.retime_roving(cid, lid, pr);
-        Ok(pr.keys.get(i).map(|k| k.time).unwrap_or(nt))
+        let final_time = pr.keys[i].time;
+        if nt != old_t {
+            // Both the viewer and the caller know the time before the edit.
+            let key = KeyRef { layer: lid, prop: uid, time: old_t };
+            st.retimed_keys.remove(&(cid, KeyRef { time: nt, ..key }));
+            if final_time != old_t {
+                st.retimed_keys.insert((cid, key), final_time);
+            }
+        }
+        Ok(final_time)
     })?;
     let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     Ok(key_timing(layer, nt))
