@@ -19,7 +19,7 @@
 //! above 10¹¹). When the data has only times of day, `V₀` is reduced to its UTC time of day.
 
 use kition_media_time::Tick;
-use kition_motion_project::{FootageKind, ItemId, ItemKind};
+use kition_motion_project::{FootageKind, Item, ItemId, ItemKind};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, has_layers, layer_p, str_p};
@@ -155,10 +155,11 @@ pub fn data_times(text: &str, format: &str, key: Option<&str>) -> std::result::R
 
 fn data_item(s: &Session, p: &Value) -> Result<ItemId> {
     let c = "layer.alignVideoToData";
+    let is_data = |i: &Item| matches!(&i.kind, ItemKind::Footage(f) if f.kind == FootageKind::Data);
     let id = match p.get("data") {
         Some(Value::Number(n)) => n.as_u64().map(ItemId),
-        Some(Value::String(name)) => s.project.find_by_name(name).map(|i| i.id),
-        _ => s.project.items.values().find(|i| matches!(&i.kind, ItemKind::Footage(f) if f.kind == FootageKind::Data)).map(|i| i.id),
+        Some(Value::String(name)) => super::item_named(&s.project, name, c, is_data)?,
+        _ => s.project.items.values().find(|i| is_data(i)).map(|i| i.id),
     }
     .ok_or_else(|| bad(c, "no data footage: import a JSON/CSV/TSV file and pass `data`"))?;
     Ok(id)

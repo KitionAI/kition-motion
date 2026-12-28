@@ -429,6 +429,360 @@ fn precompose_refuses_to_lose_a_separated_movement() {
     assert!(same(was, now), "{was:?} {now:?}");
 }
 
+/// Giving a layer a turned parent, taking it away and deleting it lost such a movement too.
+#[test]
+fn another_parent_refuses_to_lose_a_separated_movement() {
+    use kition_motion_project::LayerId;
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let times = [0.0, 1.0].map(kition_media_time::Tick::from_seconds_f64);
+    let key = |s: &mut crate::Session, path: &str, values: [i32; 2]| {
+        for (time, value) in times.iter().zip(values) {
+            s.execute("prop.addKey", json!({"layer": child, "path": path, "time": time.0, "value": value})).unwrap();
+        }
+    };
+    key(&mut s, "transform/positionX", [0, 200]);
+    let places = |s: &crate::Session| {
+        let (comp, c) = (s.active_comp_id().unwrap(), s.active_comp().unwrap());
+        times.map(|time| {
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(c.layer(LayerId(child)).unwrap());
+            m.apply(kition_motion_geom::vec2(0.0, 0.0))
+        })
+    };
+    let refused = |s: &mut crate::Session, command: &str, params: serde_json::Value| {
+        let before = s.project.clone();
+        let why = s.execute(command, params).unwrap_err().to_string();
+        assert!(why.contains("`Runner`") && why.contains("keys at different times"), "{command}: {why}");
+        assert_eq!(s.project, before, "{command}");
+    };
+    let to = |parent: serde_json::Value| json!({"layers": [child], "parent": parent});
+    refused(&mut s, "layer.setParent", to(json!(parent)));
+    // Without compensation nothing is written anew, so nothing can be lost.
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    refused(&mut s, "layer.setParent", to(json!(null)));
+    refused(&mut s, "edit.delete", json!({"layers": [parent]}));
+    s.execute("edit.delete", json!({"layers": [parent, child]})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    // Keys at the same times carry the whole movement over.
+    key(&mut s, "transform/positionY", [10, 60]);
+    let before = places(&s);
+    let same = |s: &crate::Session| {
+        let after = places(s);
+        assert!(before.iter().zip(&after).all(|(was, is)| (was.x - is.x).abs() < 1e-6 && (was.y - is.y).abs() < 1e-6), "{before:?} {after:?}");
+    };
+    s.execute("layer.setParent", to(json!(null))).unwrap();
+    same(&s);
+    s.execute("layer.setParent", to(json!(parent))).unwrap();
+    same(&s);
+    s.execute("edit.delete", json!({"layers": [parent]})).unwrap();
+    same(&s);
+}
+
+/// A parent and a layer beside it, and where the layer's corners are at a time.
+fn parent_and_child() -> (crate::Session, u64, u64) {
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 60})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.rename", json!({"layer": child, "name": "Runner"})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": [250, 90]})).unwrap();
+    (s, parent, child)
+}
+
+fn corners_at(s: &crate::Session, layer: u64, time: f64) -> [f64; 6] {
+    let (comp, c) = (s.active_comp_id().unwrap(), s.active_comp().unwrap());
+    let ctx = kition_motion_render::EvalCtx::new(&s.project, comp, c, kition_media_time::Tick::from_seconds_f64(time));
+    let (m, _) = ctx.layer_to_comp(c.layer(kition_motion_project::LayerId(layer)).unwrap());
+    let [a, b, c] = [[0.0, 0.0], [100.0, 0.0], [0.0, 60.0]].map(|[x, y]| m.apply(kition_motion_geom::vec2(x, y)));
+    [a.x, a.y, b.x, b.y, c.x, c.y]
+}
+
+fn near(a: &[[f64; 6]], b: &[[f64; 6]]) -> bool {
+    a.iter().flatten().zip(b.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-6)
+}
+
+/// What the separate dimensions do between their keys goes with the values: the keys of X that a turned
+/// parent brought into Y kept Y's own interpolation (a Hold there stopped the movement), and their
+/// speeds kept the old size. Two that are eased in different ways have no sum, and are refused.
+#[test]
+fn a_separated_movement_is_the_same_between_the_keys() {
+    use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV};
+    use kition_motion_project::LayerId;
+    let ease = |mut key: Keyframe, speed: f64, influence: f64| {
+        (key.in_interp, key.out_interp) = (Interp::Bezier, Interp::Bezier);
+        (key.in_ease, key.out_ease) = (vec![Ease { speed, influence }], vec![Ease { speed: speed / 2.0, influence }]);
+        key
+    };
+    type Style = fn(Keyframe) -> Keyframe;
+    let linear: Style = |key| key;
+    let slow = |key: Keyframe| ease(key, 40.0, 0.7);
+    let easy = |key: Keyframe| ease(key, -15.0, 0.3);
+    let auto = |key: Keyframe| Keyframe { auto_bezier: true, ..key.eased() };
+    type Keys<'a> = ([f64; 3], &'a dyn Fn(Keyframe) -> Keyframe);
+    let go = [0.0, 100.0, 30.0];
+    let to = [60.0, 20.0, 90.0];
+    let cases: [(&str, Keys, Keys, bool); 7] = [
+        ("Y holds one value", (go, &linear), ([0.0; 3], &Keyframe::hold), true),
+        ("one eased, one linear", (go, &slow), (to, &linear), true),
+        ("eased alike", (go, &slow), (to, &slow), true),
+        ("both hold", (go, &Keyframe::hold), (to, &Keyframe::hold), true),
+        ("both automatic", (go, &auto), (to, &auto), true),
+        ("eased in different ways", (go, &slow), (to, &easy), false),
+        ("one holds, one goes", (go, &Keyframe::hold), (to, &linear), false),
+    ];
+    for (what, x, y, mixes) in cases {
+        for (turn, scale) in [(90, 50), (30, 200)] {
+            let (mut s, parent, child) = parent_and_child();
+            s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+            let comp = s.active_comp_id().unwrap();
+            for (name, (values, style)) in [("positionX", x), ("positionY", y)] {
+                let project = std::sync::Arc::make_mut(&mut s.project);
+                let layer = project.comp_mut(comp).unwrap().layer_mut(LayerId(child)).unwrap();
+                layer.props.prop_mut(&format!("transform/{name}")).unwrap().keys = [0.0, 1.0, 2.0]
+                    .iter()
+                    .zip(values)
+                    .map(|(time, value)| style(Keyframe::new(kition_media_time::Tick::from_seconds_f64(*time), KV::Scalar(value))))
+                    .collect();
+            }
+            s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": turn})).unwrap();
+            let scale = f64::from(scale) / 100.0;
+            s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [scale, scale]})).unwrap();
+            let way = |s: &crate::Session| (0..=40).map(|i| corners_at(s, child, f64::from(i) * 0.05)).collect::<Vec<_>>();
+            let before = way(&s);
+            let given = s.execute("layer.setParent", json!({"layers": [child], "parent": parent}));
+            // A quarter turn takes each dimension into one of the new ones, so nothing is added up.
+            if !mixes && turn != 90 {
+                let why = given.unwrap_err().to_string();
+                assert!(why.contains("`Runner`") && why.contains("eased in different ways") && why.contains("compensate: false"), "{what}: {why}");
+                continue;
+            }
+            given.unwrap_or_else(|why| panic!("{what}, {turn}: {why}"));
+            assert!(near(&before, &way(&s)), "{what}, {turn}: under the parent");
+            s.execute("layer.setParent", json!({"layers": [child], "parent": null})).unwrap();
+            assert!(near(&before, &way(&s)), "{what}, {turn}: without it again");
+        }
+    }
+}
+
+/// A dimension whose keys all say the same loses nothing under a turned parent: one key of X, and none
+/// of Y, made parenting refuse.
+#[test]
+fn a_still_separated_dimension_is_no_reason_to_refuse() {
+    let (mut s, parent, child) = parent_and_child();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/rotation", "value": 90})).unwrap();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionX", "time": 0, "value": 40})).unwrap();
+    let before = [corners_at(&s, child, 0.0), corners_at(&s, child, 1.0)];
+    for to in [json!(parent), json!(null)] {
+        s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+        assert!(near(&before, &[corners_at(&s, child, 0.0), corners_at(&s, child, 1.0)]), "{to}");
+    }
+    let keys = |s: &crate::Session| crate::tests_timeline::prop(s, child, "transform/positionX").keys.len();
+    assert_eq!(keys(&s), 1);
+    // Y moves, and X stands still with keys at other times: Y's way goes on into its own keys only.
+    for (time, value) in [(1.0, 10), (2.0, 90)] {
+        let time = kition_media_time::Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": child, "path": "transform/positionY", "time": time, "value": value})).unwrap();
+    }
+    let why = s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap_err().to_string();
+    assert!(why.contains("keys at different times") && why.contains("compensate: false"), "{why}");
+}
+
+/// A parent scaled to zero has no place to give a layer: it was assigned without a word, and leaving it
+/// (or deleting it) made every key of the layer's Position the same.
+#[test]
+fn a_parent_scaled_to_zero_is_refused_before_anything_changes() {
+    let (mut s, parent, child) = parent_and_child();
+    for (time, value) in [(0.0, [20, 30]), (1.0, [200, 160])] {
+        let time = kition_media_time::Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": child, "path": "transform/position", "time": time, "value": value})).unwrap();
+    }
+    for (time, value) in [(0.0, [0, 100]), (1.0, [100, 100])] {
+        let time = kition_media_time::Tick::from_seconds_f64(time).0;
+        let value = value.map(|percent| f64::from(percent) / 100.0);
+        s.execute("prop.addKey", json!({"layer": parent, "path": "transform/scale", "time": time, "value": value})).unwrap();
+    }
+    let refused = |s: &mut crate::Session, command: &str, params: serde_json::Value| {
+        let (before, steps) = (s.project.clone(), s.history.undo.len());
+        let why = s.execute(command, params).unwrap_err().to_string();
+        assert!(why.contains("`Runner`") && why.contains("scaled to zero") && why.contains("compensate: false"), "{command}: {why}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &before) && s.history.undo.len() == steps, "{command}");
+    };
+    s.set_time(kition_media_time::Tick::ZERO);
+    refused(&mut s, "layer.setParent", json!({"layers": [child], "parent": parent}));
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent, "compensate": false})).unwrap();
+    refused(&mut s, "layer.setParent", json!({"layers": [child], "parent": null}));
+    refused(&mut s, "edit.delete", json!({"layers": [parent]}));
+    // At a time when the parent has a size the layer leaves it where it is.
+    let second = kition_media_time::Tick::from_seconds_f64(1.0);
+    s.set_time(second);
+    let before = corners_at(&s, child, 1.0);
+    s.execute("edit.delete", json!({"layers": [parent]})).unwrap();
+    assert!(near(&[before], &[corners_at(&s, child, 1.0)]));
+    let keys = crate::tests_timeline::prop(&s, child, "transform/position").keys;
+    assert!(keys[0].value != keys[1].value, "{keys:?}");
+}
+
+/// A mirrored parent turns a layer the other way: a turned layer changed its angle when it got one, and
+/// when it left it.
+#[test]
+fn a_turned_layer_keeps_its_angle_under_a_mirrored_parent() {
+    for scale in [json!([-1, 1]), json!([0.5, -0.5])] {
+        let (mut s, parent, child) = parent_and_child();
+        for (path, value) in [("rotation", json!(20)), ("scale", scale.clone())] {
+            s.execute("prop.set", json!({"layer": parent, "path": format!("transform/{path}"), "value": value})).unwrap();
+        }
+        for (time, value) in [(0.0, 30), (1.0, 110)] {
+            let time = kition_media_time::Tick::from_seconds_f64(time).0;
+            s.execute("prop.addKey", json!({"layer": child, "path": "transform/rotation", "time": time, "value": value})).unwrap();
+        }
+        let before = [0.0, 0.4, 1.0].map(|time| corners_at(&s, child, time));
+        for to in [json!(parent), json!(null)] {
+            s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+            assert!(near(&before, &[0.0, 0.4, 1.0].map(|time| corners_at(&s, child, time))), "{scale} {to}");
+        }
+    }
+}
+
+/// From one mirrored parent to another the turn goes the other way round too: the layer turned away by
+/// twice the angle between them.
+#[test]
+fn a_turned_layer_keeps_its_angle_between_two_mirrored_parents() {
+    let (mut s, parent, child) = parent_and_child();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 80, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    for (layer, turn) in [(parent, 0), (other, 90)] {
+        for (path, value) in [("rotation", json!(turn)), ("scale", json!([1, -1]))] {
+            s.execute("prop.set", json!({"layer": layer, "path": format!("transform/{path}"), "value": value})).unwrap();
+        }
+    }
+    s.execute("prop.set", json!({"layer": child, "path": "transform/rotation", "value": 30})).unwrap();
+    let before = [corners_at(&s, child, 0.0)];
+    for to in [json!(parent), json!(other), json!(parent), json!(null)] {
+        s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+        assert!(near(&before, &[corners_at(&s, child, 0.0)]), "{to}");
+    }
+}
+
+/// A parent that changes nothing on an axis leaves the keys of that separate dimension as they are: the
+/// speed of a dimension's one key, which moves nothing yet, went, and so did a roving key's roving.
+#[test]
+fn a_separated_dimension_a_parent_leaves_alone_keeps_its_keys() {
+    use kition_motion_keyframe::{Ease, Interp, Keyframe, Value as KV};
+    use kition_motion_project::LayerId;
+    let (mut s, parent, child) = parent_and_child();
+    let anchor = crate::tests_timeline::prop(&s, parent, "transform/origin").value.components();
+    s.execute("prop.separateDimensions", json!({"layer": child, "value": true})).unwrap();
+    let comp = s.active_comp_id().unwrap();
+    let key = |time: f64, value: f64| Keyframe::new(kition_media_time::Tick::from_seconds_f64(time), KV::Scalar(value));
+    let fast = Keyframe { out_interp: Interp::Bezier, out_ease: vec![Ease { speed: 40.0, influence: 0.5 }], ..key(0.0, 20.0) };
+    let still = [key(0.0, 30.0), Keyframe { roving: true, ..key(0.5, 30.0) }, key(1.0, 30.0)];
+    for (name, keys) in [("positionX", vec![fast]), ("positionY", still.to_vec())] {
+        let layer = std::sync::Arc::make_mut(&mut s.project).comp_mut(comp).unwrap().layer_mut(LayerId(child)).unwrap();
+        let dimension = layer.props.prop_mut(&format!("transform/{name}")).unwrap();
+        (dimension.keys, dimension.value) = (keys, KV::Scalar(7.0));
+    }
+    let read = |s: &crate::Session| ["positionX", "positionY"].map(|name| crate::tests_timeline::prop(s, child, &format!("transform/{name}")));
+    let was = read(&s);
+    // One that stands where the composition does, and one that is moved away.
+    for at in [[anchor[0], anchor[1]], [anchor[0] + 64.0, anchor[1] - 32.0]] {
+        s.execute("prop.set", json!({"layer": parent, "path": "transform/position", "value": at})).unwrap();
+        s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+        let under = read(&s);
+        assert_eq!((under[0].keys[0].out_ease[0].speed, under[1].keys[1].roving), (40.0, true), "{at:?}");
+        s.execute("layer.setParent", json!({"layers": [child], "parent": null})).unwrap();
+        assert_eq!(read(&s), was, "{at:?}");
+    }
+}
+
+/// A layer given another parent, or parted from one that is deleted, in a composition that is not the
+/// open one stays where that composition's own time shows it: it was placed by the time of the open one.
+#[test]
+fn another_parent_is_measured_at_the_time_of_its_own_composition() {
+    let (mut s, parent, child) = parent_and_child();
+    for (time, value) in [(0.0, [0, 0]), (1.0, [200, 100])] {
+        s.execute("prop.addKey", json!({"layer": parent, "path": "transform/position", "time": ticks(time), "value": value})).unwrap();
+    }
+    s.execute("time.set", json!({"time": ticks(1.0)})).unwrap();
+    let comp = s.active_comp_id().unwrap();
+    let other = s.execute("comp.new", json!({"name": "Open", "width": 64, "height": 64, "duration": ticks(4.0)})).unwrap()["comp"].clone();
+    let shown = |s: &mut crate::Session| {
+        s.execute("comp.open", json!({"comp": comp.0})).unwrap();
+        let corners = corners_at(s, child, 1.0);
+        s.execute("comp.open", json!({"comp": other})).unwrap();
+        s.execute("time.set", json!({"time": 0})).unwrap();
+        [corners]
+    };
+    let before = shown(&mut s);
+    s.execute("layer.setParent", json!({"comp": comp.0, "layers": [child], "parent": parent})).unwrap();
+    assert!(near(&before, &shown(&mut s)), "under the parent");
+    s.execute("edit.delete", json!({"comp": comp.0, "layers": [parent]})).unwrap();
+    assert!(near(&before, &shown(&mut s)), "without it again");
+}
+
+/// Deleting the item of a layer that is a parent keeps the layers under it in place, as deleting that
+/// layer does: they jumped. One it has no place for is refused before anything goes.
+#[test]
+fn deleting_the_item_of_a_parent_keeps_its_children_in_place() {
+    let (mut s, parent, child) = parent_and_child();
+    for (path, value) in [("rotation", json!(30)), ("scale", json!([0.5, 0.5]))] {
+        s.execute("prop.set", json!({"layer": parent, "path": format!("transform/{path}"), "value": value})).unwrap();
+    }
+    let item = s.active_comp().unwrap().layer(kition_motion_project::LayerId(parent)).unwrap().source.item().unwrap();
+    let before = [corners_at(&s, child, 0.0)];
+    s.execute("layer.setParent", json!({"layers": [child], "parent": parent})).unwrap();
+    s.execute("project.delete", json!({"ids": [item.0]})).unwrap();
+    assert!(s.active_comp().unwrap().layers.iter().all(|layer| layer.id.0 == child && layer.parent.is_none()));
+    assert!(near(&before, &[corners_at(&s, child, 0.0)]));
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("prop.set", json!({"layer": parent, "path": "transform/scale", "value": [0, 1]})).unwrap();
+    let project = s.project.clone();
+    let why = s.execute("project.delete", json!({"ids": [item.0]})).unwrap_err().to_string();
+    assert!(why.contains("`Runner`") && why.contains("scaled to zero") && why.contains("compensate: false"), "{why}");
+    assert!(std::sync::Arc::ptr_eq(&s.project, &project));
+}
+
+/// A motion path bends where it did when its layer gets a turned and scaled parent, and when it
+/// loses it. Its tangents kept the direction and length they had, so the layer left its way between
+/// two keys.
+#[test]
+fn a_motion_path_keeps_its_bends_under_another_parent() {
+    use kition_motion_project::LayerId;
+    let (mut s, parent) = setup();
+    let child = s.execute("layer.newSolid", json!({"color": {"rgb": "#ff0000"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    for (path, value) in [("position", json!([300, 200])), ("rotation", json!(90)), ("scale", json!([0.5, 0.5]))] {
+        s.execute("prop.set", json!({"layer": parent, "path": format!("transform/{path}"), "value": value})).unwrap();
+    }
+    for (time, value, tangents) in [(0.0, [100, 50], [[0, 0], [0, 80]]), (2.0, [300, 200], [[-60, 0], [0, 0]])] {
+        let at = json!({"layer": child, "path": "transform/position", "time": kition_media_time::Tick::from_seconds_f64(time).0});
+        let with = |more: serde_json::Value| {
+            let mut params = at.clone();
+            params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            params
+        };
+        s.execute("prop.addKey", with(json!({"value": value}))).unwrap();
+        s.execute("keyframe.setSpatialTangents", with(json!({"inTangent": tangents[0], "outTangent": tangents[1]}))).unwrap();
+    }
+    let way = |s: &crate::Session| {
+        let (comp, c) = (s.active_comp_id().unwrap(), s.active_comp().unwrap());
+        [0.0, 0.25, 0.5, 1.0, 1.5, 1.75, 2.0].map(|time| {
+            let time = kition_media_time::Tick::from_seconds_f64(time);
+            let (m, _) = kition_motion_render::EvalCtx::new(&s.project, comp, c, time).layer_to_comp(c.layer(LayerId(child)).unwrap());
+            m.apply(kition_motion_geom::vec2(50.0, 50.0))
+        })
+    };
+    let before = way(&s);
+    // The way is a bend, not the straight line between the keys.
+    assert!((before[3].x - 200.0).abs() + (before[3].y - 125.0).abs() > 5.0, "{before:?}");
+    for to in [json!(parent), json!(null)] {
+        s.execute("layer.setParent", json!({"layers": [child], "parent": to})).unwrap();
+        let after = way(&s);
+        for (was, is) in before.iter().zip(&after) {
+            assert!((was.x - is.x).abs() < 1e-3 && (was.y - is.y).abs() < 1e-3, "{to}: {before:?} {after:?}");
+        }
+    }
+}
+
 /// The renderer keeps a parent's own pixel aspect from its children; parting a child from such a
 /// parent stretched it by that.
 #[test]

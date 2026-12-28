@@ -127,10 +127,7 @@ impl MotionDocument {
     }
 
     fn history_step(&mut self, undo: bool) -> Result<(bool, Damage), String> {
-        if let Some(why) = self.session.step_refused(undo) {
-            return Err(why);
-        }
-        let done = if undo { self.session.undo() } else { self.session.redo() };
+        let done = self.session.history_step(undo)?;
         if done {
             self.lend_footage();
         }
@@ -201,14 +198,7 @@ impl MotionDocument {
         // on it). A person's commands keep the editor's own behaviour.
         let kept = (origin.kind != kition_kit::kdm::OriginKind::Person && crate::acts::names_what_or_when(&params))
             .then(|| (self.session.call_state(), made(&self.session.project)));
-        // Someone else's command that changes nothing (an agent reading the project while the
-        // person types or drags) does not end the person's coalescing gesture: the engine forgets
-        // the merge key whenever the undo scope switches, so it comes back when nothing changed.
-        let (merge, revision) = (self.session.history.merge_key.clone(), self.session.revision);
         let result = self.session.execute_as(command, params, origin).map_err(crate::command_failure);
-        if merge.is_some() && self.session.revision == revision && self.session.history.merge_key.is_none() {
-            self.session.history.merge_key = merge;
-        }
         if let Some((state, before)) = kept
             && (result.is_err() || (!crate::acts::moves_the_editor(command) && !grew(before, made(&self.session.project))))
         {

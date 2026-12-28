@@ -7,9 +7,9 @@
 //! Callers mix in blocks (one video frame, or an audio device buffer), and [`Mixdown`] keeps what the
 //! effects hold from one block to the next. To begin in the middle, a layer's effects are given its sound
 //! before that ([`preroll`](kition_motion_effects::audio_fx::preroll)), so that they are where they would
-//! be had they run from the layer's in point. Settings, expressions and levels that move are read every
-//! 1/375 s, always at the same samples, and go straight from one reading to the next: how long the blocks
-//! are, and where the first one starts, is not heard.
+//! be had they run from the layer's in point. Settings, expressions and levels that move are normally
+//! read every 1/375 s, always at the same samples. A nested composition can need the actual source
+//! time at each sample near a boundary or a Time Remap key. Block sizes do not affect the result.
 //!
 //! The sound of a layer follows its picture: a stretched one is as much slower and deeper, a reversed one
 //! runs backwards, and Time Remap plays what is seen ([`speed`]). A layer makes no sound before its in
@@ -478,11 +478,8 @@ impl MixEnv<'_> {
         let expression = self.expr.is_some() && remap.is_some_and(Property::has_expression);
         let exact = |first: i64, last: i64, a: f64, b: f64| {
             let Some(end) = source_end else { return false };
-            if expression {
-                return false;
-            }
             let crosses = |edge: f64| a.min(b) <= edge && a.max(b) >= edge;
-            if crosses(0.0) || crosses(end) {
+            if !expression && (crosses(0.0) || crosses(end)) {
                 return true;
             }
             let Some(prop) = remap else { return false };
@@ -490,8 +487,14 @@ impl MixEnv<'_> {
             let (t, u) = (time(first), time(last));
             let i = prop.keys.partition_point(|key| key.time < t.min(u));
             let Some(next) = prop.keys.get(i) else { return false };
+            // A remap key can turn or jump between the two readings even when
+            // an expression uses its value. Evaluate the expression at each
+            // sample in that interval only. A long hold can sit on either edge.
             if next.time <= t.max(u) {
                 return true;
+            }
+            if expression {
+                return false;
             }
             // A linear segment cannot turn without a key. A Bezier curve can.
             use kition_motion_keyframe::Interp;

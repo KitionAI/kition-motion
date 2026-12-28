@@ -2,11 +2,11 @@
 //! effect, mask, shape item or text animator (what scripting's `PropertyGroup.name`, `enabled`,
 //! `remove()`, `duplicate()` and `moveTo()` do, and what agents need without a UI selection).
 
-use kition_motion_project::{GroupKind, ItemId, LayerId, LayerSource, Node, PropGroup, Uid};
+use kition_motion_project::{GroupKind, ItemId, Layer, LayerId, LayerSource, Node, PropGroup, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, has_layers, layer_mut, layer_p, layers_p, str_p};
-use crate::{EngineError, Result, Session, cmd};
+use crate::{EditorState, EngineError, Result, Session, cmd};
 
 /// Groups that can be renamed, removed, duplicated and reordered: instances in indexed lists.
 pub(crate) fn is_instance(g: &PropGroup) -> bool {
@@ -140,31 +140,64 @@ fn collect_selected(g: &PropGroup, selected: &dyn Fn(Uid) -> bool, out: &mut Vec
     }
 }
 
-/// Copies of the selected shape items (Edit ▸ Copy), top to bottom.
-pub(crate) fn copy_contents(s: &Session) -> Vec<PropGroup> {
-    let Some(c) = s.active_comp() else { return vec![] };
-    selected_contents(s).into_iter().filter_map(|(lid, uid)| c.layer(lid)?.props.find_group(uid).cloned()).collect()
+fn is_mask(g: &PropGroup) -> bool {
+    matches!(g.kind, GroupKind::Mask { .. })
 }
 
-/// Edit ▸ Cut's removal of the selected shape items (once copied).
+/// What Copy and Cut take out of layers: the selected shape items, else the selected masks.
+pub(crate) fn selected_to_copy(s: &Session) -> Vec<(LayerId, Uid)> {
+    let mut out = selected_contents(s);
+    if let Some(c) = s.active_comp().filter(|_| out.is_empty()) {
+        for l in &c.layers {
+            let masks = l.masks().into_iter().flat_map(|masks| masks.groups());
+            out.extend(masks.map(|g| (l.id, g.uid)).filter(|mask| s.state.selected_props.contains(mask)));
+        }
+    }
+    out
+}
+
+/// Copies of the selected shape items or masks (Edit ▸ Copy), top to bottom.
+pub(crate) fn copy_contents(s: &Session) -> Vec<PropGroup> {
+    let Some(c) = s.active_comp() else { return vec![] };
+    selected_to_copy(s).into_iter().filter_map(|(lid, uid)| c.layer(lid)?.props.find_group(uid).cloned()).collect()
+}
+
+/// The first selected effect, mask, shape item, animator or other instance: Clear takes it from its
+/// layer.
+pub(crate) fn selected_instance(s: &Session) -> Option<&PropGroup> {
+    let c = s.active_comp()?;
+    s.state.selected_props.iter().find_map(|(lid, uid)| c.layer(*lid)?.props.find_group(*uid).filter(|g| is_instance(g)))
+}
+
+/// Edit ▸ Cut's removal of the selected shape items or masks (once copied).
 pub(crate) fn cut_contents(s: &mut Session, items: &[(LayerId, Uid)]) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     remove_groups(s, cid, items, "Cut")?;
     Ok(json!({"contents": items.len()}))
 }
 
+/// Selects the shape items or masks an edit made, and no key or point selected before, which Clear
+/// would take instead of them.
+fn select_only(st: &mut EditorState, made: &[(LayerId, Uid)]) {
+    st.selected_props = made.to_vec();
+    st.selected_keys.clear();
+    st.selected_vertices.clear();
+}
+
 /// Edit ▸ Paste with shape items on the clipboard: copies go into each selected shape layer's
-/// Contents, above its topmost selected item (in that item's group), else on top. Names stay
-/// unique in their group ("Rectangle 2"…), and the copies are selected.
+/// Contents, above its topmost selected item (in that item's group), else on top. Masks go after
+/// those of each selected layer. Names stay unique in their group ("Rectangle 2"…), and the copies
+/// are selected.
 pub(crate) fn paste_contents(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.paste";
     let clip = s.state.contents_clipboard.clone();
     let (cid, ids) = layers_p(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
-    let targets: Vec<LayerId> =
-        ids.into_iter().filter(|l| comp.layer(*l).is_some_and(|l| matches!(l.source, LayerSource::Shape) && !l.switches.locked)).collect();
+    let masks = clip.iter().all(is_mask);
+    let takes = |l: &Layer| if masks { l.props.sub("masks").is_some() } else { matches!(l.source, LayerSource::Shape) };
+    let targets: Vec<LayerId> = ids.into_iter().filter(|l| comp.layer(*l).is_some_and(|l| takes(l) && !l.switches.locked)).collect();
     if targets.is_empty() {
-        return Err(bad(c, "select a shape layer to paste shape items into"));
+        return Err(bad(c, if masks { "select a layer to paste masks onto" } else { "select a shape layer to paste shape items into" }));
     }
     let sel = selected_contents(s);
     let label = match clip.as_slice() {
@@ -182,6 +215,7 @@ pub(crate) fn paste_contents(s: &mut Session, p: &Value) -> Result<Value> {
                 Some((parent.uid, parent.children.iter().position(|n| n.uid() == *u)?))
             });
             let (parent, at) = match spot {
+                _ if masks => (l.props.sub_mut("masks"), usize::MAX),
                 Some((pu, i)) => (l.props.find_group_mut(pu), i),
                 None => (l.props.sub_mut("contents"), 0),
             };
@@ -191,11 +225,11 @@ pub(crate) fn paste_contents(s: &mut Session, p: &Value) -> Result<Value> {
                 g.reassign_uids(&mut next);
                 g.name = super::effect::unique_name(parent, &g.name);
                 out.push((*lid, g.uid));
-                parent.children.insert((at + k).min(parent.children.len()), g.into());
+                parent.children.insert(at.saturating_add(k).min(parent.children.len()), g.into());
             }
         }
         proj.next_id = next + 1;
-        st.selected_props = out.clone();
+        select_only(st, &out);
         Ok(out)
     })?;
     Ok(json!({"contents": pasted.iter().map(|(_, u)| *u).collect::<Vec<_>>()}))
@@ -219,7 +253,7 @@ pub(crate) fn duplicate_contents(s: &mut Session, items: &[(LayerId, Uid)]) -> R
             parent.children.insert(i, Node::Group(g));
         }
         proj.next_id = next + 1;
-        st.selected_props = out.clone();
+        select_only(st, &out);
         Ok(out)
     })?;
     Ok(json!({"contents": copies.iter().map(|(_, u)| *u).collect::<Vec<_>>()}))

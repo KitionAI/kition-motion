@@ -4,6 +4,74 @@
 
 - A nested composition is silent before its start and from its new end after shortening it, even with
   Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
+  A brief turn back inside the composition stays audible even when two Time Remap readings coincide.
+  An expression that keeps the keyed value now preserves both turns and jumps across the boundary.
+
+## 0.2.2026122801
+
+- The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
+  thread or of the comment; `comment.edit` and `comment.delete` take the comment's own id (`comment:…`), the
+  latter also a thread's, to delete it whole. A comment holds its thread while it is written, whichever of its
+  comments the command names.
+- A comment another person wrote in a project edited live is something to save. A place an agent names wrongly is
+  refused with the id it gave, `layer:5` or `comp:2`.
+- A project file changed by another program is read again with its comments: a reply saved there is there, and a thread
+  deleted there is gone. The next save wrote the comments the project had before over them.
+- A comment's place takes its point in the one form every kit has, `{x, y}`.
+- An agent's reply to a comment thread, or its edit, move, resolve or delete of one, holds the thread while it is
+  written, as a person's does. The engine said it needs nothing held.
+- A refused preview names a composition's layers by the ids an agent gives, `layer:5`, and a project
+  item `item:3`. It gave their bare numbers.
+- A person's drag stays one undo step when an agent reads or changes the project in the middle of it. Every call of
+  the agent's cut the drag in two. While the project is edited live that holds whatever the server has accepted of the
+  drag, and also when a colleague deletes what the agent changed in the meantime. An Undo of it takes nothing of the
+  step before it.
+- A comment that an Undo, a Redo, a draft or a restored version brings back is something to save. It was lost when the
+  project closed.
+- An Undo that cannot be made while the project is edited live says why and changes nothing. It could take back a part
+  of a drag, and the drag was gone from the history.
+- A change a project cannot hold is refused with the reason while the project is edited live, and changes nothing. An
+  agent's Undo after one took back what the person had done since the agent's step. In a project open here alone such
+  an Undo is refused.
+- A project that was saved empty has nothing unsaved once an edit is undone, while it is edited live. It stayed marked
+  as unsaved.
+- Collect Files into a folder that has files of the same names points the copy of the project at the names its own
+  files were written under. It pointed at the files that were there before. A file missing in the project's own
+  `(Footage)` stays missing in the copy; a readable file of its name stood for both. The collecting is refused when the
+  folder leaves a copy no other name than that.
+- Going to an earlier state in the history (`edit.history.goto`) keeps what others have changed since, as Undo does. A
+  state of another branch from before their change is refused, for it would take the change back, and so is every other
+  branch while the project is edited live; the refusal names the state the branch begins at. A way that is refused half
+  way says how many of its steps were taken. Undo along a branch gone to is refused in the same way, and a file read
+  again that is the same as before leaves every state one to go to.
+- The items of the project are taken by a name only when one of them has it: `layer.addItem`, `project.rename`,
+  `project.delete`, the proxies, Metadata and a comment's composition refuse a name that several have, with their ids.
+  The first of them was taken.
+- Copy and Cut with a mask selected take the mask, and Paste puts it onto the selected layers. The whole layer was
+  copied, so pasting a cut mask made a second layer. Cut is refused for a text animator, a tracker, a puppet pin and
+  points selected by themselves, which it did the same with, and a refused Cut leaves the clipboard as it was. So it is
+  where the clipboard would not hold all that is taken: puppet pins with an effect, the shapes of masks on two layers.
+- Cut of Time Remap or of a mask's path with an effect or a mask is refused also when it has keyframes. The keyframes
+  went and the rest stayed.
+- A property of a layer that is no longer selected (after Duplicate or Select Next Layer) is not what Copy and Cut
+  take, and one selected with others on another layer leaves the first layer selected. Cut copied the property and took
+  the layer.
+- Delete with only a property selected leaves its layer, and says how to delete the layer. The whole layer went. It went
+  too for a mask that an Undo had taken back; selecting a property that is not there is refused now.
+- What is selected instead of a mask, or of a property with keyframes, is what Delete and Cut take. They took the mask's
+  points, or the keyframes, that had been selected before.
+- Delete and Cut take nothing of a locked layer. A mask, an effect or keyframes selected before it was locked went.
+- Giving a layer a turned parent, taking it away or deleting it keeps what the layer's separate Position dimensions do
+  between their keys. It is refused, with the layer's name, when they have keys at different times or are eased in ways
+  that cannot be added up, for its movement would be lost. The layer stood still, or moved elsewhere. A dimension the
+  parent does not change keeps its keys as they are, with their speeds.
+- A layer is not given a parent that is scaled to zero at the current time, nor taken from one, by deleting it either:
+  the keys of its Position all became one place.
+- A turned layer keeps its angle when it gets a mirrored parent, leaves it or gets another one.
+- Deleting a project item whose layer is a parent keeps the layers under it in place, as deleting that layer does. A
+  layer parented in a composition that is not open is placed by that composition's current time, not the open one's.
+- A motion path keeps its bends when its 2D layer gets a turned or scaled parent, or loses one. Its tangents kept
+  their old direction and length, so the layer left its way between two keys.
 - Center Anchor Point leaves an animated layer looking the same at every time, not at the playhead alone. A keyframed
   anchor point and position move as a whole, with their timing, easing and paths, and no keyframe is added. It works
   for 3D layers and for footage whose pixels are not square. Where the layer would have to move (scale or rotation

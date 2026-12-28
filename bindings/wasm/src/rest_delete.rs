@@ -1,4 +1,5 @@
-//! Item deletion consumes erased content and the references it clears throughout the project.
+//! Item deletion consumes erased content and the references it clears throughout the project, and
+//! what keeps a layer in place whose parent goes.
 use kition_kit::{Premise, Under, Within};
 use kition_motion_engine::Session;
 use kition_motion_project::ItemId;

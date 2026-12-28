@@ -441,6 +441,7 @@
       }
     },
     "CommentThread": {
+      "toolId": { "field": "$id", "prefix": "thread:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "anchor": {
@@ -454,6 +455,7 @@
       }
     },
     "Comment": {
+      "toolId": { "field": "$id", "prefix": "comment:" },
       "batchOps": { "*": { "direct": true } },
       "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true }, "mentions": { "kind": "json", "type": "kdm.CommentMentions", "optional": true, "description": "The people the comment's text mentions, each where its body says `@` and their name; left out: none." } }
     }

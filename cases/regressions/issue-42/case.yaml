@@ -7,7 +7,10 @@ intent: >-
   only from zero up to the new duration, including at another speed or
   through Time Remap. Fractional stretch in both directions, protected
   intros and outros, and keys that turn between control samples respect the
-  same half-open interval. Other tracks in the parent keep playing.
+  same half-open interval. A turn into the composition remains audible
+  when both readings agree. Enabling an expression that keeps the keyed
+  value preserves the turn. A held frame stays silent. Other tracks in
+  the parent keep playing.
 layer: gate
 source: { kind: synthetic, from: crates/render/render/src/tests_audio_fx.rs, license: Apache-2.0 }
 input: []

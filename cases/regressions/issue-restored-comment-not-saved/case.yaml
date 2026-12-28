@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-restored-comment-not-saved
+feature: motion.review.comments
+intent: >-
+  A comment thread that a step of the history, a draft or a restored version brings back or
+  takes away is something to save, as a comment written here is: the file keeps the threads. A
+  version restored without a thread, saved and then undone in a project edited live left the
+  project with nothing to save, for the project itself was the same, and the thread was lost
+  when it closed.
+layer: gate
+source:
+  kind: probe
+  from: undoing a restored version after a save
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: live_editing, filter: a_comment_that_comes_back_is_something_to_save }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { toast, type HostConnection } from '@kition/sdk/editor'
+import { relativePath } from './collect'
 import { failed } from './errors'
 import { ticks } from './ticks'
 
@@ -46,16 +47,6 @@ export const ITEMS_MIME = 'application/x-kition-motion-items'
 
 /** Items a composition can hold as layers (the rest are folders). */
 export const isLayerSource = (item: ProjectItem) => item.kind !== 'folder'
-
-/** `to` named from `folder` (both workspace paths): `footage/a.png`, `../b.mov`. */
-export function relativePath(folder: string, to: string) {
-  const parts = (path: string) => path.replace(/\\/g, '/').split('/').filter(Boolean)
-  const from = parts(folder)
-  const target = parts(to)
-  let shared = 0
-  while (shared < from.length && shared < target.length - 1 && from[shared] === target[shared]) shared += 1
-  return [...from.slice(shared).map(() => '..'), ...target.slice(shared)].join('/')
-}
 
 /** A command's answer (JSON text), or null when it is not JSON. */
 export function parseAnswer<T>(text: string | null): T | null {

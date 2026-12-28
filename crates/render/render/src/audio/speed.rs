@@ -124,7 +124,23 @@ impl Way<'_> {
         (from < to).then(|| {
             let (at, end) = ((self.place)(from), (self.place)(to));
             let exact = self.source_end.is_some() && (self.exact)(from, to, at, end);
-            Leg { from, at, speed: (end - at) / (to - from) as f64, exact }
+            let mut speed = (end - at) / (to - from) as f64;
+            // A reversal can cancel out between readings. Only for a real turn use the
+            // fastest step for the playback limits and filter. A small step into a hold
+            // must stay silent. The exact positions already carry the direction.
+            if exact && speed.abs() < *SPEEDS.start() {
+                let mut previous = at;
+                let (mut forward, mut backward) = (0.0_f64, 0.0_f64);
+                for next in (from + 1..to).map(self.place).chain([end]) {
+                    forward = forward.max(next - previous);
+                    backward = backward.max(previous - next);
+                    previous = next;
+                }
+                if forward > 0.0 && backward > 0.0 {
+                    speed = forward.max(backward);
+                }
+            }
+            Leg { from, at, speed, exact }
         })
     }
 }

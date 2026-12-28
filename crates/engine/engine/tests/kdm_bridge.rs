@@ -176,7 +176,7 @@ fn undo_after_a_file_reread_keeps_it_and_reverts_only_the_local_one() {
     let mut file = (*a.project).clone();
     let main = *file.comps().find(|(_, c)| c.layer(LayerId(green)).is_some()).unwrap().0;
     file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Outside".into();
-    a.reconcile_reread(&file).unwrap();
+    a.reconcile_reread(&file, None).unwrap();
     assert!(names(&a).contains(&"Outside".to_string()), "the file's rename arrived");
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "read");
@@ -214,7 +214,7 @@ fn a_step_too_far_back_does_not_take_others_changes_with_it() {
         let mut file = (*s.project).clone();
         let main = *file.comps().find(|(_, c)| c.layer(green).is_some()).unwrap().0;
         file.comp_mut(main).unwrap().layer_mut(green).unwrap().name = "Outside".into();
-        s.reconcile_reread(&file).unwrap();
+        s.reconcile_reread(&file, None).unwrap();
     };
     let outside = |s: &Session| names(s).contains(&"Outside".to_string());
 
@@ -482,6 +482,59 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_drag_one_step() {
     }
 }
 
+/// An agent's call in the middle of the person's drag, a read, one that is refused or an edit,
+/// leaves the drag the one step it is, in a project edited live too: one Undo takes all of it back
+/// and keeps what the agent did, and the agent undoes its own.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
+    for live in [false, true] {
+        let mut s = new_session();
+        let agent = Origin::agent("test");
+        let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+        if live {
+            s.import_live(LiveRequest::Start(0)).unwrap();
+        }
+        s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+        let past = s.history.undo.len();
+        let rotation =
+            |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        let drag = |s: &mut Session, to: usize| {
+            s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        };
+        drag(&mut s, 1);
+        // More reads than the KDM state keeps steps: none is a step of the drag's.
+        for to in 2..130 {
+            s.execute_as("comp.info", json!({}), &agent).unwrap();
+            drag(&mut s, to);
+        }
+        assert_eq!(top_steps(&s), 1, "live: {live}");
+        s.execute_as("layer.rename", json!({"layer": 987654, "name": "Nobody"}), &agent).unwrap_err();
+        drag(&mut s, 130);
+        s.execute_as("layer.rename", json!({"layer": green, "name": "Agent"}), &agent).unwrap();
+        for to in [131, 132] {
+            drag(&mut s, to);
+        }
+        assert_eq!(s.history.undo.len(), past + 1, "the drag is one step, live: {live}");
+        assert!(holds(&s));
+        for _ in 0..2 {
+            assert!(s.undo());
+            assert_eq!((rotation(&s), names(&s)), (0.0, ["Mine", "Agent", "Blue"].map(String::from).to_vec()), "live: {live}");
+            assert_eq!(s.history.undo.len(), past, "live: {live}");
+            assert!(holds(&s));
+            assert!(s.redo());
+            assert_eq!((rotation(&s), s.history.undo.len()), (132.0, past + 1), "live: {live}");
+            assert!(holds(&s));
+        }
+        assert!(s.undo() && s.undo());
+        assert_eq!(names(&s), ["Red", "Agent", "Blue"], "the step under it is still its own, live: {live}");
+        s.execute_as("edit.undo", json!({}), &agent).unwrap();
+        assert_eq!((rotation(&s), names(&s)), (0.0, ["Red", "Green", "Blue"].map(String::from).to_vec()), "live: {live}");
+        assert!(holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
 /// M12a: an agent's undo of a step under the person's later edit keeps the person's edit, and
 /// `edit.undo`'s `scope` (engine rule E14a) names whose step to undo.
 #[test]
@@ -569,6 +622,409 @@ fn a_history_jump_replicates_as_one_change_and_its_line_undoes() {
     assert!(holds(&a));
     send(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after undoing on the new line");
+}
+
+/// Going to a state of the history keeps what others changed since: along the line it undoes, and a
+/// state of another branch, which lacks the change, is refused. It wrote the state as it had been.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_keeps_what_others_changed_since() {
+    let mut s = new_session();
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    let rename = |s: &mut Session, name: &str| {
+        s.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+    };
+    let states = |s: &mut Session| s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+    let branch = |s: &mut Session| states(s).iter().rfind(|n| n["line"] == false).unwrap()["id"].clone();
+    rename(&mut s, "One");
+    rename(&mut s, "Two");
+    assert!(s.undo());
+    rename(&mut s, "Three");
+    rename(&mut s, "Four");
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    rename(&mut s, "Five");
+    let (project, two) = (s.project.clone(), branch(&mut s));
+    let why = s.execute("edit.history.goto", json!({"id": two})).unwrap_err().to_string();
+    assert!(why.contains("changes others have made since"), "{why}");
+    assert!(Arc::ptr_eq(&project, &s.project));
+    let current = states(&mut s).iter().position(|n| n["current"] == true).unwrap();
+    s.execute("edit.history.goto", json!({"index": current - 3})).unwrap();
+    assert_eq!(names(&s), ["One", "Host", "Blue"]);
+    assert!(holds(&s));
+    let five = states(&mut s)[current]["id"].clone();
+    s.execute("edit.history.goto", json!({"id": five})).unwrap();
+    assert_eq!(names(&s), ["Five", "Host", "Blue"]);
+
+    // A branch made since holds the change: it is gone to, and its line undoes back to the change
+    // and no further.
+    assert!(s.undo());
+    rename(&mut s, "Six");
+    let five = branch(&mut s);
+    s.execute("edit.history.goto", json!({"id": five})).unwrap();
+    for name in ["Five", "Four", "Three", "One"] {
+        assert_eq!(names(&s), [name, "Host", "Blue"]);
+        assert!(holds(&s));
+        assert_eq!(s.undo(), name != "One", "{name}");
+    }
+    assert!(s.execute("edit.undo", json!({})).unwrap_err().to_string().contains("changes others have made since"));
+    assert_eq!(names(&s), ["One", "Host", "Blue"]);
+}
+
+/// A state of another branch is refused in a project edited live, whose Undo goes along the steps the
+/// KDM state holds: after the jump it took back the steps of the line that was left. The refusal says
+/// where the branch began.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_to_another_branch_is_refused_while_edited_live() {
+    let mut s = new_session();
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 30})).unwrap();
+    assert!(s.undo());
+    s.execute("layer.rename", json!({"layer": green, "name": "Mine"})).unwrap();
+    let states = s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+    let branch = states.iter().find(|n| n["line"] == false).unwrap();
+    let project = s.project.clone();
+    let why = s.execute("edit.history.goto", json!({"id": branch["id"]})).unwrap_err().to_string();
+    assert!(why.contains(&format!("go to state {}", branch["parent"])), "{why}");
+    assert!(Arc::ptr_eq(&project, &s.project));
+    // What it says to do works, and the line of steps is whole.
+    s.execute("edit.history.goto", json!({"index": branch["parent"]})).unwrap();
+    assert_eq!(names(&s), ["Red", "Green", "Blue"]);
+    s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 30})).unwrap();
+    assert!(holds(&s) && s.undo() && holds(&s));
+}
+
+/// Every Undo takes one step of the history in a project edited live, also where an agent has deleted
+/// the layer the last one was on: that one has nothing left to change, and the drag under it, which an
+/// agent's edits parted for the KDM state, is the next Undo's whole.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn an_undo_with_nothing_left_to_change_takes_no_step_below_while_edited_live() {
+    let mut s = new_session();
+    let agent = Origin::agent("test");
+    let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    let rotation =
+        |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+    s.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+    for to in [1, 2] {
+        s.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        s.execute_as("layer.rename", json!({"layer": green, "name": format!("Agent {to}")}), &agent).unwrap();
+    }
+    s.execute("layer.rename", json!({"layer": blue, "name": "Gone"})).unwrap();
+    s.execute_as("edit.delete", json!({"layers": [blue]}), &agent).unwrap();
+    let steps = s.history.undo.len();
+    for (taken, turned, name) in [(1, 2.0, "Mine"), (2, 0.0, "Mine"), (3, 0.0, "Red")] {
+        assert!(s.undo());
+        assert_eq!((rotation(&s), names(&s)), (turned, [name, "Agent 2"].map(String::from).to_vec()), "Undo {taken}");
+        assert_eq!(s.history.undo.len(), steps - taken);
+        assert!(holds(&s));
+    }
+}
+
+/// Two people in one project edited live: `mine` and a colleague's, and the number of the server's
+/// last batch.
+struct Live {
+    mine: Session,
+    theirs: Session,
+    batch: u64,
+}
+
+impl Live {
+    fn new() -> Live {
+        let mut mine = new_session();
+        let mut theirs = peer(&mut mine);
+        for s in [&mut mine, &mut theirs] {
+            s.import_live(LiveRequest::Start(0)).unwrap();
+        }
+        Live { mine, theirs, batch: 0 }
+    }
+
+    /// The changes of `s` that wait for the server.
+    fn waiting(s: &mut Session) -> Vec<u8> {
+        let port = |ticket: &[u8]| s.export_changes(&kition_motion_engine::Version::decode(ticket).unwrap()).map_err(|error| error.to_string());
+        LiveRequest::Export.through(port, str::to_owned).unwrap()
+    }
+
+    /// The server accepts `mine`, and gives it to the colleague.
+    fn accept(&mut self, mine: Vec<u8>) {
+        self.batch += 1;
+        self.theirs.import_live(LiveRequest::Receive(self.batch, mine.clone(), None)).unwrap();
+        self.mine.import_live(LiveRequest::Accept(self.batch, mine)).unwrap();
+    }
+
+    fn colleague(&mut self, command: &str, params: serde_json::Value) {
+        self.theirs.execute(command, params).unwrap();
+        let theirs = Self::waiting(&mut self.theirs);
+        self.batch += 1;
+        self.theirs.import_live(LiveRequest::Accept(self.batch, theirs.clone())).unwrap();
+        self.mine.import_live(LiveRequest::Receive(self.batch, theirs, None)).unwrap();
+    }
+}
+
+/// What the server accepts at once is one undo step of the KDM state, and one it accepts in the middle
+/// is two. The person's drag is one step of the history whenever that is, and one Undo never takes the
+/// step before it: that was taken with a drag an agent's edit had parted.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn one_undo_takes_the_drag_whatever_the_server_accepted_of_it() {
+    let agent = Origin::agent("test");
+    // m: a move of the drag, a: an agent's edit, s: what waits is sent, k: and accepted, c: a
+    // colleague's edit comes in.
+    for order in ["mamsk", "msmk", "mskm", "mskmsk", "mamskmamsk", "msmkmsk", "mamscmsk", "cmamcsmkamsk", "smk", "smkmamsk", "mam"] {
+        let mut live = Live::new();
+        let (red, green, blue) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"), layer(&live.mine, "Blue"));
+        for (n, name) in ["First", "Mine"].into_iter().enumerate() {
+            live.mine.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+            // The step before the drag may be on its way while the drag begins.
+            if n == 0 || !order.starts_with('s') {
+                let waits = Live::waiting(&mut live.mine);
+                live.accept(waits);
+            }
+        }
+        let rotation =
+            |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        let (mut sent, mut moves, mut edits) = (vec![], 0, 0);
+        let (steps, before) = (live.mine.history.undo.len(), rotation(&live.mine));
+        for what in order.chars() {
+            match what {
+                'm' => {
+                    moves += 1;
+                    let turn = json!({"layer": red, "path": "transform/rotation", "value": 10 * moves, "merge": "drag"});
+                    live.mine.execute("prop.set", turn).unwrap();
+                }
+                'a' => {
+                    edits += 1;
+                    let name = json!({"layer": green, "name": format!("Agent {edits}")});
+                    live.mine.execute_as("layer.rename", name, &agent).unwrap();
+                }
+                's' => sent = Live::waiting(&mut live.mine),
+                'k' => live.accept(std::mem::take(&mut sent)),
+                _ => {
+                    edits += 1;
+                    live.colleague("layer.rename", json!({"layer": blue, "name": format!("Theirs {edits}")}));
+                }
+            }
+            assert_eq!(live.mine.history.undo.len(), steps + usize::from(moves > 0), "{order}: {what}");
+        }
+        let s = &mut live.mine;
+        let others = names(s)[1..].to_vec();
+        let now = |s: &Session| (rotation(s), names(s)[0].clone(), names(s)[1..].to_vec());
+        let turned = f64::from(10 * moves);
+        for (undo, turn, name) in
+            [(true, before, "Mine"), (true, before, "First"), (false, before, "Mine"), (false, turned, "Mine"), (true, before, "Mine")]
+        {
+            assert!(if undo { s.undo() } else { s.redo() }, "{order}");
+            assert_eq!(now(s), (turn, name.to_owned(), others.clone()), "{order}: undo {undo}");
+            assert!(holds(s), "{order}");
+        }
+    }
+}
+
+/// Steps the server accepted together are one step of the KDM state: one Undo takes them, by the name
+/// of the last, and the one before them is the next Undo's.
+#[test]
+fn steps_accepted_together_are_one_step_of_the_history() {
+    let mut live = Live::new();
+    let red = layer(&live.mine, "Red");
+    let rename = |live: &mut Live, name: &str| {
+        live.mine.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+    };
+    rename(&mut live, "One");
+    let waits = Live::waiting(&mut live.mine);
+    live.accept(waits);
+    let steps = live.mine.history.undo.len();
+    rename(&mut live, "Two");
+    live.mine.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": 5})).unwrap();
+    let last = live.mine.history.undo.last().unwrap().0.clone();
+    let waits = Live::waiting(&mut live.mine);
+    live.accept(waits);
+    rename(&mut live, "Three");
+    assert_eq!(live.mine.history.undo.len(), steps + 2);
+    for (name, undone) in [("Two", None), ("One", Some(last)), ("Red", None)] {
+        let answer = live.mine.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(names(&live.mine)[0], name);
+        assert!(undone.is_none_or(|label| answer["undone"] == json!(label)), "{answer}");
+        assert!(holds(&live.mine));
+    }
+}
+
+/// A colleague deletes the layer the person is dragging: the drag has nothing left to take back, and
+/// goes from the history. It stood for the steps before it, and one Undo took two of them.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn a_drag_whose_layer_a_colleague_deleted_takes_no_step_before_it() {
+    let mut live = Live::new();
+    let (red, green, blue) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"), layer(&live.mine, "Blue"));
+    for name in ["One", "Two", "Three"] {
+        live.mine.execute("layer.rename", json!({"layer": green, "name": name})).unwrap();
+        let waits = Live::waiting(&mut live.mine);
+        live.accept(waits);
+    }
+    let steps = live.mine.history.undo.len();
+    for turn in [1, 2] {
+        live.mine.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": turn, "merge": "drag"})).unwrap();
+        live.mine.execute_as("layer.rename", json!({"layer": blue, "name": format!("Agent {turn}")}), &Origin::agent("test")).unwrap();
+    }
+    live.colleague("edit.delete", json!({"layers": [red]}));
+    assert_eq!((names(&live.mine), live.mine.history.undo.len()), (["Three", "Agent 2"].map(String::from).to_vec(), steps));
+    // The gesture is over, and not a part of the step that is on top now.
+    live.mine.execute("prop.set", json!({"layer": blue, "path": "transform/rotation", "value": 5, "merge": "drag"})).unwrap();
+    assert_eq!(live.mine.history.undo.len(), steps + 1);
+    let waits = Live::waiting(&mut live.mine);
+    live.accept(waits);
+    for name in ["Three", "Two", "One", "Green"] {
+        assert!(live.mine.undo());
+        assert_eq!(names(&live.mine)[0], name);
+        assert!(holds(&live.mine));
+    }
+}
+
+/// A colleague deletes the layer that the agent renamed in the middle of the person's drag, or that the
+/// person renamed before it: what waited of the rename is gone, and the drag is what it was. It counted
+/// as one step of the two the agent's edit had parted it into, and one Undo left the first move.
+// regressions/issue-lost-edit-parted-the-drag
+#[test]
+fn a_drag_keeps_its_steps_when_another_edit_that_waited_is_lost() {
+    let agent = Origin::agent("test");
+    // Whose edit is lost, what the drag does after that, and whether the server accepts it before the Undo.
+    for (agents, goes_on, accepted) in
+        [(true, false, false), (true, false, true), (true, true, false), (true, true, true), (false, false, false), (false, false, true)]
+    {
+        let case = format!("agent's {agents}, on {goes_on}, accepted {accepted}");
+        let mut live = Live::new();
+        let (red, green, blue) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"), layer(&live.mine, "Blue"));
+        live.mine.execute("layer.rename", json!({"layer": red, "name": "Mine"})).unwrap();
+        let waits = Live::waiting(&mut live.mine);
+        live.accept(waits);
+        let steps = live.mine.history.undo.len();
+        let rotation =
+            |s: &Session| s.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop("transform/rotation").unwrap().value.components()[0];
+        let turn = |live: &mut Live, to: u64| {
+            live.mine.execute("prop.set", json!({"layer": red, "path": "transform/rotation", "value": to, "merge": "drag"})).unwrap();
+        };
+        if !agents {
+            live.mine.execute("layer.rename", json!({"layer": green, "name": "Lost"})).unwrap();
+        }
+        turn(&mut live, 10);
+        let named = if agents { green } else { blue };
+        live.mine.execute_as("layer.rename", json!({"layer": named, "name": "Agent"}), &agent).unwrap();
+        turn(&mut live, 20);
+        live.colleague("edit.delete", json!({"layers": [green]}));
+        assert_eq!((names(&live.mine).len(), rotation(&live.mine)), (2, 20.0), "{case}");
+        let mut turned = 20.0;
+        if goes_on {
+            turn(&mut live, 30);
+            turned = 30.0;
+        }
+        assert_eq!(live.mine.history.undo.len(), steps + 1, "{case}: the drag is one step");
+        if accepted {
+            let waits = Live::waiting(&mut live.mine);
+            live.accept(waits);
+        }
+        let s = &mut live.mine;
+        for (undo, to, name) in [(true, 0.0, "Mine"), (true, 0.0, "Red"), (false, 0.0, "Mine"), (false, turned, "Mine")] {
+            assert!(if undo { s.undo() } else { s.redo() }, "{case}");
+            assert_eq!((rotation(s), names(s)[0].as_str()), (to, name), "{case}: undo {undo}");
+            assert!(holds(s), "{case}");
+        }
+        assert!(!s.redo(), "{case}");
+    }
+}
+
+/// A step the KDM state holds nothing of (a jump to another branch made its line) is refused, with the
+/// reason, once someone else has changed the project: it was taken off the history and changed nothing.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_step_of_a_jumped_line_is_refused_after_others_changed_the_project() {
+    for reread in [false, true] {
+        let mut s = new_session();
+        let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+        let rename = |s: &mut Session, name: &str| {
+            s.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+        };
+        for name in ["One", "Two", "Three"] {
+            rename(&mut s, name);
+        }
+        assert!(s.undo() && s.undo());
+        rename(&mut s, "Other");
+        let states = s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+        let two = states.iter().find(|n| n["line"] == false).unwrap()["id"].clone();
+        s.execute("edit.history.goto", json!({"id": two})).unwrap();
+        assert_eq!(names(&s)[0], "Two");
+        if reread {
+            let mut file = (*s.project).clone();
+            let main = s.active_comp_id().unwrap();
+            file.comp_mut(main).unwrap().layer_mut(LayerId(green)).unwrap().name = "Host".into();
+            s.reconcile_reread(&file, None).unwrap();
+        } else {
+            s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+        }
+        let line = |s: &Session| (s.history.undo.len(), s.history.redo.len());
+        let (project, was) = (s.project.clone(), line(&s));
+        for command in ["edit.undo", "edit.redo"] {
+            let why = s.execute(command, json!({})).unwrap_err().to_string();
+            assert!(why.contains("changes others have made since"), "{command}: {why}");
+        }
+        assert!(!s.undo() && !s.redo());
+        assert!(Arc::ptr_eq(&project, &s.project) && line(&s) == was);
+        // One made since goes, and comes again.
+        rename(&mut s, "Mine");
+        assert!(s.undo());
+        assert_eq!(names(&s), ["Two", "Host", "Blue"]);
+        assert!(!s.undo() && s.redo());
+        assert_eq!(names(&s), ["Mine", "Host", "Blue"]);
+        assert!(holds(&s));
+    }
+}
+
+/// A file read again that holds what the project does changes nothing: every state of the history is
+/// still one to go to. All of them were refused from then on.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_reread_that_changed_nothing_leaves_the_history_as_it_is() {
+    let mut s = new_session();
+    let red = layer(&s, "Red");
+    let rename = |s: &mut Session, name: &str| {
+        s.execute("layer.rename", json!({"layer": red, "name": name})).unwrap();
+    };
+    rename(&mut s, "One");
+    assert!(s.undo());
+    // The branch grows from the state the project is in.
+    let states = |s: &mut Session| s.execute("edit.history.list", json!({})).unwrap()["states"].as_array().unwrap().clone();
+    rename(&mut s, "Two");
+    assert!(s.undo());
+    let (file, version, listed) = ((*s.project).clone(), s.version().unwrap(), states(&mut s));
+    s.reconcile_reread(&file, None).unwrap();
+    assert_eq!((s.version().unwrap(), states(&mut s)), (version, listed));
+    let one = states(&mut s).iter().find(|n| n["line"] == false).unwrap()["id"].clone();
+    s.execute("edit.history.goto", json!({"id": one})).unwrap();
+    assert_eq!(names(&s)[0], "One");
+    assert!(holds(&s) && s.undo() && holds(&s));
+    assert_eq!(names(&s)[0], "Red");
+}
+
+/// A way back that is refused half way says how much of it was taken.
+// regressions/issue-history-jump-past-others
+#[test]
+fn a_history_jump_refused_half_way_says_how_far_it_went() {
+    const KEPT: usize = 100;
+    let mut s = new_session();
+    s.prefs.general.undo_levels = 500;
+    let (red, green) = (layer(&s, "Red"), layer(&s, "Green"));
+    for n in 0..=KEPT {
+        s.execute("layer.rename", json!({"layer": red, "name": format!("Red {n}")})).unwrap();
+    }
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Host"}), &Origin::system("sync")).unwrap();
+    let steps = s.history.undo.len();
+    let why = s.execute("edit.history.goto", json!({"index": 0})).unwrap_err().to_string();
+    assert!(why.contains("changes others have made since") && why.contains(&format!("{KEPT} of the {steps} steps")), "{why}");
+    assert_eq!(names(&s), ["Red 0", "Host", "Blue"]);
+    let why = s.execute("edit.history.goto", json!({"steps": -3})).unwrap_err().to_string();
+    assert!(!why.contains("steps to there"), "none was taken: {why}");
+    s.execute("edit.history.goto", json!({"steps": KEPT})).unwrap();
+    assert_eq!(names(&s), ["Red 100", "Host", "Blue"]);
 }
 
 #[test]
@@ -693,8 +1149,14 @@ fn a_write_the_kdm_state_refuses_resets_it_and_a_fresh_one_is_made_on_request() 
     assert_same(&mut s, &mut b, "a peer joins the fresh KDM state");
 }
 
-/// Nests `layer`'s properties past what a KDM state holds.
+/// Nests `layer`'s properties past what a KDM state holds, and has it written.
 fn nest_too_deep(s: &mut Session, layer: u64) {
+    nest(s, layer).unwrap();
+    s.execute("time.set", json!({"time": 0})).unwrap();
+}
+
+/// The edit of [`nest_too_deep`] by itself.
+fn nest(s: &mut Session, layer: u64) -> kition_motion_engine::Result<()> {
     s.edit("Deep", None, |p, _| {
         let cid = *p.comps().next().unwrap().0;
         let l = p.comp_mut(cid).unwrap().layer_mut(LayerId(layer)).unwrap();
@@ -707,8 +1169,77 @@ fn nest_too_deep(s: &mut Session, layer: u64) {
         l.props.children.push(kition_motion_project::Node::Group(deep));
         Ok(())
     })
-    .unwrap();
-    s.execute("time.set", json!({"time": 0})).unwrap();
+}
+
+/// A project that left its KDM state keeps the snapshots its steps go by. The agent's lacks what the
+/// person changed since, and its Undo took that back with the step; so did the person's of what the
+/// agent changed, on the KDM state made next. Each is refused, and a step no one came after goes.
+// regressions/issue-refused-write-in-anothers-undo
+#[test]
+fn a_step_others_came_after_is_refused_once_the_project_left_its_kdm_state() {
+    let agent = Origin::agent("test");
+    for made_again in [false, true] {
+        let mut s = new_session();
+        let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+        s.execute("layer.rename", json!({"layer": blue, "name": "Mine"})).unwrap();
+        s.execute_as("layer.rename", json!({"layer": red, "name": "Agent"}), &agent).unwrap();
+        s.execute("layer.rename", json!({"layer": green, "name": "Person"})).unwrap();
+        nest_too_deep(&mut s, red);
+        assert!(s.kdm().is_none() && s.undo());
+        if made_again {
+            s.ensure_kdm().unwrap();
+        }
+        let refused = |s: &mut Session, by: &Origin| {
+            let (project, line) = (s.project.clone(), s.history.undo.len());
+            let why = s.execute_as("edit.undo", json!({}), by).unwrap_err().to_string();
+            assert!(why.contains("changes others have made since"), "{made_again}: {why}");
+            assert!(Arc::ptr_eq(&project, &s.project) && s.history.undo.len() == line);
+        };
+        refused(&mut s, &agent);
+        assert_eq!(names(&s), ["Agent", "Person", "Mine"]);
+        assert!(s.undo());
+        refused(&mut s, &kition_motion_engine::kdm_bridge::local_person());
+        assert_eq!(names(&s), ["Agent", "Green", "Mine"]);
+        assert!(s.ensure_kdm().is_some() && holds(&s));
+    }
+}
+
+/// A change the KDM state refuses is not made in a project edited live: the command says why, and the
+/// project, its history and what waits for the server are as they were. The project left the KDM state
+/// the others go on with, and the agent's Undo took what the person had changed since.
+// regressions/issue-refused-write-in-anothers-undo
+#[test]
+fn a_change_the_kdm_state_refuses_is_not_made_while_edited_live() {
+    let agent = Origin::agent("test");
+    let mut live = Live::new();
+    let (red, green) = (layer(&live.mine, "Red"), layer(&live.mine, "Green"));
+    let s = &mut live.mine;
+    s.execute_as("layer.rename", json!({"layer": red, "name": "Agent"}), &agent).unwrap();
+    for name in ["Person", "Undone"] {
+        s.execute("layer.rename", json!({"layer": green, "name": name})).unwrap();
+    }
+    assert!(s.undo());
+    let line = |s: &Session| (s.history.undo.len(), s.history.redo.len(), s.history.branches.len());
+    let (project, was, version) = (s.project.clone(), line(s), s.version().unwrap());
+    s.drain_events();
+    let why = s.run_as("prop.set", &kition_motion_engine::kdm_bridge::local_person(), |s| nest(s, red)).unwrap_err().to_string();
+    assert!(why.contains("can't hold this change"), "{why}");
+    let told = |e: &Event| matches!(e, Event::Toast { message, error: true } if message.contains("can't hold this change"));
+    assert!(!s.drain_events().iter().any(told), "the command said it");
+    // One made outside any command is said when it is written.
+    nest_too_deep(s, red);
+    assert!(s.drain_events().iter().any(told));
+    assert!(Arc::ptr_eq(&project, &s.project) && s.kdm().is_some());
+    assert_eq!((line(s), s.version().unwrap(), s.kdm_resets()), (was, version, 0));
+
+    assert!(s.redo());
+    assert_eq!(names(s), ["Agent", "Undone", "Blue"]);
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!(names(s), ["Red", "Undone", "Blue"]);
+    assert!(holds(s));
+    let waits = Live::waiting(&mut live.mine);
+    live.accept(waits);
+    assert_eq!(names(&live.theirs), ["Red", "Undone", "Blue"], "the others hold the same");
 }
 
 /// A project that left its KDM state is the document it was: a file written before there is a new
@@ -725,8 +1256,8 @@ fn a_refused_write_keeps_the_documents_id_threads_and_entries() {
     let mut s = Session { services: memory, ..Session::default() };
     s.execute("file.open", json!({"path": "Motion.kmotion"})).unwrap();
     let (red, green, comp) = (layer(&s, "Red"), layer(&s, "Green"), s.active_comp_id().unwrap().0);
-    let caller = comments::Caller { principal: "ann", local: false, now: "2026-12-28T10:00:00Z", role: Default::default(), name: None };
-    for anchor in [json!({"ids": [red, green]}), json!({"page": comp, "point": [10, 20]})] {
+    let caller = comments::Caller::at(&kdm_model::kition_kit::kdm::Origin::person("ann"), "2026-12-28T10:00:00Z");
+    for anchor in [json!({"ids": [red, green]}), json!({"page": comp, "point": {"x": 10, "y": 20}})] {
         let params = json!({"anchor": anchor, "body": "Look"});
         s.write_comments("ann", |model, tx| comments::write(model, tx, "comment.add", &params, &caller)).unwrap();
     }
@@ -761,6 +1292,77 @@ fn a_refused_write_keeps_the_documents_id_threads_and_entries() {
     s.execute("file.newProject", json!({})).unwrap();
     s.ensure_kdm().unwrap();
     assert!(places(&s).is_empty());
+}
+
+/// A drag of two parts whose first the KDM state can't take back, for what a host changed since: the Undo
+/// says so and takes neither. It took the second back, and the whole step off the history, without a word.
+// regressions/issue-undo-refused-half-way
+#[test]
+fn an_undo_refused_half_way_changes_nothing_while_edited_live() {
+    use kition_motion_project::{Layer, Node, PropGroup};
+    // `inner` in a hundred and fifty groups, one in the other: half as many again are too many.
+    let nested = |from: u64, inner: PropGroup| {
+        (from..from + 150).fold(inner, |inner, uid| PropGroup { children: vec![Node::Group(inner)], ..PropGroup::new(uid, "group", "Group") })
+    };
+    const PLACE: u64 = 8_000_000;
+    let person = kition_motion_engine::kdm_bridge::local_person();
+    let (agent, host) = (Origin::agent("test"), Origin::system("sync"));
+    let mut s = new_session();
+    let (red, green, blue) = (layer(&s, "Red"), layer(&s, "Green"), layer(&s, "Blue"));
+    let on_red = |s: &mut Session, by: &Origin, merge: Option<&str>, change: &dyn Fn(&mut Layer)| {
+        let edit = |s: &mut Session| {
+            s.edit("Drag", merge, |p, _| {
+                let comp = *p.comps().next().unwrap().0;
+                change(p.comp_mut(comp).unwrap().layer_mut(LayerId(red)).unwrap());
+                Ok(())
+            })
+        };
+        s.run_as("layer.rename", by, edit).unwrap();
+    };
+    // A place that holds a deep tree.
+    on_red(&mut s, &person, None, &|layer| {
+        let tree = nested(8_100_000, PropGroup::new(8_099_999, "group", "Group"));
+        layer.props.children.push(Node::Group(PropGroup { children: vec![Node::Group(tree)], ..PropGroup::new(PLACE, "group", "Place") }));
+    });
+    s.import_live(LiveRequest::Start(0)).unwrap();
+    s.execute("layer.rename", json!({"layer": blue, "name": "Before"})).unwrap();
+    // The drag takes the tree away, and goes on after an agent's edit.
+    on_red(&mut s, &person, Some("drag"), &|layer| layer.props.find_group_mut(PLACE).unwrap().children.clear());
+    s.execute_as("layer.rename", json!({"layer": green, "name": "Agent"}), &agent).unwrap();
+    on_red(&mut s, &person, Some("drag"), &|layer| layer.name = "Moved".into());
+    // A host puts the place itself deep down.
+    on_red(&mut s, &host, None, &|layer| {
+        let Some(Node::Group(place)) = layer.props.children.pop() else { panic!("the place is the last") };
+        layer.props.children.push(Node::Group(nested(8_200_000, place)));
+    });
+    let tree = |s: &Session| {
+        let red = s.active_comp().unwrap().layer(LayerId(red)).unwrap();
+        red.props.find_group(PLACE).unwrap().children.len()
+    };
+    let line = |s: &Session| (s.history.undo.len(), s.history.redo.len());
+    let (project, was) = (s.project.clone(), line(&s));
+    assert_eq!((names(&s), was), (["Moved", "Agent", "Before"].map(String::from).to_vec(), (2, 0)));
+    for _ in 0..2 {
+        let why = s.execute("edit.undo", json!({})).unwrap_err().to_string();
+        assert!(why.contains("cannot undo Drag"), "{why}");
+        assert!(!s.undo());
+        assert!(Arc::ptr_eq(&project, &s.project) && line(&s) == was && holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+
+    // Where the tree has its place again, the step goes whole, and comes whole.
+    on_red(&mut s, &host, None, &|layer| {
+        let place = layer.props.find_group(PLACE).unwrap().clone();
+        layer.props.children.pop();
+        layer.props.children.push(Node::Group(place));
+    });
+    for (undo, name, held) in [(true, "Red", 1), (false, "Moved", 0), (true, "Red", 1)] {
+        assert_eq!(s.history_step(undo), Ok(true));
+        assert_eq!((names(&s)[0].as_str(), tree(&s)), (name, held), "undo {undo}");
+        assert!(holds(&s));
+    }
+    assert!(s.undo());
+    assert_eq!((names(&s), line(&s)), (["Red", "Agent", "Blue"].map(String::from).to_vec(), (0, 2)));
 }
 
 /// Changes made raw on a KDM state of `a`'s (stored changes that follow it): a layer whose

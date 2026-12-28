@@ -73,6 +73,35 @@ fn live_editing_same_gap_and_personal_undo() {
     assert!(a.snapshot().unwrap() == b.snapshot().unwrap());
 }
 
+/// Going to a state of the history of a project edited live takes back the person's own steps: what
+/// others typed since stays, and a branch from before it is refused.
+// regressions/issue-history-jump-past-others
+#[test]
+fn live_editing_a_history_jump_keeps_what_others_typed() {
+    let mut a = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut a, "layer.newText", json!({"text":"xy","name":"Title"}))["layer"].clone();
+    let mut b = checkpoint(&mut a, 0);
+    let mut history = checkpoint(&mut a, 0);
+    start(&mut a, 0);
+    let name = |doc: &mut MotionDocument| run(doc, "comp.info", json!({}))["layers"][0]["name"].clone();
+    let states = |doc: &mut MotionDocument| run(doc, "edit.history.list", json!({}))["states"].as_array().unwrap().clone();
+    run(&mut a, "layer.rename", json!({"layer":layer,"name":"Mine"}));
+    submit(&mut history, &mut a, &mut [&mut b], 1);
+    typing(&mut b, &layer, "1");
+    submit(&mut history, &mut b, &mut [&mut a], 2);
+    let current = states(&mut a).iter().position(|state| state["current"] == true).unwrap();
+    run(&mut a, "edit.history.goto", json!({"index":current - 1}));
+    assert_eq!((name(&mut a), source_text(&mut a, &layer)), (json!("Title"), "x1y".to_owned()));
+    run(&mut a, "layer.rename", json!({"layer":layer,"name":"Other"}));
+    submit(&mut history, &mut a, &mut [&mut b], 3);
+    typing(&mut b, &layer, "2");
+    submit(&mut history, &mut b, &mut [&mut a], 4);
+    let text = source_text(&mut b, &layer);
+    let mine = states(&mut a).iter().find(|state| state["line"] == false).unwrap()["id"].clone();
+    assert!(a.execute("edit.history.goto", json!({"id":mine})).unwrap_err().contains("changes others have made since"));
+    assert_eq!((name(&mut a), source_text(&mut a, &layer)), (json!("Other"), text));
+}
+
 /// Keys an agent writes in a project edited live are the agent's step: the person's Undo leaves them,
 /// and the agent's undo takes back those alone, also after the host read the version and the changes.
 // regressions/issue-agent-layer-commands-refused-in-coedit
@@ -133,6 +162,96 @@ fn an_edit_undone_to_the_save_leaves_nothing_unsaved() {
     assert!(doc.dirty(), "edited again");
 }
 
+/// Another's comment is something to save, whatever becomes of the project: the file keeps the threads, and an
+/// edit undone after it came left the project "saved" without it.
+// regressions/issue-failed-run-drops-undo
+#[test]
+fn anothers_comment_is_unsaved_whatever_is_undone() {
+    let mut history = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let layer = run(&mut history, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+    let comp = run(&mut history, "comp.info", json!({}))["id"].clone();
+    let (mut ann, mut bob) = (checkpoint(&mut history, 0), checkpoint(&mut history, 0));
+    start(&mut history, 0);
+    ann.mark_saved();
+    run(&mut ann, "prop.set", json!({"layer":layer,"path":"transform/opacity","value":0.5}));
+    run(&mut bob, "comment.add", json!({"anchor":{"page":comp.to_string(),"time":0},"body":"Slower"}));
+    submit(&mut history, &mut bob, &mut [&mut ann], 1);
+    assert!(ann.undo().unwrap().0);
+    assert!(ann.dirty(), "the file does not hold the comment");
+    ann.save(None).unwrap();
+    ann.mark_saved();
+    assert!(!ann.dirty());
+}
+
+/// A thread that comes back, or goes, with a step of the history is something to save: a version restored
+/// without it, saved and undone left the project "saved", for the project itself is the same.
+// regressions/issue-restored-comment-not-saved
+#[test]
+fn a_comment_that_comes_back_is_something_to_save() {
+    let person = Origin::person("person:local");
+    let threads = |doc: &mut MotionDocument| run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().len();
+    for live in [false, true] {
+        let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+        let layer = run(&mut doc, "layer.newNull", json!({"name":"Title"}))["layer"].clone();
+        let (version, earlier) = (doc.version().unwrap(), doc.snapshot().unwrap());
+        let on = |body: &str| json!({"anchor":{"ids":[layer]},"body":body});
+        let mut draft = MotionDocument::open_with_kdm_state("Live.kmotion", &[], &earlier, &[]).unwrap();
+        run(&mut draft, "comment.add", on("From a draft"));
+        let draft = draft.export_changes(&version).unwrap();
+        run(&mut doc, "comment.add", on("Slower"));
+        if live {
+            start(&mut doc, 0);
+        }
+        // What `step` does leaves `count` threads, and is saved.
+        let unsaved = |doc: &mut MotionDocument, step: &dyn Fn(&mut MotionDocument), count: usize| {
+            doc.save(None).unwrap();
+            doc.mark_saved();
+            assert!(!doc.dirty());
+            step(doc);
+            assert_eq!(threads(doc), count);
+            assert!(doc.dirty(), "live {live}: {count} threads");
+        };
+        let undo = |doc: &mut MotionDocument| assert!(doc.undo().unwrap().0);
+        let redo = |doc: &mut MotionDocument| assert!(doc.redo().unwrap().0);
+        unsaved(&mut doc, &|doc| assert_eq!(doc.merge_changes(&draft, &person).unwrap()["scope"], "person"), 2);
+        unsaved(&mut doc, &undo, 1);
+        unsaved(&mut doc, &redo, 2);
+        unsaved(&mut doc, &|doc| assert!(doc.restore_state(&earlier, &person).is_ok()), 0);
+        unsaved(&mut doc, &undo, 2);
+        unsaved(&mut doc, &redo, 0);
+    }
+}
+
+/// A saved project without a single item is a saved one as well: it was taken for one that no file
+/// holds. One that no file holds is unsaved whatever is undone, with items or without.
+// regressions/issue-saved-empty-project
+#[test]
+fn an_edit_undone_to_a_saved_empty_project_leaves_nothing_unsaved() {
+    let mut doc = MotionDocument::create("Live.kmotion", 64, 48).unwrap();
+    let items: Vec<Value> = run(&mut doc, "project.summary", json!({}))["items"].as_array().unwrap().iter().map(|item| item["id"].clone()).collect();
+    run(&mut doc, "project.delete", json!({"ids":items}));
+    doc.mark_saved();
+    start(&mut doc, 0);
+    let edit = |doc: &mut MotionDocument| {
+        run(doc, "project.newFolder", json!({"name":"Shots"}));
+        assert!(doc.dirty());
+        assert!(doc.undo().unwrap().0);
+    };
+    edit(&mut doc);
+    assert!(!doc.dirty(), "undone to what was saved");
+
+    let mut new = MotionDocument::create("New.kmotion", 64, 48).unwrap();
+    run(&mut new, "file.newProject", json!({}));
+    assert_eq!(run(&mut new, "project.summary", json!({}))["items"], json!([]));
+    start(&mut new, 0);
+    edit(&mut new);
+    assert!(new.dirty(), "no file holds the new project");
+    new.mark_saved();
+    assert!(!new.dirty());
+    edit(&mut new);
+    assert!(!new.dirty(), "undone to what was saved then");
+}
+
 /// An edit undone while a save writes it is unsaved, although the project is what was saved before: the
 /// host marks a save only when nothing changed since it took the bytes, and the file holds the edit.
 // regressions/issue-undo-while-saving
@@ -153,6 +272,10 @@ fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
         assert!(doc.undo().unwrap().0);
         assert_ne!(doc.revision(), taken, "the save is not marked");
         assert!(doc.dirty(), "live {live}: the file holds the undone edit");
+        // A second save that does not reach the file leaves there what the first one wrote.
+        doc.save(None).unwrap();
+        doc.save_dropped();
+        assert!(doc.dirty(), "live {live}: the file still holds the undone edit");
         // The next save writes the project as it is.
         doc.save(None).unwrap();
         doc.mark_saved();

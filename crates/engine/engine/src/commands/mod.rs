@@ -55,7 +55,7 @@ mod promo_light;
 mod promo_moves;
 pub(crate) mod promo_text;
 mod prop;
-pub(crate) use prop::key_refs;
+pub(crate) use prop::{key_refs, path_points};
 pub mod controls;
 mod transforms;
 mod video;
@@ -100,7 +100,7 @@ pub use query::prop_path;
 use std::sync::OnceLock;
 
 use kition_media_time::Tick;
-use kition_motion_project::{Comp, ItemId, Layer, LayerId, Project};
+use kition_motion_project::{Comp, Item, ItemId, Layer, LayerId, Project};
 use serde_json::Value;
 
 use crate::{EngineError, Result, Session};
@@ -617,6 +617,20 @@ pub(crate) fn comp_ref(proj: &Project, v: &Value) -> Result<ItemId> {
             Err(EngineError::SeveralComps { comp: v.to_string(), ids: ids.join(", ") })
         }
     }
+}
+
+/// The project item `name` names, among those that `fits` when some of them do; `None` when none has
+/// that name. A name that several have is refused with their ids, as [`comp_ref`] does.
+pub(crate) fn item_named(proj: &Project, name: &str, cmd: &str, fits: impl Fn(&Item) -> bool) -> Result<Option<ItemId>> {
+    let mut found: Vec<&Item> = proj.items.values().filter(|item| item.name == name).collect();
+    if found.iter().any(|item| fits(item)) {
+        found.retain(|item| fits(item));
+    }
+    if found.len() > 1 {
+        let ids: Vec<String> = found.iter().map(|item| item.id.0.to_string()).collect();
+        return Err(bad(cmd, format!("several project items are named `{name}`, with the ids {}: give the id of the one you mean", ids.join(", "))));
+    }
+    Ok(found.first().map(|item| item.id))
 }
 
 /// Resolve a layer reference: id (a number, or the id as a string, as receipts print it), `#n`

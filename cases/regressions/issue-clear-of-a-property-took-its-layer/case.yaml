@@ -1,0 +1,32 @@
+format: 1
+id: regressions/issue-clear-of-a-property-took-its-layer
+feature: motion.edit.history
+intent: >-
+  Clear with a property selected that stays with its layer (Opacity, the whole Transform) is
+  refused by the name of the property, as Cut is, and the layer stays. A layer selected by its
+  own name goes, and so does a new layer made while a property of another was selected. A
+  property of a layer that a command left out of the selection (Duplicate, Select Next Layer)
+  counts for neither Cut nor Clear, and Cut's copy of the layers is what it took. Properties
+  selected on two layers keep both layers selected. What is selected instead of a mask or of an
+  animated property lets go of its points and keys, also by a command that changed nothing else.
+  A property that is gone, or never was there, does not stand for its layer, and nothing of a
+  locked layer is cut or deleted.
+layer: gate
+source:
+  kind: probe
+  from: pressing Delete with a property selected in the timeline
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: clear_with_a_property_selected_leaves_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: delete_removes_selected_groups_not_their_layer }
+  - cargo-test: { package: kition-motion-engine, filter: cut_copies_what_it_takes_after_the_selection_moved_on }
+  - cargo-test: { package: kition-motion-engine, filter: a_property_added_on_another_layer_keeps_the_first }
+  - cargo-test: { package: kition-motion-engine, filter: what_is_selected_instead_lets_go_of_points_and_keys }
+  - cargo-test: { package: kition-motion-engine, filter: a_property_that_is_gone_does_not_stand_for_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: nothing_of_a_locked_layer_is_cut_or_deleted }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

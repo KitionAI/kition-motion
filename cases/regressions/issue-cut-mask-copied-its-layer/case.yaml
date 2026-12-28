@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-cut-mask-copied-its-layer
+feature: motion.edit.history
+intent: >-
+  Cut with a mask selected takes the mask, and Paste puts it, with its shape, onto the layers
+  that are selected then; no second layer is made. Copy leaves the mask where it is, and Delete
+  after pasting it onto the same layer takes the copy and none of the first one's points. A mask
+  selected together with a property that stays with its layer, and an animator, which no
+  clipboard holds, are refused by Cut. Points selected by themselves are refused too, and a
+  refused Cut leaves the clipboard as it was. What Cut takes is all on the clipboard: puppet
+  pins selected with an effect are refused, and so are the shapes of the first masks of two
+  layers, which have one place there.
+layer: gate
+source:
+  kind: probe
+  from: cutting a mask and pasting it onto another layer
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_mask_is_cut_and_pasted_and_not_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: an_animator_is_not_cut_as_its_layer }
+  - cargo-test: { package: kition-motion-engine, filter: points_are_not_cut_as_their_layer }
+  - cargo-test: { package: kition-motion-engine, filter: a_refused_cut_leaves_the_clipboard }
+  - cargo-test: { package: kition-motion-engine, filter: cut_refuses_what_the_clipboard_would_not_hold }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

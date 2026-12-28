@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-collect-files-host-renamed
+feature: motion.editor.labels-collect
+intent: >-
+  Collect Files writes each copy through the host, which writes none over another file and
+  answers the name it took: the collected project's file, written last, points at those names in
+  footage, proxies, links and the frames of an image sequence, which keep their order. A
+  sequence whose numbers leave some out is refused, for its frames are told by their names. A
+  missing file of the project keeps its path, which no collected file gets. A copy that the host
+  wrote under the name of a missing file is refused, before the project's file is written.
+layer: gate
+source:
+  kind: probe
+  from: collecting the files of a project twice into one folder
+  license: owned
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/tests/collect.test.mjs] }
+  - cargo-test: { package: kition-motion-kit, filter: a_collected_project_points_at_the_names_the_host_wrote }
+  - cargo-test: { package: kition-motion-kit, filter: a_missing_file_does_not_become_a_collected_one }
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

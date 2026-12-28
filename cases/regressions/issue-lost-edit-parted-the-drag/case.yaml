@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-lost-edit-parted-the-drag
+feature: motion.edit.history
+intent: >-
+  In a project edited live a colleague deletes the layer that an agent renamed in the middle of
+  the person's drag, or that the person renamed before it, while nothing of this was accepted
+  yet. The rename is gone; the drag stays one step, goes on as one when the agent's was the edit
+  that is lost, and one Undo takes all of it, whether the server has accepted it since or not.
+  It counted as one of the two steps the agent's edit had parted it into, and an Undo left the
+  first move.
+layer: gate
+source:
+  kind: probe
+  from: a colleague who deletes what an agent changes while a person drags
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_drag_keeps_its_steps_when_another_edit_that_waited_is_lost
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

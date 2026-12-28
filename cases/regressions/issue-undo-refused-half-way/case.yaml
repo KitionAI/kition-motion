@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-undo-refused-half-way
+feature: motion.edit.history
+intent: >-
+  An Undo or a Redo that the KDM state refuses in a project edited live is refused with the
+  reason, and changes nothing: the parts of the step it had taken by then come back, the step
+  stays in the history, and it goes whole once it can. A drag that an agent's edit had parted
+  lost its later part and its place in the history without a word.
+layer: gate
+source:
+  kind: probe
+  from: an Undo of a drag after a host moved what it works on
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: an_undo_refused_half_way_changes_nothing_while_edited_live
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

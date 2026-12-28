@@ -21,11 +21,18 @@
 //! when the two hold the same (so the session's states, and its saved state, stay the very ones
 //! it made), else the KDM state's (keeping a merged draft's or an imported file's changes made
 //! since). A step worth no KDM state steps (taken before the KDM state existed, after a reset, or on
-//! a line a history jump made) is replayed onto the KDM state as a change of its own when nothing
-//! was merged or imported since (its snapshot is then exactly right); otherwise the project stays
-//! what the KDM state holds, rather than drop those changes. A step the KDM state held and let go
-//! (it keeps a hundred) goes by its snapshot too, unless someone else changed the project after
-//! it: then it is refused, with the reason, and stays ([`Session::step_refused`]).
+//! a line a history jump made) is replayed onto the KDM state as a change of its own, and one the
+//! KDM state held and let go (it keeps a hundred) goes by its snapshot too, unless someone else
+//! changed the project after it: then it is refused, with the reason, and stays
+//! ([`Session::step_refused`]).
+//!
+//! **A write the KDM state refuses.** The project leaves the KDM state and goes on without it
+//! ([`Session::kdm_resets`]); a step someone else changed the project after is refused from then on,
+//! for its snapshot lacks their change. Edited live, where others go on with the KDM state, the change
+//! is taken back instead and the command that made it is refused ([`Session::give_up_change`]).
+//!
+//! **Edited live, the server's word bounds a step.** What it accepts at once is one undo step of the
+//! KDM state, which each entry's count follows ([`crate::History::accepted`]).
 //!
 //! **A host's changes are no one's step.** What a host writes (origin `system`) or an import brings
 //! ([`Session::records_steps`]) stays out of the history: the person's and the agents' steps, done
@@ -39,7 +46,8 @@
 //! **Not replicated:** [`crate::EditorState`] (selections, open compositions, current times,
 //! clipboards: this person's own) and the history's branches. A jump to another state of the
 //! History panel ([`Session::goto_history`]) is replicated as one change that is no one's undo
-//! step.
+//! step. Once others have changed the project since that state, `edit.history.goto` undoes to it
+//! instead, which keeps what they changed, and refuses one that is not on the working line.
 //!
 //! **Jobs.** A track or mask-track analysis streams frames into the project while it runs; the
 //! bridge holds them back and replicates the whole analysis as one change when it ends (no
@@ -52,6 +60,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kdm_model::MotionSession;
+use kdm_model::kition_kit::kdm::comment::{self, CommentThread};
 use kdm_model::kition_kit::kdm::{Origin, UndoScope, Version};
 use kdm_model::kition_kit::session::Damage;
 use kition_motion_project::Project;
@@ -81,8 +90,13 @@ pub struct Bridge {
     pub(crate) synced: Arc<Project>,
     pub(crate) resets: u64,
     pub(crate) live: bool,
+    /// Why a change was taken back ([`Session::give_up_change`]), until the command that made it
+    /// answers it, or a message says it.
+    pub(crate) refused: Option<String>,
     /// Who the running command acts for (`None`: [`local_person`]).
     pub(crate) origin: Option<Origin>,
+    /// Whose gesture the KDM state's undo group was last opened for.
+    pub(crate) grouped: Option<UndoScope>,
     /// How deep [`Session::execute`] is nested: only the outermost command is replicated.
     pub(crate) depth: u32,
     /// Where the history stood when a change was held back because an analysis was streaming.
@@ -110,7 +124,9 @@ impl Bridge {
             synced: project,
             resets: 0,
             live: false,
+            refused: None,
             origin: None,
+            grouped: None,
             depth: 0,
             deferred: None,
             clean: true,
@@ -145,9 +161,9 @@ impl Session {
 
     /// How many times the project left its KDM state because the KDM state refused a write or an
     /// undo (a project it cannot hold, or a bug). The project keeps working, undoing from its own
-    /// history; the next request for the KDM state makes a fresh one of the same document: its id
-    /// and comment threads stay, its objects have new ids and its changes start anew, so a host
-    /// stores its full [`Session::snapshot`] again. Hosts watch this.
+    /// history what no one else changed it after; the next request for the KDM state makes a fresh one
+    /// of the same document: its id and comment threads stay, its objects have new ids and its changes
+    /// start anew, so a host stores its full [`Session::snapshot`] again. Hosts watch this.
     pub fn kdm_resets(&self) -> u64 {
         self.bridge.resets
     }
@@ -265,12 +281,18 @@ impl Session {
     }
 
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and the
-    /// agents' steps undo separately). A coalescing gesture never spans two scopes: its open
-    /// KDM state undo group ends here.
+    /// agents' steps undo separately). A gesture of the person goes on as the one step it is after
+    /// an agent's call, which comes between two of its moves: only a change of the agent's ends its
+    /// open KDM state undo group, and the next move opens another for the same step
+    /// ([`Session::record_steps`]). An agent's gesture ends with its call.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
-            self.history.merge_key = None;
-            self.open_or_close_kdm_group(false);
+            if self.history_scope == UndoScope::Agent {
+                self.history.merge_key = None;
+                if self.bridge.grouped == Some(UndoScope::Agent) {
+                    self.open_or_close_kdm_group(false);
+                }
+            }
             if !self.history.undo.is_empty() {
                 // The other scope's steps are like an import to this one: a step the KDM state
                 // holds nothing of is no longer replayed from its snapshot.
@@ -298,7 +320,7 @@ impl Session {
         if self.records_steps() {
             return;
         }
-        self.history.others_changed();
+        self.history.others_changed((!self.bridge.live).then_some(&self.bridge.synced));
         self.history.merge_key = None;
         self.open_or_close_kdm_group(false);
         self.bridge.clean = false;
@@ -352,14 +374,29 @@ impl Session {
     /// Writes the project's comment threads (`kdm_model::comments`) as one transaction of
     /// `principal` that is no undo step: comments are not part of undo, so Undo and Redo, the
     /// engine's history and the KDM state's, take back project changes only. The project is
-    /// unchanged; its KDM state is made first when it has none.
+    /// unchanged; its KDM state is made first when it has none. The file keeps the threads: there is
+    /// something to save then.
     pub fn write_comments<R>(
         &mut self,
         principal: &str,
         f: impl FnOnce(&kdm_model::MotionModel, &mut kdm_model::kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
     ) -> std::result::Result<R, String> {
         let kdm = self.ensure_kdm().ok_or_else(|| no_kdm_state().to_string())?;
-        kdm.write_comments(principal, f)
+        let written = kdm.write_comments(principal, f)?;
+        self.comments_unsaved = true;
+        Ok(written)
+    }
+
+    /// The project's comment threads: its KDM state's, or those of the one it left.
+    pub(crate) fn threads(&self) -> Vec<CommentThread> {
+        let kdm = self.bridge.kdm_state.as_ref().or(self.bridge.left.as_ref()).map(|m| m.lock().unwrap_or_else(PoisonError::into_inner));
+        kdm.and_then(|kdm| comment::threads(kdm.kdm_state()).ok()).unwrap_or_default()
+    }
+
+    /// The threads were `before` until a step of the history, a draft, a version or others' changes
+    /// came: one that came back, changed or went is something to save, as one written here is.
+    pub(crate) fn threads_since(&mut self, before: &[CommentThread]) {
+        self.comments_unsaved = self.comments_unsaved || self.threads() != before;
     }
 
     /// The KDM state's version (its line of changes and their count).
@@ -393,21 +430,24 @@ impl Session {
             self.record_steps(mark);
         }
         self.flush_kdm();
+        let threads = self.threads();
         let kdm = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_kdm_state)?;
-        let before = kdm.version();
+        let (before, was) = (kdm.version(), self.project.clone());
         match kdm.import_changes(bytes) {
             Ok(damage) => {
                 if kdm.version() != before {
+                    self.threads_since(&threads);
                     self.follow_kdm();
-                    self.history.others_changed();
+                    self.history.others_changed(Some(&was));
                 }
                 Ok(damage)
             }
             Err(error) => {
                 if kdm.version() != before {
                     if kdm.view_loaded() {
+                        self.threads_since(&threads);
                         self.follow_kdm();
-                        self.history.others_changed();
+                        self.history.others_changed(Some(&was));
                     } else {
                         self.detach_kdm();
                     }
@@ -428,15 +468,53 @@ impl Session {
         } else {
             None
         };
+        let list = match &request {
+            LiveRequest::Accept(_, bytes) | LiveRequest::Receive(_, bytes, _) => ChangeList::read(bytes),
+            _ => ChangeList::default(),
+        };
+        let accept = matches!(&request, LiveRequest::Accept(..));
+        let threads = if receive { self.threads() } else { vec![] };
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
+        let before = kdm.version();
+        let held = depths(kdm);
+        let waited = if receive { Waiting::read(kdm) } else { vec![] };
         let damage = request.through(|key| kdm.ordered_import(key), |e| kdm_model::kition_kit::session::KitError::new(e)).map_err(kdm_error)?;
         if start {
             self.bridge.live = true;
             self.history = Default::default();
             self.other_history = Default::default();
         }
+        let (now, holds) = self.kdm().map_or((before.clone(), held), |kdm| (kdm.version(), depths(&kdm)));
+        let mut merge = self.history.merge_key.clone();
+        if receive && now != before {
+            self.history.others_changed(None);
+            let by = list.changes.len() as u64;
+            // All that waited waits still, behind what came; else what is left of it.
+            let whole = change_number(&now).checked_sub(change_number(&before)) == Some(by);
+            let left = if whole { vec![] } else { self.kdm().map(|kdm| Waiting::read(&kdm)).unwrap_or_default() };
+            let (own, mut parted) = (self.history_scope, false);
+            for (scope, history) in self.histories() {
+                let changes = if whole {
+                    waited.iter().filter(|change| change.scope() == Some(scope)).map(|change| (change.seq, Some(change.seq + by))).collect()
+                } else {
+                    Waiting::carried(&waited, &left, scope)
+                };
+                parted |= history.carried_over(&changes, of_scope(holds, scope).1 < of_scope(held, scope).1) && scope == own;
+            }
+            if parted {
+                // Something of the gesture may be gone: what it does next is a step of its own.
+                merge = None;
+                self.open_or_close_kdm_group(false);
+            }
+        }
+        if accept {
+            let end = list.after.seq.saturating_add(list.changes.len() as u64);
+            for (scope, history) in self.histories() {
+                history.accepted(end, of_scope(held, scope).0);
+            }
+        }
         if receive {
-            let merge = self.history.merge_key.clone();
+            self.threads_since(&threads);
             self.follow_kdm();
             self.history.merge_key = merge;
             if let Some((edit, old)) = anchor
@@ -465,52 +543,176 @@ impl Session {
         Ok(damage)
     }
 
-    /// As many entries as the KDM state holds steps. Their next steps are the same ones: what one
-    /// of the two let go, or never had a label for, is the farthest.
+    /// Entries worth as many steps as the KDM state holds. Their next steps are the same ones: what
+    /// one of the two let go, or never had a label for, is the farthest.
     fn align_live_history(&mut self) {
-        fn align(history: &mut crate::History, undo: usize, redo: usize, project: &Arc<Project>) {
-            for (entries, depth) in [(&mut history.undo, undo), (&mut history.redo, redo)] {
-                entries.drain(..entries.len().saturating_sub(depth));
-                let farthest = entries.first().map_or_else(|| project.clone(), |entry| entry.1.clone());
-                let missing = depth - entries.len();
-                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), missing));
-            }
+        let Some(held) = self.kdm().map(|kdm| depths(&kdm)) else { return };
+        let project = self.project.clone();
+        for (scope, history) in self.histories() {
+            let (undo, redo) = of_scope(held, scope);
+            history.hold(undo, redo, &project);
         }
-        let Some(kdm) = self.kdm() else { return };
-        let other = if self.history_scope == UndoScope::Person { UndoScope::Agent } else { UndoScope::Person };
-        let depths = |scope| (kdm.kdm_state().undo_depth(scope), kdm.kdm_state().redo_depth(scope));
-        let ((u, r), (ou, or)) = (depths(self.history_scope), depths(other));
-        drop(kdm);
-        align(&mut self.history, u, r, &self.project);
-        align(&mut self.other_history, ou, or, &self.project);
     }
 
-    pub(crate) fn live_history_step(&mut self, undo: bool) -> bool {
+    /// The history of each undo scope.
+    fn histories(&mut self) -> [(UndoScope, &mut crate::History); 2] {
+        let other = if self.history_scope == UndoScope::Person { UndoScope::Agent } else { UndoScope::Person };
+        [(self.history_scope, &mut self.history), (other, &mut self.other_history)]
+    }
+
+    /// One undo (`undo`) or redo of the history's scope: whether there was one, or why it is refused,
+    /// with nothing changed. A step of several parts goes whole or not at all.
+    pub fn history_step(&mut self, undo: bool) -> std::result::Result<bool, String> {
+        if self.bridge.live {
+            return self.live_history_step(undo);
+        }
+        match self.step_refused(undo) {
+            Some(why) => Err(why),
+            None => Ok(if undo { self.undo() } else { self.redo() }),
+        }
+    }
+
+    /// [`Session::history_step`] in a project edited live, where the steps are the KDM state's own.
+    pub(crate) fn live_history_step(&mut self, undo: bool) -> std::result::Result<bool, String> {
         self.flush_kdm();
-        let Some(mut kdm) = self.kdm() else { return false };
-        let step = if undo { kdm.undo_in(self.history_scope) } else { kdm.redo_in(self.history_scope) };
-        let Ok((outcome, _)) = step else { return false };
-        if outcome.steps() == 0 {
-            return false;
+        if let Some(why) = self.bridge.refused.take() {
+            return Err(why);
+        }
+        let scope = self.history_scope;
+        let mut owed = self.history.worth(undo);
+        let threads = self.threads();
+        let Some(mut kdm) = self.kdm() else { return Ok(false) };
+        let held = of_scope(depths(&kdm), scope);
+        let (mut taken, mut made, mut redone) = (0usize, 0u32, vec![]);
+        while owed > 0 {
+            let before = change_number(&kdm.version());
+            let outcome = match if undo { kdm.undo_in(scope) } else { kdm.redo_in(scope) } {
+                Ok((outcome, _)) => outcome,
+                Err(error) => {
+                    drop(kdm);
+                    self.put_step_back(undo, held);
+                    let (what, line) = if undo { ("undo", &self.history.undo) } else { ("redo", &self.history.redo) };
+                    let label = line.last().map_or("Edit", |(label, _)| label.as_str());
+                    return Err(format!("cannot {what} {label}: {error}"));
+                }
+            };
+            if outcome.steps() == 0 {
+                break;
+            }
+            taken = taken.saturating_add(outcome.steps());
+            if outcome.is_done() {
+                made = made.saturating_add(1);
+                redone.push((before + 1, change_number(&kdm.version())));
+            }
+            owed = owed.saturating_sub(outcome.steps());
         }
         drop(kdm);
-        let (from, to) = if undo { (&mut self.history.undo, &mut self.history.redo) } else { (&mut self.history.redo, &mut self.history.undo) };
-        if let Some((name, _)) = from.pop() {
-            to.push((name, self.project.clone()));
+        if taken == 0 {
+            return Ok(false);
+        }
+        self.histories().into_iter().for_each(|(_, history)| history.kdm.group_ended());
+        if undo {
+            self.history.kdm.took_back(taken);
+        } else {
+            for changes in redone {
+                self.history.kdm.waits(changes, false);
+            }
+        }
+        let project = self.project.clone();
+        if undo {
+            if let Some((name, state)) = self.history.undo.pop() {
+                self.history.kdm.take_undo(&state);
+                self.history.kdm.set_redo(&project, made);
+                self.history.redo.push((name, project));
+            }
+        } else if let Some((name, state)) = self.history.redo.pop() {
+            self.history.kdm.take_redo(&state);
+            self.history.kdm.set_undo(&project, made);
+            self.history.undo.push((name, project));
         }
         self.follow_kdm();
         self.align_live_history();
         self.settle_saved();
-        true
+        self.threads_since(&threads);
+        Ok(true)
     }
 
-    /// Keeps the live identities and undo histories while importing a clean file reread.
-    pub fn reconcile_reread(&mut self, project: &Project) -> Result<()> {
+    /// The KDM state refused a part of the step that an undo (`undo`) or a redo was taking. What went of
+    /// it comes back, the refused part too where the KDM state had taken it before it refused: the
+    /// project and its history are as they were, when the KDM state held `held` undo and redo steps. The
+    /// project leaves a KDM state that refuses this as well.
+    fn put_step_back(&mut self, undo: bool, held: (usize, usize)) {
+        let (scope, project) = (self.history_scope, self.project.clone());
+        let Some(mut kdm) = self.kdm() else { return };
+        // The steps that went from the one line to the other.
+        let over = |kdm: &MotionSession| {
+            let (undos, redos) = of_scope(depths(kdm), scope);
+            if undo { redos.saturating_sub(held.1) } else { undos.saturating_sub(held.0) }
+        };
+        let gone = held.0.saturating_sub(of_scope(depths(&kdm), scope).0);
+        let mut again = vec![];
+        loop {
+            let (left, before) = (over(&kdm), change_number(&kdm.version()));
+            if left == 0 {
+                break;
+            }
+            // One that fails may have been taken all the same: the lines say.
+            let _ = if undo { kdm.redo_in(scope) } else { kdm.undo_in(scope) };
+            if over(&kdm) >= left {
+                break;
+            }
+            again.push((before + 1, change_number(&kdm.version())));
+        }
+        let whole = over(&kdm) == 0 && kdm.view_loaded();
+        let same = whole && kdm_model::same_content(kdm.project(), &project);
+        if same {
+            kdm.adopt_view(&project);
+        }
+        drop(kdm);
+        if !whole {
+            self.detach_kdm();
+            return;
+        }
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
+        if undo {
+            // They are changes made anew, which wait for the server.
+            self.history.kdm.took_back(gone);
+            for changes in again {
+                self.history.kdm.waits(changes, false);
+            }
+        }
+        if !same {
+            self.follow_kdm();
+            self.settle_saved();
+        }
+        self.align_live_history();
+    }
+
+    /// The KDM state of the `.kmotion` file the project was opened from, whose comment threads are the
+    /// file's. A project opened from any other file, or from none, has none.
+    pub fn file_kdm(&self) -> Option<MutexGuard<'_, MotionSession>> {
+        self.kdm().filter(|_| self.bridge.file_base.is_some())
+    }
+
+    /// Keeps the live identities and undo histories while importing a clean file reread: its
+    /// `project`, and the comment threads of `file` ([`Session::file_kdm`] of the file read again) in
+    /// place of the ones here. One that holds what the project does changes nothing of it: every state
+    /// of the history stays one to go to.
+    pub fn reconcile_reread(&mut self, project: &Project, file: Option<&MotionSession>) -> Result<()> {
         let mut project = project.clone();
         project.next_id = project.next_id.max(self.project.next_id);
-        self.ensure_kdm().ok_or_else(no_kdm_state)?.reread(&project).map_err(kdm_error)?;
+        let was = self.project.clone();
+        let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
+        let before = kdm.version();
+        kdm.reread(&project, file).map_err(kdm_error)?;
+        if kdm.version() == before || kdm_model::same_content(kdm.project(), &was) {
+            kdm.adopt_view(&was);
+            return Ok(());
+        }
         self.follow_kdm();
-        self.history.others_changed();
+        let live = self.bridge.live;
+        self.history.others_changed((!live).then_some(&was));
         Ok(())
     }
 
@@ -525,7 +727,8 @@ impl Session {
         let project = Arc::new(kdm.project().clone());
         self.project = project.clone();
         self.bridge.synced = project.clone();
-        self.saved_project = project;
+        self.saved_project = Some(project);
+        self.comments_unsaved = false;
         self.bridge.kdm_state = Some(Mutex::new(kdm));
         self.bridge.resets = 0;
         self.bridge.live = false;
@@ -595,7 +798,7 @@ impl Session {
             kdm.replace(&Origin::system("import"), &file).map_err(kdm_error)?;
             self.project = file.clone();
             self.bridge.synced = file.clone();
-            self.saved_project = file;
+            self.saved_project = Some(file);
             self.sanitize_state();
             let first = self.project.comps().next().map(|(id, _)| *id);
             if self.state.active_comp.is_none()
@@ -630,6 +833,10 @@ impl Session {
             self.record_jump();
         }
         self.flush_kdm();
+        // No command made it that could answer it.
+        if let Some(message) = self.bridge.refused.take() {
+            self.events.push(Event::Toast { message, error: true });
+        }
     }
 
     /// Writes whatever the project changed since [`Session::synced`] as one transaction, added to
@@ -680,6 +887,11 @@ impl Session {
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(&mark);
         if pushed.is_empty() {
+            // A move of a gesture whose group ended under it (a change of an agent's) opens another.
+            let open = self.kdm().is_some_and(|kdm| kdm.group_open()) && self.bridge.grouped == Some(self.history_scope);
+            if !open {
+                self.open_or_close_kdm_group(merging);
+            }
             let after = self.project.clone();
             let steps = self.record_kdm(&origin, &after);
             if let Some(top) = self.history.undo.last().map(|e| e.1.clone()) {
@@ -715,12 +927,14 @@ impl Session {
             let after = self.project.clone();
             self.record_kdm(&history_origin(), &after);
         }
-        self.bridge.clean = true;
+        self.bridge.clean = !self.history.has_old();
     }
 
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
     /// whatever is open.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
+        self.bridge.grouped = open_new.then_some(self.history_scope);
+        self.histories().into_iter().for_each(|(_, history)| history.kdm.group_ended());
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else { return };
         if open_new {
             let _ = kdm.begin_undo_group();
@@ -732,16 +946,26 @@ impl Session {
     /// Writes `after` as one transaction on top of the KDM state, and answers the undo steps that
     /// took. Without a KDM state there is nothing to write (a host that later asks for one gets it
     /// made from the project as it is by then). A refused write leaves the project exactly as it
-    /// is and drops the KDM state ([`Session::detach_kdm`]).
+    /// is and drops the KDM state ([`Session::detach_kdm`]); edited live it is taken back
+    /// ([`Session::give_up_change`]).
     fn record_kdm(&mut self, origin: &Origin, after: &Arc<Project>) -> u32 {
         let Some(kdm) = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)) else {
             self.bridge.synced = after.clone();
             return 0;
         };
+        let (before, grouping) = (kdm.version(), kdm.group_open());
         match kdm.record(origin, after) {
             Ok(steps) => {
                 self.bridge.synced = after.clone();
+                let now = kdm.version();
+                if self.bridge.live && now != before && UndoScope::of(origin.kind).is_some() {
+                    return self.history.kdm.waits((change_number(&before) + 1, change_number(&now)), grouping);
+                }
                 steps
+            }
+            Err(error) if self.bridge.live => {
+                self.give_up_change(format!("the project can't hold this change: {error}"));
+                0
             }
             Err(_) => {
                 self.detach_kdm();
@@ -750,9 +974,24 @@ impl Session {
         }
     }
 
-    /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]). Every history
-    /// step's KDM state undo-step count goes with it: those steps were the dropped KDM state's.
-    /// Its comment threads are kept for the KDM state, or the file, made next.
+    /// The KDM state refused what the project changed since [`Bridge::synced`]. In a project edited
+    /// live it is taken back, project and history, and the command that made it is refused with
+    /// `why` ([`Session::replicated`]): others go on with the KDM state, and a project that left it
+    /// would hold what they never get.
+    fn give_up_change(&mut self, why: String) {
+        let synced = self.bridge.synced.clone();
+        self.history.not_made(&synced);
+        self.project = synced;
+        self.open_or_close_kdm_group(false);
+        self.sanitize_state();
+        self.bump();
+        self.settle_saved();
+        self.bridge.refused = Some(why);
+    }
+
+    /// The KDM state refused the project: leave it (see [`Session::kdm_resets`]). The KDM state
+    /// undo-step count of every step of both histories goes with it: those steps were the dropped
+    /// KDM state's. Its comment threads are kept for the KDM state, or the file, made next.
     fn detach_kdm(&mut self) {
         self.bridge.live = false;
         if let Some(left) = self.bridge.kdm_state.take() {
@@ -761,8 +1000,8 @@ impl Session {
         self.bridge.resets = self.bridge.resets.saturating_add(1);
         self.bridge.synced = self.project.clone();
         self.bridge.deferred = None;
-        self.bridge.clean = true;
-        self.history.kdm = KdmSteps::default();
+        self.histories().into_iter().for_each(|(_, history)| history.leave_steps());
+        self.bridge.clean = !self.history.has_old();
     }
 
     /// Undoes (or redoes) `steps` KDM state transactions and makes the result the project, in
@@ -789,7 +1028,7 @@ impl Session {
             return;
         }
         if steps == 0 {
-            if self.bridge.clean {
+            if self.bridge.clean || !self.history.is_old(&self.project) {
                 self.open_or_close_kdm_group(false);
                 let before = self.kdm().map(|kdm| kdm.version());
                 let after = self.project.clone();
@@ -850,8 +1089,8 @@ impl Session {
     }
 
     /// Why the next undo (`undo`) or redo cannot be made, when it cannot: the KDM state no longer
-    /// holds the step, and making the project what it was before (or after) it would also take
-    /// back what someone else changed since. The step stays where it is.
+    /// holds the step, or there is none, and making the project what it was before (or after) it
+    /// would also take back what someone else changed since. The step stays where it is.
     pub fn step_refused(&mut self, undo: bool) -> Option<String> {
         let line = if undo { &self.history.undo } else { &self.history.redo };
         if self.bridge.live || line.is_empty() {
@@ -859,17 +1098,18 @@ impl Session {
         }
         // A change not replicated yet is the top step's: what the KDM state holds counts it.
         self.flush_kdm();
-        let kdm = self.kdm()?;
-        let (what, line) = if undo { ("undo", &self.history.undo) } else { ("redo", &self.history.redo) };
+        let (what, done, line) = if undo { ("undo", "undone", &self.history.undo) } else { ("redo", "redone", &self.history.redo) };
         let (label, state) = line.last()?;
-        let (steps, held) = if undo {
-            (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
-        } else {
-            (self.history.kdm.redo_steps(state), kdm.kdm_state().redo_depth(self.history_scope))
-        };
-        let lost = usize::try_from(steps).is_ok_and(|steps| steps > held);
+        let lost = self.kdm().is_none_or(|kdm| {
+            let (steps, held) = if undo {
+                (self.history.kdm.undo_steps(state), kdm.kdm_state().undo_depth(self.history_scope))
+            } else {
+                (self.history.kdm.redo_steps(state), kdm.kdm_state().redo_depth(self.history_scope))
+            };
+            usize::try_from(steps).is_ok_and(|steps| steps > held)
+        });
         (lost && self.history.is_old(state)).then(|| {
-            format!("cannot {what} {label}: it is too many steps back to {what} by itself, and changes others have made since would be lost with it")
+            format!("cannot {what} {label}: it can't be {done} by itself any more, and changes others have made since would be lost with it")
         })
     }
 
@@ -951,23 +1191,30 @@ impl Session {
         }
         self.flush_kdm();
         self.open_or_close_kdm_group(false);
+        let threads = self.threads();
         let kdm = self.bridge.kdm_state.as_mut().map(|m| m.get_mut().unwrap_or_else(PoisonError::into_inner)).ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         let result = write(&mut *kdm);
         let changed = kdm.version() != before;
         let loaded = changed && (result.is_ok() || kdm.view_loaded());
         if loaded {
+            self.threads_since(&threads);
             let previous = self.project.clone();
             self.follow_kdm();
             // In another scope, or in none, it is someone else's change to this history.
+            let live = self.bridge.live;
             if !matches!(&result, Ok((Some(scope), _)) if *scope == self.history_scope) {
-                self.history.others_changed();
+                self.history.others_changed((!live).then_some(&previous));
             }
             if let Ok((Some(scope), _)) = &result {
                 let levels = self.prefs.general.undo_levels.max(1) as usize;
+                let changes = (change_number(&before) + 1, self.kdm().map_or(0, |kdm| change_number(&kdm.version())));
                 self.in_scope(Some(*scope), |session| {
                     session.history.record(label, previous.clone(), levels);
                     session.history.kdm.set_undo(&previous, 1);
+                    if live {
+                        session.history.kdm.waits(changes, false);
+                    }
                 });
             }
         } else if changed {
@@ -990,6 +1237,93 @@ impl Session {
         self.history.merge_key = None;
         self.sanitize_state();
         self.bump();
+    }
+}
+
+/// The undo and the redo steps the KDM state holds: the person's, then the agents'.
+fn depths(kdm: &MotionSession) -> [(usize, usize); 2] {
+    [UndoScope::Person, UndoScope::Agent].map(|scope| (kdm.kdm_state().undo_depth(scope), kdm.kdm_state().redo_depth(scope)))
+}
+
+fn of_scope([person, agent]: [(usize, usize); 2], scope: UndoScope) -> (usize, usize) {
+    if scope == UndoScope::Person { person } else { agent }
+}
+
+/// The number of a version's last change ([`Version::encode`]: its last eight bytes).
+fn change_number(version: &Version) -> u64 {
+    version.encode().last_chunk().map_or(0, |number| u64::from_be_bytes(*number))
+}
+
+/// The changes a live submission holds: the version they follow, and how many they are.
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct ChangeList {
+    after: After,
+    changes: Vec<serde::de::IgnoredAny>,
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default)]
+struct After {
+    seq: u64,
+}
+
+impl ChangeList {
+    /// (Bytes that are no such list are refused by the KDM state.)
+    fn read(bytes: &[u8]) -> Self {
+        serde_json::from_slice(bytes).unwrap_or_default()
+    }
+}
+
+/// A change that waits for the server: its number, whose it is ([`Origin::encode`]), and the objects and
+/// fields it writes.
+#[derive(serde::Deserialize)]
+struct Waiting {
+    seq: u64,
+    origin: serde_json::Value,
+    ops: Vec<Write>,
+}
+
+#[derive(Default, PartialEq, Eq, Hash, serde::Deserialize)]
+#[serde(default)]
+struct Write {
+    id: String,
+    field: String,
+}
+
+impl Waiting {
+    /// The changes of `kdm` that wait, in order.
+    fn read(kdm: &MotionSession) -> Vec<Self> {
+        #[derive(serde::Deserialize)]
+        struct List {
+            changes: Vec<Waiting>,
+        }
+        let list = kdm.kdm_state().export_live().ok().and_then(|bytes| serde_json::from_slice::<List>(&bytes).ok());
+        list.map(|list| list.changes).unwrap_or_default()
+    }
+
+    fn scope(&self) -> Option<UndoScope> {
+        Origin::decode(&self.origin.to_string()).and_then(|origin| UndoScope::of(origin.kind))
+    }
+
+    /// The number each change of `scope` had among those that `waited`, and the one it has among those
+    /// `left`, which are in the same order: none where it is not one of them.
+    fn carried(waited: &[Self], left: &[Self], scope: UndoScope) -> Vec<(u64, Option<u64>)> {
+        let of = |change: &&Self| change.scope() == Some(scope);
+        let (waited, left): (Vec<_>, Vec<_>) = (waited.iter().filter(of).collect(), left.iter().filter(of).collect());
+        let mut next = 0;
+        let carried = waited.iter().enumerate().map(|(n, change)| {
+            let there = left.get(next).filter(|there| waited.len() - n == left.len() - next || there.is_left_of(change));
+            next += usize::from(there.is_some());
+            (change.seq, there.map(|there| there.seq))
+        });
+        carried.collect()
+    }
+
+    /// Whether this may be what is left of `change`: the same caller's, on something it wrote.
+    fn is_left_of(&self, change: &Self) -> bool {
+        let wrote: std::collections::HashSet<&Write> = change.ops.iter().collect();
+        self.origin == change.origin && self.ops.iter().any(|write| wrote.contains(write))
     }
 }
 

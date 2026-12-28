@@ -15,21 +15,21 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
     if !named("nodeOrder") && !named("layerOrder") {
         return Ok(Vec::new());
     }
-    let Some(kdm_state) = session.kdm() else { return Ok(Vec::new()) };
+    let kdm = session.kdm();
     let mut answer = Vec::new();
     let mut budget = LIMIT;
     for item in session.project.items.values() {
-        let Some(comp) = item.as_comp() else { continue };
+        let comp = item.as_comp();
         if named("layerOrder") && wanted(ids, item.id.0) {
-            budget = budget.checked_sub(comp.layers.len().saturating_add(1)).ok_or("too many layer identities to retain; split the project")?;
-            answer.push(DerivedValues {
-                id: json!(item.id.0),
-                values: serde_json::Map::from_iter([(
-                    "layerOrder".to_owned(),
-                    json!(comp.layers.iter().map(|layer| layer.id.0).collect::<Vec<_>>()),
-                )]),
-            });
+            let order = if let Some(comp) = comp {
+                budget = budget.checked_sub(comp.layers.len().saturating_add(1)).ok_or("too many layer identities to retain; split the project")?;
+                json!(comp.layers.iter().map(|layer| layer.id.0).collect::<Vec<_>>())
+            } else {
+                Value::Null
+            };
+            answer.push(DerivedValues { id: json!(item.id.0), values: serde_json::Map::from_iter([("layerOrder".to_owned(), order)]) });
         }
+        let Some(comp) = comp else { continue };
         if !named("nodeOrder") {
             continue;
         }
@@ -37,14 +37,18 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
             if !wanted(ids, layer.id.0) {
                 continue;
             }
-            let Some(objects) = kdm_state.ids().layers.get(&kdm_model::LayerKey { id: layer.id, nth: 0 }) else { continue };
+            let key = kdm_model::LayerKey { id: layer.id, nth: 0 };
+            let Some((state, objects)) = kdm.as_ref().and_then(|kdm| kdm.ids().layers.get(&key).map(|objects| (kdm.kdm_state(), objects))) else {
+                answer.push(DerivedValues { id: json!(layer.id.0), values: serde_json::Map::from_iter([("nodeOrder".to_owned(), Value::Null)]) });
+                continue;
+            };
             budget = budget.checked_sub(objects.nodes.len().saturating_add(1)).ok_or("too many property identities to retain; split the project")?;
             let mut orders = serde_json::Map::new();
             for (node, object) in &objects.nodes {
                 if node.nth != 0 {
                     return Err("property insertion requires unique property UIDs".to_owned());
                 }
-                let children = kdm_state.kdm_state().list(object, "children").map_err(|error| error.to_string())?;
+                let children = state.list(object, "children").map_err(|error| error.to_string())?;
                 if children.is_empty() {
                     continue;
                 }
@@ -52,7 +56,8 @@ pub(crate) fn derived(session: &Session, ids: &[Value], names: &[String]) -> Res
                 let children: Vec<_> = children.iter().map(|id| json!(id.as_str())).collect();
                 orders.insert(node.uid.to_string(), crate::raw_keys::pack(&children).ok_or("property identities cannot be retained")?);
             }
-            answer.push(DerivedValues { id: json!(layer.id.0), values: serde_json::Map::from_iter([("nodeOrder".to_owned(), json!(orders))]) });
+            answer
+                .push(DerivedValues { id: json!(layer.id.0), values: serde_json::Map::from_iter([("nodeOrder".to_owned(), Value::Object(orders))]) });
         }
     }
     Ok(answer)

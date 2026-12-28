@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-saved-empty-project
+feature: motion.edit.history
+intent: >-
+  A project saved without a single item and edited live has nothing unsaved once the edit is undone, as any
+  saved project; it stayed unsaved, for an empty project stood for one that no file holds. A new project that no
+  file holds yet is unsaved whatever is undone, until it is saved.
+layer: gate
+source:
+  kind: probe
+  from: undoing to a saved project without items
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: live_editing, filter: an_edit_undone_to_a_saved_empty_project_leaves_nothing_unsaved }
+  - cargo-test: { package: kition-motion-engine, filter: a_session_restored_with_unsaved_changes_stays_modified }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

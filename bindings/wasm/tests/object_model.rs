@@ -66,6 +66,45 @@ fn describe_names_the_root_items_list() {
 }
 
 #[test]
+fn every_item_and_layer_answers_its_declared_values_once() {
+    let mut doc = MotionDocument::open("basic.kmotion", BASIC).unwrap();
+    // The file has a composition, a folder and two solids. Add footage as well.
+    let footage = doc.execute("file.importPlaceholder", json!({ "name": "Clip" })).unwrap()["id"].clone();
+    let model = doc.model_describe().unwrap();
+    let inventory = doc.model_batch(&json!({ "ops": [], "objects": true })).unwrap();
+    let rows = doc.as_agent(|doc| doc.derived(&[], &[])).unwrap();
+    let mut count = 0;
+    for object in inventory["objects"].as_array().unwrap() {
+        let ty = object["type"].as_str().unwrap();
+        let Some(declared) = model["types"][ty]["derived"].as_object() else { continue };
+        let names: Vec<_> = declared.iter().filter(|(_, fact)| fact["onDemand"] != true).map(|(name, _)| name).collect();
+        if names.is_empty() {
+            continue;
+        }
+        count += 1;
+        let id = &object["id"];
+        let row = rows.iter().find(|row| row.id == *id).unwrap_or_else(|| panic!("missing values for {id}"));
+        assert_eq!(row.values.len(), names.len(), "{id}");
+        for name in names {
+            assert!(row.values.contains_key(name), "{id} lacks {name}");
+        }
+        if id.as_str().unwrap().starts_with("item:") {
+            assert!(row.values.values().all(Value::is_null), "{row:?}");
+        } else if ty == "Item" {
+            assert_eq!(row.values["layerMembers"].as_array().unwrap().len(), 2);
+        } else if ty == "Layer" {
+            assert!(row.values["effectNodes"].is_array());
+            assert!(row.values["styleLayout"].is_object());
+            assert!(row.values["resizeInputs"].is_object());
+        }
+    }
+    assert_eq!(rows.len(), count);
+
+    let filtered = doc.derived(std::slice::from_ref(&footage), &["markerList".into(), "styleLayout".into()]).unwrap();
+    assert_eq!(json!(filtered), json!([{ "id": footage, "values": { "markerList": null } }]));
+}
+
+#[test]
 fn follow_from_the_root_reaches_a_comp_a_layer_and_its_name() {
     let mut doc = MotionDocument::open("basic.kmotion", BASIC).unwrap();
     let mut exchange = Exchange::new();

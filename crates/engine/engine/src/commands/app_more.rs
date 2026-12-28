@@ -87,15 +87,14 @@ fn several(s: &mut Session, undo: bool, n: u64) -> Result<Vec<String>> {
     }
     let mut taken = vec![];
     while (taken.len() as u64) < n {
-        if !taken.is_empty()
-            && let Some(why) = s.step_refused(undo)
-        {
-            s.events.push(Event::Toast { message: why, error: true });
-            break;
-        }
-        match super::edit::step(s, undo, "edit.history")? {
-            Some(label) => taken.push(label),
-            None => break,
+        match super::edit::step(s, undo, "edit.history") {
+            Ok(Some(label)) => taken.push(label),
+            Ok(None) => break,
+            Err(EngineError::BadParams { msg: message, .. }) if !taken.is_empty() => {
+                s.events.push(Event::Toast { message, error: true });
+                break;
+            }
+            Err(error) => return Err(error),
         }
     }
     Ok(taken)

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-deleted-source-moved-children
+feature: motion.layer.basics
+intent: >-
+  Deleting a project item whose layer is the parent of others keeps those in place, in every composition, as
+  deleting the layer does, and is refused before anything goes where they have no place. A layer that gets a
+  parent, leaves it or loses it in a composition that is not the open one is placed by that composition's own
+  current time. An agent's deletion holds the layers it moves and those above their parent.
+layer: gate
+source:
+  kind: probe
+  from: deleting the footage of a parent layer, and parenting in a composition that is not open
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: deleting_the_item_of_a_parent_keeps_its_children_in_place }
+  - cargo-test: { package: kition-motion-engine, filter: another_parent_is_measured_at_the_time_of_its_own_composition }
+  - cargo-test: { package: kition-motion-kit, test: closed_premises_reads, filter: project_delete_parent_holds_transforms }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
