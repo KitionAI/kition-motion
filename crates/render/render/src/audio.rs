@@ -7,9 +7,9 @@
 //! Callers mix in blocks (one video frame, or an audio device buffer), and [`Mixdown`] keeps what the
 //! effects hold from one block to the next. To begin in the middle, a layer's effects are given its sound
 //! before that ([`preroll`](kition_motion_effects::audio_fx::preroll)), so that they are where they would
-//! be had they run from the layer's in point. Settings, expressions and levels that move are read every
-//! 1/375 s, always at the same samples, and go straight from one reading to the next: how long the blocks
-//! are, and where the first one starts, is not heard.
+//! be had they run from the layer's in point. Settings, expressions and levels that move are normally
+//! read every 1/375 s, always at the same samples. A nested composition can need the actual source
+//! time at each sample near a boundary or a Time Remap key. Block sizes do not affect the result.
 //!
 //! The sound of a layer follows its picture: a stretched one is as much slower and deeper, a reversed one
 //! runs backwards, and Time Remap plays what is seen ([`speed`]). A layer makes no sound before its in
@@ -204,11 +204,8 @@ impl MixEnv<'_> {
         mix.next = Some(s0 + frames as i64);
         // One that is only seen silences the others too.
         let any_solo = comp.layers.iter().any(|l| l.switches.solo && (l.source.is_av() || audible(self.project, l)));
-        // Trimmed to its work area, a comp keeps the layers it leaves out before its start or after
-        // its end. Nested in a longer one they are not heard there, as they are not seen.
-        let left_out = |l: &Layer| self.depth > 0 && (l.out_point <= Tick::ZERO || l.in_point >= comp.duration);
         for l in &comp.layers {
-            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 || left_out(l) {
+            if !audible(self.project, l) || (any_solo && !l.switches.solo) || !l.stretch.is_finite() || l.stretch == 0.0 {
                 continue;
             }
             // Sample range of the block that falls inside the layer's [in, out).
@@ -428,14 +425,22 @@ impl MixEnv<'_> {
             },
             LayerSource::Comp { item } => {
                 let Some(inside) = self.inside(*item) else { return out };
+                // A shorter comp keeps its layers. Read only the part of each block inside it, even
+                // where a layer straddles its start or end. Keep the rest silent at its original offsets.
                 let inner = &mut source.inner;
+                let end = units_ceil(inside.comp.duration, rate);
                 let mut read = |at: i64, n: usize| {
                     let mut sub = vec![0.0f32; n * 2];
-                    inside.mix_into(inner, at, &mut sub);
+                    let (first, last) = (at.max(0), (at + n as i64).min(end));
+                    if first < last {
+                        inside.mix_into(inner, first, &mut sub[(first - at) as usize * 2..(last - at) as usize * 2]);
+                    }
                     sub
                 };
                 if as_it_lies && !reversed {
-                    read(start.to_units_floor(i64::from(rate)), count)
+                    // Round the end after adding the offset: either can fall between samples.
+                    let until = units_ceil(l.start_time + inside.comp.duration, rate);
+                    read(start.to_units_floor(i64::from(rate)), (until - from).clamp(0, count as i64) as usize)
                 } else {
                     self.at_speed(l, &mut source.read, &mut read, in_i..out_i, from, count)
                 }
@@ -463,8 +468,41 @@ impl MixEnv<'_> {
         n: usize,
     ) -> Vec<f32> {
         let place = |sample: i64| speed::place(self.ctx(sample_tick(sample, self.rate)).source_time(l), self.rate);
+        let source_end = match l.source {
+            LayerSource::Comp { item } => self.project.comp(item).map(|comp| speed::place(comp.duration, self.rate)),
+            _ => None,
+        };
+        // A protected region can change speed in the middle of a control interval. Check
+        // actual sample times on crossing intervals, including a turn back between readings.
+        let remap = l.props.get("timeRemap");
+        let expression = self.expr.is_some() && remap.is_some_and(Property::has_expression);
+        let exact = |first: i64, last: i64, a: f64, b: f64| {
+            let Some(end) = source_end else { return false };
+            let crosses = |edge: f64| a.min(b) <= edge && a.max(b) >= edge;
+            if !expression && (crosses(0.0) || crosses(end)) {
+                return true;
+            }
+            let Some(prop) = remap else { return false };
+            let time = |sample| l.layer_time(sample_tick(sample, self.rate));
+            let (t, u) = (time(first), time(last));
+            let i = prop.keys.partition_point(|key| key.time < t.min(u));
+            let Some(next) = prop.keys.get(i) else { return false };
+            // A remap key can turn or jump between the two readings even when
+            // an expression uses its value. Evaluate the expression at each
+            // sample in that interval only. A long hold can sit on either edge.
+            if next.time <= t.max(u) {
+                return true;
+            }
+            if expression {
+                return false;
+            }
+            // A linear segment cannot turn without a key. A Bezier curve can.
+            use kition_motion_keyframe::Interp;
+            i > 0 && (next.in_interp == Interp::Bezier || prop.keys.get(i - 1).is_some_and(|key| key.out_interp == Interp::Bezier))
+        };
         let mut out = Vec::with_capacity(n * 2);
-        speed::play(held, read, &speed::Way { place: &place, span, step: self.step() }, self.pieces(from, n), &mut out);
+        let way = speed::Way { place: &place, span, step: self.step(), source_end, exact: &exact };
+        speed::play(held, read, &way, self.pieces(from, n), &mut out);
         out
     }
 }

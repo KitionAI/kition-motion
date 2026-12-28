@@ -12,6 +12,11 @@
   Moving an effect while you type keeps the draft and text selection with it, even if the
   destination group was closed. Enter saves the draft and Escape restores the latest expression.
 
+- A nested composition is silent before its start and from its new end after shortening it, even with
+  Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
+  A brief turn back inside the composition stays audible even when two Time Remap readings coincide.
+  An expression that keeps the keyed value now preserves both turns and jumps across the boundary.
+
 ## 0.2.2026122801
 
 - The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
