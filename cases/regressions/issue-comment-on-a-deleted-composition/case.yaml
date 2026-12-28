@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-comment-on-a-deleted-composition
+feature: motion.review.comments
+intent: >-
+  A comment sent after its composition was deleted is refused. It went to another composition that has the
+  deleted one's id as its name.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_comment_on_a_deleted_composition_goes_to_no_other }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

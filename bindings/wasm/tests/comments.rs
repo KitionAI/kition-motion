@@ -442,3 +442,19 @@ fn a_composition_name_that_is_anothers_id_is_refused_with_both_ids() {
     assert_eq!(threads(&mut doc).len(), 3);
     assert!(threads(&mut doc).iter().all(|thread| thread["comp"] == comp));
 }
+
+/// A comment sent after its composition was deleted went to another one named like the deleted one's id.
+#[test]
+fn a_comment_on_a_deleted_composition_goes_to_no_other() {
+    let (mut doc, _, _) = project();
+    let mut made = |name: &str| run(&mut doc, "comp.new", json!({ "name": name, "width": 48, "height": 48 }))["comp"].as_u64().unwrap();
+    let (gone, other) = (made("Gone"), made("Other"));
+    run(&mut doc, "project.rename", json!({ "id": other, "name": format!("comp:{gone}") }));
+    run(&mut doc, "project.delete", json!({ "ids": [gone] }));
+    for page in [json!(format!("comp:{gone}")), json!(gone)] {
+        let anchor = json!({ "page": page, "point": { "x": 1, "y": 2 }, "time": 0 });
+        let why = doc.execute("comment.add", json!({ "anchor": anchor, "body": "Here" })).unwrap_err();
+        assert!(why.contains("no composition"), "{why}");
+    }
+    assert!(threads(&mut doc).is_empty());
+}

@@ -136,9 +136,9 @@ fn comp_of(model: &MotionModel, page: &Value) -> Result<ItemId> {
     {
         return Ok(*cid);
     }
-    let number = page.as_str().and_then(|text| text.strip_prefix("comp:")?.parse().ok()).or(page.as_u64());
-    if let Some(cid) = number.map(ItemId).filter(|cid| model.project.comp(*cid).is_some()) {
-        return Ok(cid);
+    // A number is always the id, also once its composition is gone: a name like it is another's.
+    if let Some(cid) = page.as_str().and_then(|text| text.strip_prefix("comp:")?.parse().ok()).or(page.as_u64()).map(ItemId) {
+        return model.project.comp(cid).map(|_| cid).ok_or_else(|| not_found(format!("no composition {page}")));
     }
     let named = |cid: &ItemId| {
         let name = model.project.items.get(cid).map(|item| item.name.as_str());
