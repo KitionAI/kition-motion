@@ -69,7 +69,6 @@ const KEY_SELECTION: &[&str] = &[
     "keyframe.selectFollowing",
     "keyframe.selectLabelGroup",
     "keyframe.selectPrevious",
-    "keyframe.set",
     "keyframe.setLabel",
     "keyframe.smooth",
     "keyframe.timeReverse",
