@@ -2475,22 +2475,28 @@ fn roving_key_call_restores_the_key_that_left_the_selected_time() {
 /// A later step of the call can put the key back by its time: it stays selected where it is then.
 #[test]
 fn roving_key_call_keeps_a_key_that_was_moved_back() {
-    let (mut s, layer) = setup();
-    let path = "transform/position";
-    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0]))]);
-    select_prop_keys(&mut s, layer, path);
-    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
-    let second = kition_media_time::Tick::from_seconds_f64(1.).0;
-    s.execute("keyframe.select", json!({"keys":[{"layer":layer,"path":path,"time":second}]})).unwrap();
-    let saved = s.call_state();
-    let steps = json!({"steps":[
-        {"command":"keyframe.set","params":{"layer":layer,"path":path,"time":second,"value":[10,0],"newTime":second/2*3}},
-        {"command":"keyframe.transform","params":{"keys":[{"layer":layer,"path":path,"time":second/2}],"timeOffset":second/2,"valueOffset":10,"dim":0}}
-    ]});
-    s.execute_as("engine.batch", steps, &crate::Origin::agent("test")).unwrap();
-    s.restore_call_state(&saved);
-    let info = s.execute("keyframe.info", json!({})).unwrap();
-    assert_eq!((info[0]["time"].as_i64(), info[0]["value"][0].as_f64()), (Some(second), Some(20.)));
+    for more in [false, true] {
+        let (mut s, layer) = setup();
+        let path = "transform/position";
+        animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0]))]);
+        select_prop_keys(&mut s, layer, path);
+        s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+        let second = kition_media_time::Tick::from_seconds_f64(1.).0;
+        s.execute("keyframe.select", json!({"keys":[{"layer":layer,"path":path,"time":second}]})).unwrap();
+        let saved = s.call_state();
+        let mut steps = vec![
+            json!({"command":"keyframe.set","params":{"layer":layer,"path":path,"time":second,"value":[10,0],"newTime":second/2*3}}),
+            json!({"command":"keyframe.transform","params":{"keys":[{"layer":layer,"path":path,"time":second/2}],"timeOffset":second/2,"valueOffset":10,"dim":0}}),
+        ];
+        if more {
+            // Another key where it was in between is not the selected one.
+            steps.push(json!({"command":"prop.addKey","params":{"layer":layer,"path":path,"time":second/2,"value":[10,0]}}));
+        }
+        s.execute_as("engine.batch", json!({"steps":steps}), &crate::Origin::agent("test")).unwrap();
+        s.restore_call_state(&saved);
+        let info = s.execute("keyframe.info", json!({})).unwrap();
+        assert_eq!((info[0]["time"].as_i64(), info[0]["value"][0].as_f64()), (Some(second), Some(20.)));
+    }
 }
 
 #[test]

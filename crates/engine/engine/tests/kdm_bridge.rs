@@ -845,12 +845,25 @@ fn key_drag_keeps_the_preview_across_other_calls_but_not_across_a_batch() {
     assert!(holds(&s));
 }
 
+/// So does a drag in a batch that moved nothing: what it was short of a frame does not count later.
+#[test]
+fn key_drag_keeps_the_preview_across_other_calls_but_not_across_an_idle_batch() {
+    let mut s = new_session();
+    let (green, frame) = three_keys(&mut s, 1, 4);
+    s.execute("keyframe.select", json!({"keys":[{"layer":green,"path":"transform/opacity","time":0}]})).unwrap();
+    let drag = json!({"delta":frame*2/5,"merge":"drag"});
+    s.execute("engine.batch", json!({"steps":[{"command":"keyframe.move","params":drag.clone()}]})).unwrap();
+    s.execute("keyframe.move", drag).unwrap();
+    assert_eq!(key_frames(&s, green), [(0, 0.), (1, 0.5), (4, 1.)]);
+    assert!(holds(&s));
+}
+
 /// An extension shares the person's history. A drag of its own does not take the person's next one the
 /// keys it passes over, nor the other way round; under one name they are still two drags.
 #[test]
 fn key_drag_keeps_the_preview_across_other_calls_whoever_dragged_first() {
     let person = kition_motion_engine::kdm_bridge::local_person();
-    let host = Origin::system("sync");
+    let host = Origin::new(kdm_model::kition_kit::kdm::OriginKind::Extension, "extension:test");
     for (first, then) in [(&host, &person), (&person, &host)] {
         for name in ["other", "drag"] {
             let mut s = new_session();

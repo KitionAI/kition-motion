@@ -80,6 +80,12 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                 *time = *next;
             }
         }
+        // A key that is no longer where they lead was moved by its time: the first time stands for it.
+        let project = s.project.clone();
+        retimed.retain(|(comp, key), time| {
+            let prop = project.comp(*comp).and_then(|c| c.layer(key.layer)).and_then(|l| l.props.find(key.prop));
+            prop.is_some_and(|p| kition_motion_keyframe::key_at(&p.keys, *time).is_some())
+        });
         for (key, time) in s.state.retimed_keys.drain() {
             retimed.entry(key).or_insert(time);
         }
@@ -111,7 +117,10 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
 /// Fold the undo steps recorded since the project was `snap` into one step called `label`.
 fn fold(s: &mut Session, snap: &Arc<kition_motion_project::Project>, label: &str) {
     let h = &mut s.history;
-    let Some(start) = h.undo.iter().rposition(|(_, p)| Arc::ptr_eq(p, snap)) else { return };
+    let Some(start) = h.undo.iter().rposition(|(_, p)| Arc::ptr_eq(p, snap)) else {
+        s.end_idle_drag();
+        return;
+    };
     let first = h.undo[start].1.clone();
     h.undo.truncate(start);
     h.undo.push((label.to_string(), first));

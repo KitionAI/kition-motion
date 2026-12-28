@@ -1016,6 +1016,14 @@ impl Session {
         Ok(r)
     }
 
+    /// Ends the caller's keyframe drag, unless it is part of the merged step that is still open: a batch
+    /// without a step of its own leaves none behind.
+    pub fn end_idle_drag(&mut self) {
+        let (origin, open) = (self.origin(), self.history.merge_key.take());
+        self.history.key_moves.retain(|g| g.origin != origin || Some(&g.merge) == open.as_ref());
+        self.history.merge_key = open;
+    }
+
     /// Ends the caller's merged step and keyframe drag: its next edit is a step of its own.
     pub fn end_merge(&mut self) {
         let origin = self.origin();

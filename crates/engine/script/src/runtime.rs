@@ -270,6 +270,7 @@ pub(crate) fn collapse(s: &mut Session, name: &str, snap: &Arc<Project>) {
     let h = &mut s.history;
     let Some(start) = h.undo.iter().rposition(|(_, p)| Arc::ptr_eq(p, snap)) else {
         // Nothing was recorded (or history was reset by New / Open Project).
+        s.end_idle_drag();
         return;
     };
     let first = h.undo[start].1.clone();

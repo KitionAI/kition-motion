@@ -12,7 +12,8 @@ const FOLDER: &str = "(Footage)";
 /// The files read so far and where each goes, by its path in the collected project.
 #[derive(Default)]
 pub(crate) struct Collected {
-    /// The folder the project is collected into.
+    /// The folder of the project, and the one in it that the project is collected into.
+    home: String,
     into: String,
     /// The names given out in [`FOLDER`], in lower case (file systems differ in case).
     taken: HashSet<String>,
@@ -31,8 +32,20 @@ pub(crate) struct Collected {
 }
 
 impl Collected {
-    pub fn new(into: &str) -> Self {
-        Self { into: into.to_owned(), ..Self::default() }
+    pub fn new(project: &str, into: &str) -> Self {
+        let home = project.rsplit_once('/').map_or("", |(home, _)| home);
+        Self { home: home.trim_start_matches('/').to_lowercase(), into: into.to_owned(), ..Self::default() }
+    }
+
+    /// The names `path` may have beside the project, in lower case: also when it leaves the project's
+    /// folder and comes back.
+    fn names(&self, path: &str) -> Vec<String> {
+        let mut names = kition_motion_engine::assets::collection_names(path);
+        if !names.is_empty() && !self.home.is_empty() {
+            let whole = kition_motion_engine::assets::collection_names(&format!("{}/{path}", self.home));
+            names.extend(whole.iter().filter_map(|name| name.strip_prefix(&self.home)?.strip_prefix('/')).map(str::to_owned));
+        }
+        names
     }
 
     /// Keeps the name of `path`, a file of the project, from the copies when it lies in the folder
@@ -41,7 +54,7 @@ impl Collected {
     pub fn keep(&mut self, services: &dyn Services, path: &str) {
         let named = |path: &str| Some(path.strip_prefix("(footage)/")?.split('/').next()?.to_owned());
         let into = self.into.to_lowercase();
-        for relative in kition_motion_engine::assets::collection_names(path) {
+        for relative in self.names(path) {
             let there = relative.strip_prefix(&into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
             let missing = || named(&relative).filter(|_| self.bytes(services, path).is_none());
             if let Some(name) = there.or_else(missing) {
