@@ -76,7 +76,7 @@ impl Report {
 pub(crate) struct Job {
     pub(crate) id: u64,
     pub(crate) render: Option<Export>,
-    pub(crate) files: Vec<String>,
+    pub(crate) files: HashMap<String, Arc<[u8]>>,
     pub(crate) mime: Option<&'static str>,
     pub(crate) facts: Map<String, Value>,
 }
@@ -89,24 +89,18 @@ impl Job {
 
     /// A job rendering `export` (`mime`: the format's, or none for a Render Queue job).
     pub(crate) fn rendering(export: Export, mime: Option<&'static str>) -> Job {
-        Job { id: Job::next_id(), render: Some(export), files: Vec::new(), mime, facts: Map::new() }
+        Job { id: Job::next_id(), render: Some(export), files: HashMap::new(), mime, facts: Map::new() }
     }
 
-    /// A job whose files the engine wrote at once (already in memory under `files`).
-    pub(crate) fn written(files: Vec<String>, mime: &'static str, facts: Map<String, Value>) -> Job {
-        Job { id: Job::next_id(), render: None, files, mime: Some(mime), facts }
-    }
-}
-
-/// The names of the files an export has written to memory so far, its render log's too.
-#[derive(Clone, Default)]
-pub(crate) struct Files(Arc<Mutex<Vec<String>>>);
-
-impl Files {
-    pub(crate) fn add(&self, name: &str) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(name.to_owned());
+    /// A single picture or animation written immediately and handed over on the first step.
+    pub(crate) fn written(name: String, bytes: Vec<u8>, mime: &'static str, facts: Map<String, Value>) -> Job {
+        Job { id: Job::next_id(), render: None, files: HashMap::from([(name, Arc::from(bytes))]), mime: Some(mime), facts }
     }
 }
+
+/// A render owns its frames and log until it succeeds. Stopping it drops just these writes,
+/// even if the host has yet to take an earlier export of the same name.
+pub(crate) type Files = Arc<Mutex<HashMap<String, Arc<[u8]>>>>;
 
 /// A movie being rendered for the Export dialog, a batch of frames at a time.
 pub(crate) struct Export {
@@ -123,9 +117,13 @@ impl Export {
         Export { stepper, path: path.to_owned(), footage, files, finished: false }
     }
 
-    /// What it has written so far, as it was named.
-    pub(crate) fn files(&self) -> Vec<String> {
-        self.files.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    pub(crate) fn take_files(&self) -> HashMap<String, Arc<[u8]>> {
+        std::mem::take(&mut *self.files.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn file_count(&self) -> usize {
+        self.files.lock().unwrap_or_else(PoisonError::into_inner).len()
     }
 
     pub(crate) fn footage(&self) -> &HashSet<String> {
@@ -171,11 +169,6 @@ impl Export {
         while !self.finished {
             self.finished = self.stepper.step(Duration::MAX);
         }
-    }
-
-    /// Where the movie was (or would have been) written.
-    pub(crate) fn path(&self) -> &str {
-        &self.path
     }
 }
 

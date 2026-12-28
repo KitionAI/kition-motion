@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-queue-output-ownership
+feature: motion.editor.render-queue
+intent: >-
+  Each render hands over its own frames even when an earlier still, another folder
+  or the project's generated footage shares a frame name. Stopping and retrying
+  a sequence leaves the footage and earlier completed outputs intact. A saved
+  animation preset can still be taken by the host. A frame from Save Frame As
+  or Collect Files and a render at the same path leave one download, the last
+  completed write, with or without a leading slash.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: bindings/wasm/src/editor_reads.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, filter: "editor_reads::tests::" }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

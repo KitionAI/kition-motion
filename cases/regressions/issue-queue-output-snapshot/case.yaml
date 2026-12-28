@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-queue-output-snapshot
+feature: motion.editor.render-queue
+intent: >-
+  A job edited just before Render writes to its saved file name and folder even when
+  the panel still shows the previous destination. The project copy determines both
+  the GIF path and the names and folder of the PNG sequence. A saved output pattern
+  expands once, with slashes in a composition name kept out of the folder path and
+  dollar signs, a literal number sign and token-like text kept in the file name.
+  A sequence with a one-digit frame token sends 9 before 10 and 11 and shows 9 first.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/tests/renderSnapshot.mjs, license: Apache-2.0 }
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderSnapshot.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/renderSnapshot.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

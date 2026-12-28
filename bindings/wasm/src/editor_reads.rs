@@ -2,7 +2,11 @@
 //! beyond the commands: a copy of the project for the render queue to render from (so edits made
 //! while it renders never reach a job), the colour under the pointer, and a layer's waveform.
 
+use std::sync::Arc;
+
 use kition_media_time::Tick;
+use kition_motion_engine::Session;
+use kition_motion_project::Project;
 use kition_motion_project::render_queue::{PostRenderAction, RenderStatus};
 use serde_json::{Value, json};
 
@@ -14,6 +18,12 @@ pub const MAX_WAVEFORM_BUCKETS: u32 = 4096;
 pub const MAX_WAVEFORM_SPAN: Tick = Tick(600 * kition_media_time::TICKS_PER_SECOND);
 /// The rate a waveform is read at: enough for its peaks, cheap to mix.
 const WAVEFORM_RATE: u32 = 2000;
+
+/// The project path supplies `[projectName]` in output patterns, even after a Save As.
+pub(super) struct QueueSnapshot {
+    pub(super) project: Arc<Project>,
+    path: Option<String>,
+}
 
 impl MotionDocument {
     /// What the canvas tools name the layers they make, in the editor's language: JSON
@@ -43,15 +53,35 @@ impl MotionDocument {
         (1..=10_000).map(|n| format!("{base} {n}")).find(|name| !taken.contains(name.as_str()))
     }
 
-    /// The Render Queue panel's Render: keeps a copy of the project as it is now, which every job
-    /// of this run renders from (an edit made while the queue renders reaches no job; the next
-    /// Render takes a new copy). Answers the ids of the items whose Render box is on, in queue
-    /// order.
+    /// All jobs in a run render from the copy taken when Render was pressed.
+    fn snapshot_queue(&mut self) -> &Session {
+        self.render_snapshot = Some(QueueSnapshot { project: self.session.project.clone(), path: self.session.path.clone() });
+        &self.session
+    }
+
+    /// Takes a copy and answers the enabled job IDs in queue order.
     pub fn render_snapshot(&mut self) -> Value {
-        let project = self.session.project.clone();
+        let project = &self.snapshot_queue().project;
         let ids: Vec<u64> = project.render_queue.iter().filter(|item| item.render).map(|item| item.id).collect();
-        self.render_snapshot = Some(project);
         json!(ids)
+    }
+
+    /// The panel's last renderQueue.list reply can predate a change to the output module.
+    /// Take the output pattern, composition name and progress total from the same copy as the frames.
+    pub fn render_snapshot_items(&mut self) -> Value {
+        let session = self.snapshot_queue();
+        let project = &session.project;
+        let items = project.render_queue.iter().filter(|item| item.render).map(|item| {
+            let frames = project.comp(item.comp).map(|comp| item.settings.frame_count(comp)).unwrap_or(0);
+            json!({
+                "id": item.id,
+                "compName": project.item(item.comp).map(|comp| &comp.name),
+                "outputPath": session.resolve_output(item),
+                "frames": frames,
+                "output": { "format": item.output.format, "output": item.output.output },
+            })
+        });
+        Value::Array(items.collect())
     }
 
     /// Drops the copy [`MotionDocument::render_snapshot`] kept; whether there was one.
@@ -62,7 +92,8 @@ impl MotionDocument {
     /// A render of render queue item `item` as it was when the queue's Render was pressed, written
     /// to `path` in memory (the editor names the file and the host saves it). Each job uses the output module from the snapshot.
     pub(crate) fn new_queue_export(&self, item: u64, path: &str) -> Result<movie::Export, String> {
-        let project = self.render_snapshot.clone().ok_or("the render queue is not rendering: press Render first")?;
+        let snapshot = self.render_snapshot.as_ref().ok_or("the render queue is not rendering: press Render first")?;
+        let project = &snapshot.project;
         let mut job = project
             .render_queue
             .iter()
@@ -77,9 +108,10 @@ impl MotionDocument {
         job.output.output = path.to_owned();
         job.extra_outputs.clear();
         job.post_render = PostRenderAction::None;
-        let mut copy = (*project).clone();
+        let mut copy = project.as_ref().clone();
         copy.render_queue = vec![job];
         let (mut scratch, files) = self.export_session(copy);
+        scratch.path.clone_from(&snapshot.path);
         Ok(movie::Export::new(scratch.render_stepped()?, path, crate::footage_files(&scratch.project), files))
     }
 
@@ -151,7 +183,7 @@ impl MotionDocument {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use kition_kit::KitDocument;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use crate::MotionDocument;
 
@@ -255,6 +287,333 @@ mod tests {
     }
 
     #[test]
+    fn render_destinations_follow_the_enabled_jobs_in_the_copy() {
+        let mut doc = doc();
+        for (format, output) in [("gif", "first/[compName].[fileExtension]"), ("gif", "disabled.gif"), ("pngSequence", "stills/frame_[#####].png")] {
+            doc.execute("renderQueue.add", json!({ "format": format, "output": output })).unwrap();
+        }
+        let ids = doc.render_snapshot();
+        doc.execute("renderQueue.setRender", json!({ "id": ids[1], "render": false })).unwrap();
+        let listed = doc.execute("renderQueue.list", json!({})).unwrap();
+        let saved = doc.render_snapshot_items();
+        assert_eq!(saved.as_array().unwrap().len(), 2);
+        for (position, index) in [(0, 0), (1, 2)] {
+            let expected = &listed["items"][index];
+            let item = &saved[position];
+            assert_eq!(item["id"], ids[index]);
+            for key in ["compName", "frames", "outputPath"] {
+                assert_eq!(item[key], expected[key]);
+            }
+            for key in ["format", "output"] {
+                assert_eq!(item["output"][key], expected["output"][key]);
+            }
+        }
+        doc.execute("renderQueue.setOutputModule", json!({ "id": ids[0], "output": "later.gif" })).unwrap();
+        doc.execute("renderQueue.remove", json!({ "id": ids[2] })).unwrap();
+        let copy = &doc.render_snapshot.as_ref().unwrap().project;
+        assert_eq!(saved[0]["output"]["output"], copy.render_queue[0].output.output);
+        assert_eq!(saved[1]["output"]["output"], copy.render_queue[2].output.output);
+        let next = doc.render_snapshot_items();
+        assert_eq!(next.as_array().unwrap().len(), 1);
+        assert_eq!(next[0]["output"]["output"], "later.gif");
+        assert!(doc.drop_render_snapshot());
+    }
+
+    fn run_snapshot_item(doc: &mut MotionDocument, item: &Value, path: &str) -> Vec<String> {
+        let job = doc.export_start(&json!({ "queueItem": item["id"], "path": path }).to_string()).unwrap();
+        loop {
+            let report = doc.export_step(job, f64::INFINITY).unwrap();
+            if report.finished {
+                assert!(report.error.is_none(), "{report:?}");
+                return report.files;
+            }
+        }
+    }
+
+    fn ticks(seconds: f64) -> i64 {
+        kition_media_time::Tick::from_seconds_f64(seconds).0
+    }
+
+    fn size(doc: &MotionDocument, name: &str) -> (u32, u32) {
+        let image = image::load_from_memory(&doc.take_file(name).unwrap()).unwrap();
+        assert!(doc.take_file(name).is_none(), "a host takes {name} once");
+        (image.width(), image.height())
+    }
+
+    #[test]
+    fn the_open_project_is_private_with_or_without_the_virtual_root() {
+        let saved = doc().save(None).unwrap();
+        for path in ["a.kmotion", "/a.kmotion"] {
+            let opened = MotionDocument::open(path, &saved).unwrap();
+            assert!(opened.take_file("/a.kmotion").is_none());
+            assert!(opened.take_file("a.kmotion").is_none());
+            assert_eq!(opened.save(None).unwrap(), saved);
+        }
+    }
+
+    #[test]
+    fn a_queued_frame_and_save_frame_share_one_download_in_write_order() {
+        for name in ["Shot_00000.png", "/Shot_00000.png"] {
+            for queue_last in [false, true] {
+                let mut doc = doc();
+                doc.execute(
+                    "renderQueue.add",
+                    json!({"format":"pngSequence","output":"Shot_[#####].png","timeSpan":"custom","start":0,"end":ticks(0.1)}),
+                )
+                .unwrap();
+                for queue in [!queue_last, queue_last] {
+                    if queue {
+                        doc.execute("renderQueue.render", json!({"wait":true})).unwrap();
+                    } else {
+                        let saved = doc.execute("comp.saveFrameAs", json!({"path":name,"scale":0.5})).unwrap();
+                        assert_eq!(saved["width"], 32);
+                    }
+                }
+                let expected = if queue_last { (64, 36) } else { (32, 18) };
+                assert_eq!(size(&doc, name), expected);
+                assert!(doc.take_file("Shot_00000.png").is_none());
+                assert!(doc.take_file("/Shot_00000.png").is_none());
+                assert_eq!(size(&doc, "Shot_00001.png"), (64, 36));
+            }
+        }
+    }
+
+    #[test]
+    fn collecting_a_project_after_rendering_keeps_the_copied_picture() {
+        let mut doc = doc();
+        let wall = doc.execute("layer.newSolid", json!({"name":"Wall","color":{"rgb":"#a05030"},"width":32,"height":18})).unwrap()["layer"].clone();
+        doc.execute("mask.new", json!({"layer":wall,"vertices":[[10,5],[20,5],[20,12],[10,12]],"mode":"subtract","closed":true})).unwrap();
+        doc.execute("comp.workArea", json!({"start":0,"end":ticks(2.0/30.0)})).unwrap();
+        doc.execute("contentFill.generate", json!({"layer":wall,"method":"edgeBlend","wait":true,"outputDir":"inputs"})).unwrap();
+        let collect = |doc: &MotionDocument, folder: &str| {
+            let copy = doc.collect_files(folder).unwrap();
+            assert_eq!(copy["missing"], json!([]));
+            copy["files"].as_array().unwrap().iter().filter_map(Value::as_str).find(|name| name.ends_with("00000.png")).unwrap().to_owned()
+        };
+        let before = collect(&doc, "Before");
+        let original = doc.take_file(&before).unwrap();
+        doc.execute("comp.new", json!({"name":"Other","width":64,"height":36,"duration":ticks(0.1),"frameRate":30,"open":true})).unwrap();
+        doc.execute("layer.newSolid", json!({"name":"Orange","color":{"rgb":"#ffaa00"}})).unwrap();
+        let output = before.replace("Before/", "Copy/").replace("00000.png", "[#####].png");
+        doc.execute("renderQueue.add", json!({"format":"pngSequence","output":output})).unwrap();
+        doc.execute("renderQueue.render", json!({"wait":true})).unwrap();
+        assert_eq!(size(&doc, &output.replace("[#####]", "00002")), (64, 36));
+        let name = collect(&doc, "Copy");
+        let copied = doc.take_file(&name).unwrap();
+        assert_eq!(image::load_from_memory(&copied).unwrap().width(), 32);
+        assert_eq!(copied, original);
+        assert!(doc.take_file(&name).is_none());
+    }
+
+    #[test]
+    fn the_host_can_take_a_saved_animation_preset_once() {
+        let mut doc = doc();
+        let layer = doc.execute("layer.newSolid", json!({"name":"Title"})).unwrap()["layer"].clone();
+        let path = "transform/opacity";
+        for (time, value) in [(0, 0), (ticks(1.0), 1)] {
+            doc.execute("prop.addKey", json!({"layer":layer,"path":path,"time":time,"value":value})).unwrap();
+        }
+        doc.execute("prop.select", json!({"layer":layer,"path":path})).unwrap();
+        let file = "Fade in.ecpreset";
+        doc.execute("animation.savePreset", json!({"path":file,"name":"Fade in"})).unwrap();
+        let preset: Value = serde_json::from_slice(&doc.take_file(file).unwrap()).unwrap();
+        assert_eq!(preset["name"], "Fade in");
+        assert_eq!(preset["properties"][0]["keys"].as_array().unwrap().len(), 2);
+        assert!(doc.take_file(file).is_none());
+    }
+
+    #[test]
+    fn a_still_and_a_sequence_frame_can_share_a_name_in_either_order() {
+        let mut doc = doc();
+        doc.execute("comp.settings", json!({"name":"Shot"})).unwrap();
+        let path = "Shot [#####].png";
+        doc.execute("renderQueue.add", json!({"format":"pngSequence","output":path,"timeSpan":"custom","start":0,"end":ticks(0.1)})).unwrap();
+        let saved = doc.render_snapshot_items();
+        let still = |doc: &mut MotionDocument| {
+            let job = doc.export_start(r#"{"format":"png","width":32,"height":18}"#).unwrap();
+            let report = doc.export_step(job, f64::INFINITY).unwrap();
+            assert_eq!(report.files, ["Shot 00000.png"]);
+        };
+        still(&mut doc);
+        let frames = run_snapshot_item(&mut doc, &saved[0], path);
+        assert_eq!(frames, ["Shot 00000.png", "Shot 00001.png", "Shot 00002.png"]);
+        for name in &frames {
+            assert_eq!(size(&doc, name), (64, 36));
+        }
+        assert_eq!(run_snapshot_item(&mut doc, &saved[0], path), frames);
+        still(&mut doc);
+        assert_eq!(size(&doc, &frames[0]), (32, 18));
+        assert_eq!(size(&doc, &frames[1]), (64, 36));
+    }
+
+    #[test]
+    fn stopping_and_retrying_a_sequence_keeps_the_last_completed_output_until_taken() {
+        let mut doc = doc();
+        let path = "Shot_[#]_take2.png";
+        doc.execute(
+            "renderQueue.add",
+            json!({"format":"pngSequence","output":format!("folder/{path}"),"timeSpan":"custom","frameRate":30,
+                "start":ticks(0.3),"end":ticks(1.3),"log":"plusPerFrameInfo"}),
+        )
+        .unwrap();
+        let saved = doc.render_snapshot_items();
+        let names = run_snapshot_item(&mut doc, &saved[0], path);
+        assert_eq!(names.len(), 30);
+        let settings = json!({"queueItem":saved[0]["id"],"path":path}).to_string();
+        let job = doc.export_start(&settings).unwrap();
+        let report = doc.export_step(job, 0.0).unwrap();
+        assert!(!report.finished && report.done > 0, "{report:?}");
+        assert!(doc.export_cancel(job));
+        assert!(doc.export_step(job, 0.0).is_err());
+        for name in &names {
+            assert_eq!(size(&doc, name), (64, 36));
+        }
+        assert_eq!(run_snapshot_item(&mut doc, &saved[0], path), names);
+        for (n, name) in names.iter().enumerate() {
+            assert_eq!(name, &format!("Shot_{}_take2.png", n + 9));
+            assert_eq!(size(&doc, name), (64, 36));
+        }
+    }
+
+    #[test]
+    fn equal_basenames_in_different_folders_deliver_each_compositions_own_pixels() {
+        let mut doc = doc();
+        let path = "test_[#].png";
+        for folder in ["red", "blue"] {
+            if folder == "blue" {
+                doc.execute("comp.new", json!({"name":"Blue","width":64,"height":36,"duration":ticks(2.0),"frameRate":30,"open":true})).unwrap();
+                doc.execute("layer.newSolid", json!({"name":"Blue","color":{"rgb":"#0000ff"}})).unwrap();
+            }
+            doc.execute(
+                "renderQueue.add",
+                json!({"format":"pngSequence","output":format!("{folder}/{path}"),"timeSpan":"custom",
+                 "start":ticks(0.3),"end":ticks(0.4)}),
+            )
+            .unwrap();
+        }
+        let saved = doc.render_snapshot_items();
+        for index in [0, 1, 1, 0] {
+            let names = run_snapshot_item(&mut doc, &saved[index], path);
+            assert_eq!(names, ["test_9.png", "test_10.png", "test_11.png"]);
+            for name in names {
+                let image = image::load_from_memory(&doc.take_file(&name).unwrap()).unwrap().to_rgb8();
+                assert_eq!(image.get_pixel(20, 10).0, if index == 0 { [255, 0, 0] } else { [0, 0, 255] });
+            }
+        }
+    }
+
+    #[test]
+    fn exporting_or_stopping_a_sequence_never_takes_the_projects_fill_frames() {
+        for folder in ["", "/"] {
+            let mut doc = doc();
+            let wall =
+                doc.execute("layer.newSolid", json!({"name":"Wall","color":{"rgb":"#a05030"},"width":32,"height":18})).unwrap()["layer"].clone();
+            doc.execute("mask.new", json!({"layer":wall,"vertices":[[10,5],[20,5],[20,12],[10,12]],"mode":"subtract","closed":true})).unwrap();
+            let end = ticks(2.0 / 30.0);
+            doc.execute("comp.workArea", json!({"start":0,"end":end})).unwrap();
+            let fill = doc.execute("contentFill.generate", json!({"layer":wall,"method":"edgeBlend","wait":true,"outputDir":folder})).unwrap();
+            assert_eq!(fill["frames"], 2);
+            let collect = |doc: &MotionDocument, dir: &str| {
+                let copy = doc.collect_files(dir).unwrap();
+                assert_eq!(copy["missing"], json!([]));
+                let names = copy["files"].as_array().unwrap().iter().filter_map(Value::as_str).filter(|name| name.ends_with(".png"));
+                names.map(|name| doc.take_file(name).unwrap()).collect::<Vec<_>>()
+            };
+            let originals = collect(&doc, "Before");
+            assert_eq!(originals.len(), 2);
+
+            // A different composition, rendered under the same frame names by the panel and file.export.
+            doc.execute("comp.new", json!({"name":"fill","width":64,"height":36,"duration":ticks(2.0),"frameRate":30,"open":true})).unwrap();
+            doc.execute("layer.newSolid", json!({"name":"Blue","color":{"rgb":"#0000ff"}})).unwrap();
+            let path = "fill_[#####].png";
+            doc.execute("renderQueue.add", json!({"format":"pngSequence","output":format!("Exports/{path}"),"timeSpan":"comp"})).unwrap();
+            let saved = doc.render_snapshot_items();
+            let job = doc.export_start(&json!({"queueItem":saved[0]["id"],"path":path}).to_string()).unwrap();
+            let report = doc.export_step(job, 0.0).unwrap();
+            assert!(!report.finished && report.done > 0, "{report:?}");
+            assert!(doc.export_cancel(job));
+            assert_eq!(collect(&doc, "Stopped"), originals);
+
+            doc.execute("file.export", json!({"format":"png","timeSpan":{"start":0,"end":end}})).unwrap();
+            assert_eq!(collect(&doc, "Exported"), originals);
+            let names = run_snapshot_item(&mut doc, &saved[0], path);
+            assert_eq!(names.len(), 60);
+            for name in names {
+                assert_eq!(size(&doc, &name), (64, 36));
+            }
+            assert_eq!(collect(&doc, "Queued"), originals);
+        }
+    }
+
+    #[test]
+    fn a_sequence_pattern_uses_the_project_name_at_render_time() {
+        let mut doc = doc();
+        doc.session.path = Some("Original.kmotion".into());
+        let pattern = "[projectName]_[width]x[height]_[#####].[fileExtension]";
+        doc.execute(
+            "renderQueue.add",
+            json!({ "format": "pngSequence", "output": format!("seq/{pattern}"), "timeSpan": "custom", "start": 0, "end": 1 }),
+        )
+        .unwrap();
+        let saved = doc.render_snapshot_items();
+        assert_eq!(saved[0]["outputPath"], "/seq/Original_64x36_[#####].png");
+        doc.session.path = Some("Later.kmotion".into());
+        assert_eq!(run_snapshot_item(&mut doc, &saved[0], pattern), ["Original_64x36_00000.png"]);
+    }
+
+    #[test]
+    fn a_movie_name_can_contain_a_literal_number_sign() {
+        let mut doc = doc();
+        let path = "Shot #1.gif";
+        doc.execute("renderQueue.add", json!({ "format": "gif", "output": path, "timeSpan": "custom", "start": 0, "end": 1 })).unwrap();
+        let saved = doc.render_snapshot_items();
+        assert_eq!(run_snapshot_item(&mut doc, &saved[0], path), [path]);
+        assert!(doc.take_file(path).is_some());
+    }
+
+    #[test]
+    fn a_short_frame_token_keeps_the_first_frame_first_and_excludes_logs() {
+        let mut doc = doc();
+        let path = "Shot_[#]_take2.png";
+        let ticks = |n| kition_media_time::Tick::from_seconds_f64(n).0;
+        doc.execute(
+            "renderQueue.add",
+            json!({"format":"pngSequence", "output":path, "timeSpan":"custom", "frameRate":30,
+                "start":ticks(0.3), "end":ticks(0.4), "log":"plusPerFrameInfo"}),
+        )
+        .unwrap();
+        // The host still holds an earlier frame from a different run.
+        kition_motion_engine::Services::write_file(&*doc.services, "/Shot_8_take2.png", &[8]).unwrap();
+        let saved = doc.render_snapshot_items();
+        let names = run_snapshot_item(&mut doc, &saved[0], path);
+        assert_eq!(names, ["Shot_9_take2.png", "Shot_10_take2.png", "Shot_11_take2.png"]);
+        assert_eq!(doc.take_file("Shot_8_take2.png").unwrap(), [8]);
+        for name in names {
+            assert!(doc.take_file(&name).is_some());
+        }
+    }
+
+    #[test]
+    fn a_sequence_without_a_frame_token_still_returns_all_frames() {
+        let mut doc = doc();
+        let path = "Shot.png";
+        doc.execute(
+            "renderQueue.add",
+            json!({ "format": "pngSequence", "output": path, "timeSpan": "custom", "start": 0,
+            "end": kition_media_time::Tick::from_seconds_f64(0.2).0 }),
+        )
+        .unwrap();
+        let saved = doc.render_snapshot_items();
+        let names = run_snapshot_item(&mut doc, &saved[0], path);
+        assert!(names.len() > 1, "{names:?}");
+        assert_eq!(names.len() as u64, saved[0]["frames"].as_u64().unwrap());
+        for (frame, name) in names.into_iter().enumerate() {
+            assert_eq!(name, format!("Shot_{frame:05}.png"));
+            assert!(doc.take_file(&name).is_some());
+        }
+    }
+
+    #[test]
     fn a_queue_job_renders_the_project_as_it_was_when_render_was_pressed() {
         let mut doc = doc();
         doc.execute(
@@ -269,6 +628,7 @@ mod tests {
         let mut export = doc.new_queue_export(id, "job.gif").unwrap();
         while !export.step(f64::INFINITY).finished {}
         let path = export.finished().unwrap();
+        assert_eq!(doc.finished_files(&export).unwrap(), ["job.gif"]);
         assert!(doc.take_file(&path).is_some_and(|bytes| bytes.starts_with(b"GIF")));
         assert!(doc.drop_render_snapshot());
         assert!(doc.new_queue_export(id, "job.gif").is_err());

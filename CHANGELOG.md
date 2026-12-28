@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Pressing Render immediately after changing an output now writes to the saved name and folder.
+  The queue could use the previous destination and write a sequence under a single file name.
+  Output patterns now use the project and composition names at the start of the render. A slash in
+  the composition name no longer adds a folder. A movie can have a number sign in its name, and an
+  image sequence without a frame number in its pattern still returns every frame. Frames arrive in
+  order even when the number grows beyond the digits in the pattern. Exporting or stopping a job
+  keeps Content-Aware Fill frames intact, and a still left over from an earlier export can no
+  longer replace a frame of the same name. When Save Frame As or Collect Files writes
+  to a name a render used, the host receives the latest file once. You can also stop a job while the
+  queue starts, receives the last frame or saves files. A write already sent to the host may
+  finish. The stopped job shows what was written and sends no further frames. If a later
+  frame fails to save, the row keeps the first saved path and file count alongside the error.
+
 - Pressing Enter as you release the expression pick whip now keeps text typed after the link.
   Escape after release discards that text. While editing, Escape before release cancels the drag and
   discards the draft. In both cases focus leaves the field and the next edit can be committed normally.
