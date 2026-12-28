@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowLeftIcon as Back, RepeatIcon as Repeat, ChevronRightIcon as Into, PauseIcon as Pause, PlayIcon as Play, PlusIcon as Plus, SkipBackIcon as SkipBack, SkipForwardIcon as SkipForward, StepBackIcon as StepBack, StepForwardIcon as StepForward } from '@kition/tessera/icons/react'
-import { Button, IconButton, MenuButton, MenuItem, useEngineQuery, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, useEngineQuery, useKitEditor, useReadOnly } from '@kition/base/editor'
 import { timecode, type MotionInfo } from './motion'
 import { CompSwitcher } from './CompSwitcher'
 

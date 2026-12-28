@@ -1,4 +1,4 @@
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 
 /** `to` named from `folder` (both workspace paths): `footage/a.png`, `../b.mov`. */
 export function relativePath(folder: string, to: string) {

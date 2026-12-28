@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LevelMeter, useKitEditor, type LevelMeterHandle } from '@kition/sdk/editor'
+import { LevelMeter, useKitEditor, type LevelMeterHandle } from '@kition/base/editor'
 import { ticks } from './ticks'
 
 /** How much sound (seconds) preview playback asks the engine for at a time, and how far ahead it keeps. */

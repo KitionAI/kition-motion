@@ -10,7 +10,7 @@
  * else.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { readViewState, writeViewState, type HostConnection, type KitViewState } from '@kition/sdk/editor'
+import { readViewState, writeViewState, type HostConnection, type KitViewState } from '@kition/base/editor'
 
 export type Camera = { x: number; y: number; zoom: number }
 export type MotionViewState = { v: 1; page?: string; camera?: Camera; time?: number }

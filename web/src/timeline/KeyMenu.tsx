@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint } from '@kition/base/editor'
 import { INTERPOLATIONS } from './interp'
 import { distinctKeys, type SelectedKey } from './keys'
 import { ASSISTANT_NEEDS, SHORTCUT_OVERRIDES } from '../menus'

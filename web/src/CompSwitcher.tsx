@@ -1,4 +1,4 @@
-import { Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/base/editor'
 import type { MotionInfo } from './motion'
 
 type Summary = { activeComp?: number | null; items?: Array<{ id: number; name: string; kind: string }> }

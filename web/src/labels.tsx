@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { MenuItem, SubMenu, useKitEditor } from '@kition/sdk/editor'
+import { MenuItem, SubMenu, useKitEditor } from '@kition/base/editor'
 
 /**
  * The colour labels a layer, a project item or a keyframe carries (their words, as the project

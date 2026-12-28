@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LinkIcon as Linked, UnlinkIcon as Unlinked } from '@kition/tessera/icons/react'
-import { Button, Checkbox, GradientSlider, IconButton, Select, TextInput, toast, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, GradientSlider, IconButton, Select, TextInput, toast, useKitEditor } from '@kition/base/editor'
 import { FilesUnavailable, keepChosenFile } from '../assets'
 import { engineAssets, hostAssetStore } from '../hostAssets'
 import type { MotionLayer } from '../motion'

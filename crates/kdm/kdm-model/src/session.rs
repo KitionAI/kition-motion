@@ -43,7 +43,7 @@ impl std::fmt::Debug for MotionSession {
 /// mint one without exchanging first must not mint the same: each mints from its own slot.
 ///
 /// The line of changes has one writer at a time; what mints beside the document is a draft, a
-/// KDM state forked from it (`@kition/sdk/editor` opens a draft's engine as it reopens a document,
+/// KDM state forked from it (`@kition/base/editor` opens a draft's engine as it reopens a document,
 /// from the document's bytes and its KDM state, under a fresh actor), whose objects and ids merge
 /// in beside the document's (data model 6.6, rules D1 to D9). The slot is the session's, never
 /// the file's: a `.kmotion` holds the first id past every id its content holds

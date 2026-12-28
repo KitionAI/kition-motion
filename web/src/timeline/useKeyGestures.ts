@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { snapIn, type TimelineFrame } from './context'
 import { keyId, keyParams, keysOf, type KeyRef } from './keys'
 import { ticks } from '../ticks'

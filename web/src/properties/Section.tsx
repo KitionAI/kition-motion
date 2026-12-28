@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Disclosure } from '@kition/sdk/editor'
+import { Disclosure } from '@kition/base/editor'
 
 const KEY = 'kition-motion.sections'
 

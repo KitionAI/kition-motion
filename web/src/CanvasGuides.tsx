@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { ContextMenu, MenuItem, useEngineQuery, useKitEditor, type ContextMenuPoint, type KitCanvasView } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, useEngineQuery, useKitEditor, type ContextMenuPoint, type KitCanvasView } from '@kition/base/editor'
 import type { ViewStore } from './CanvasScrollbars'
 
 /** What View shows over the composition and what a moved layer snaps to: the person's view, not the document. */

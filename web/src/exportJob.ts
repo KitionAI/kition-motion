@@ -1,4 +1,4 @@
-import type { ExportedFile, KitEngine } from '@kition/sdk/editor'
+import type { ExportedFile, KitEngine } from '@kition/base/editor'
 
 /**
  * An export job in the engine (`bindings/wasm/src/movie.rs`): `exportStart` with `file.export`'s

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
 import { EyeIcon, EyeOffIcon, TargetIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, Segmented, Select, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, Segmented, Select, useKitEditor } from '@kition/base/editor'
 import type { MotionLayer } from '../motion'
 import { snapIn, useTimeline } from './context'
 import { keysInSeconds, sideOf, type PropRead, type Side } from './interp'

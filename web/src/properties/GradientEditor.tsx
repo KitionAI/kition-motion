@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { TrashIcon } from '@kition/tessera/icons/react'
 import { GradientStops } from '@kition/tessera/ui'
-import { IconButton, useKitEditor } from '@kition/sdk/editor'
+import { IconButton, useKitEditor } from '@kition/base/editor'
 import { ValueField } from '../ValueField'
 import { ColorSwatch, hexOf } from './ColorSwatch'
 import { kdmColor } from '../color'

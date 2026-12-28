@@ -1,6 +1,6 @@
 import { cameraOrLight } from '../timeline/SwitchCells'
 import { useEffect, useRef, useState } from 'react'
-import { Field, Select, TextInput, useKitEditor } from '@kition/sdk/editor'
+import { Field, Select, TextInput, useKitEditor } from '@kition/base/editor'
 import { layerKindLabel, wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 
 /**

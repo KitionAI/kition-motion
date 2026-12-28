@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { XIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, Select, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, Select, useKitEditor } from '@kition/base/editor'
 import { THREE_D_VIEWS } from './menus'
 
 type Engine = { invoke: <T>(name: string, ...args: unknown[]) => Promise<T> }

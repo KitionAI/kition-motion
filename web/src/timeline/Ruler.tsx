@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ContextMenu, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/base/editor'
 import { timecode } from '../motion'
 import { snapIn, useTimeline } from './context'
 import { leftOf, rulerLabel, rulerStep, timeAtX } from './view'

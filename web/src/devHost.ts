@@ -6,6 +6,6 @@
  * footage. File ▸ Import picks the first picture, movie or sound in the workspace, Apply Animation
  * Preset the first preset.
  */
-import { startDevHost } from '@kition/sdk/dev-host'
+import { startDevHost } from '@kition/base/dev-host'
 
 startDevHost({ sample: './sample/Sample.kmotion', lend: true, pickable: /\.(png|jpe?g|gif|webp|svg|mp4|mov|m4v|webm|mp3|wav|ecpreset)$/i })

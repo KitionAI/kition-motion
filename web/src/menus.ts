@@ -1,4 +1,4 @@
-import type { FileMenuRow, MenuRow } from '@kition/sdk/editor'
+import type { FileMenuRow, MenuRow } from '@kition/base/editor'
 import type { MotionInfo } from './motion'
 import { EFFECT_PREFIX, effectRows, type MotionEffect } from './effects'
 import { INTERPOLATIONS } from './timeline/interp'

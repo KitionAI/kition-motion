@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Panel, Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { Panel, Select, useEngineQuery, useKitEditor, useReadOnly } from '@kition/base/editor'
 import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 import type { TreeNode } from '../timeline/tree'
 import type { AlignTo } from '../menus'

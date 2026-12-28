@@ -2,7 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon, CopyIcon, EyeIcon, EyeOffIcon, PlusIcon, Tr
 import type { TreeNode } from '../timeline/tree'
 import { reveal } from './Section'
 import { useState } from 'react'
-import { Button, ContextMenu, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TextInput, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { Button, ContextMenu, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TextInput, useKitEditor, type ContextMenuPoint } from '@kition/base/editor'
 
 /**
  * What a shape layer's Add menu offers (`layer.addShapeItem`'s kinds), in three submenus so the

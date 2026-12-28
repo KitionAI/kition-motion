@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { LinkIcon, SigmaIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, MenuButton, MenuItem, SubMenu, Textarea, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, SubMenu, Textarea, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { parseAnswer } from '../footage'
 
 /** An expression failure as `expr.errors` lists it. */

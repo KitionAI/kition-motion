@@ -1,7 +1,7 @@
 import { withMotionRecipients } from '../collaboration'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DiamondIcon as Diamond } from '@kition/tessera/icons/react'
-import { Field, IconButton, Select, useKitEditor } from '@kition/sdk/editor'
+import { Field, IconButton, Select, useKitEditor } from '@kition/base/editor'
 import { wordLabel, type MotionInfo, type MotionLayer } from '../motion'
 import { editableNumbers, type TreeNode } from '../timeline/tree'
 import { cameraOrLight } from '../timeline/SwitchCells'

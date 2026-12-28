@@ -3,7 +3,7 @@
  * SDK's `hostKeepsAssets`, `putAsset` and `getAsset` for one host connection, and the engine's
  * `assets`, `assetBytes`, `wantedAssets` and `addBlobs`.
  */
-import { getAsset, hostKeepsAssets, putAsset, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { getAsset, hostKeepsAssets, putAsset, type HostConnection, type KitEngine } from '@kition/base/editor'
 import type { AssetEngine, AssetRef, AssetStore } from './assets'
 
 export function hostAssetStore(host: HostConnection): AssetStore {

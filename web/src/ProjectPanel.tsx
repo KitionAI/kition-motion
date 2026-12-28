@@ -10,7 +10,7 @@ import {
   UploadIcon,
   VideoIcon,
 } from '@kition/tessera/icons/react'
-import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, Panel, TextInput, toast, useEngineQuery, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/sdk/editor'
+import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, Panel, TextInput, toast, useEngineQuery, useKitEditor, useReadOnly, type ContextMenuPoint } from '@kition/base/editor'
 import { TreeView, type ListHandle, type ListRow } from '@kition/tessera/ui'
 import type { MotionInfo } from './motion'
 import { secondsOf } from './ticks'

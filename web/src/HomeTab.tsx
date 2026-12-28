@@ -1,5 +1,5 @@
 import { DiamondIcon as Diamond, LayersIcon as Layers, PauseIcon as Pause, PlusIcon as Plus, ScissorsIcon as Scissors, Settings2Icon as Settings2, SparklesIcon as Sparkles, SplineIcon as Spline, SquareIcon as Square, SquareDashedIcon as SquareDashed, SquarePlusIcon as SquarePlus, TypeIcon as Type } from '@kition/tessera/icons/react'
-import { CommandButton, CommandItem, MenuItem, MenuSeparator, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { CommandButton, CommandItem, MenuItem, MenuSeparator, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack, useKitEditor, useReadOnly } from '@kition/base/editor'
 import type { MotionInfo } from './motion'
 import { keyAt } from './properties/KeyDiamond'
 import { NEW_LAYERS, OWN_NEW_LAYERS } from './Transport'

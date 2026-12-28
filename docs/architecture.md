@@ -9,7 +9,7 @@ and drive it through the same command registry.
 
 ## The kit and its host
 
-- The kit draws **its own editor**: `web/` is a React app on `@kition/sdk/editor` (kition-sdk's
+- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-sdk's
   shared kit UI library) with the menu bar, the composition viewer, the transport, the layer
   timeline and the Transform properties. A host (Kition, or `web/dev.html` for development) shows
   it in an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk

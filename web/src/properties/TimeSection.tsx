@@ -1,4 +1,4 @@
-import { Button, toast, useKitEditor } from '@kition/sdk/editor'
+import { Button, toast, useKitEditor } from '@kition/base/editor'
 import { timecode } from '../motion'
 import { secondsOf } from '../ticks'
 import type { MotionLayer } from '../motion'

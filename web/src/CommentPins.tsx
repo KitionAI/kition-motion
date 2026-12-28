@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { CommentMarker, ContextMenu, MenuItem, useFrameComments, useKitEditor, type CommentAnchor, type CommentsController, type ContextMenuPoint, type KitEngine } from '@kition/sdk/editor'
+import { CommentMarker, ContextMenu, MenuItem, useFrameComments, useKitEditor, type CommentAnchor, type CommentsController, type ContextMenuPoint, type KitEngine } from '@kition/base/editor'
 import { useView } from './CanvasGuides'
 import type { ViewStore } from './CanvasScrollbars'
 import { sceneOf, type Box, type Scene } from './collaboration'

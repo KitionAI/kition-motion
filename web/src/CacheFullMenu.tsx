@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, MenuItem, Popover, PopoverContent, PopoverTrigger, useKitEditor } from '@kition/sdk/editor'
+import { Button, MenuItem, Popover, PopoverContent, PopoverTrigger, useKitEditor } from '@kition/base/editor'
 
 /**
  * What can be done about a full preview cache, behind one ▾ beside the cache button (together

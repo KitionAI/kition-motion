@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { toast, type HostConnection } from '@kition/sdk/editor'
+import { toast, type HostConnection } from '@kition/base/editor'
 import { relativePath } from './collect'
 import { failed } from './errors'
 import { ticks } from './ticks'

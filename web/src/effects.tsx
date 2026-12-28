@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { SearchIcon as Search, SparklesIcon as Sparkles, RotateCwIcon as Again, StarIcon } from '@kition/tessera/icons/react'
-import { Button, Dialog, IconButton, MenuItem, RibbonButton, RibbonGroup, RibbonMenu, TextInput, useKitEditor, useReadOnly, type MenuRow } from '@kition/sdk/editor'
+import { Button, Dialog, IconButton, MenuItem, RibbonButton, RibbonGroup, RibbonMenu, TextInput, useKitEditor, useReadOnly, type MenuRow } from '@kition/base/editor'
 import { SuggestionList, type ListGroup, type ListRow, type SuggestionListHandle } from '@kition/tessera/ui'
 import type { EffectParam } from './properties/meta'
 import { counted } from './strings'

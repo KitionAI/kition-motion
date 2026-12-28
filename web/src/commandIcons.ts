@@ -7,7 +7,7 @@
  * effects of an Effect category) share a mark. Registered once, when the editor loads (`main.tsx`);
  * ribbons and menus built from these rows draw them.
  */
-import { registerCommandIcons } from '@kition/sdk/editor'
+import { registerCommandIcons } from '@kition/base/editor'
 import {
   ActivityIcon,
   AlignCenterHorizontalIcon,

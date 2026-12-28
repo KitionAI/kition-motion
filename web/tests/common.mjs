@@ -5,7 +5,7 @@
 // and Export writes the composition as Lottie JSON beside the project.
 // node tests/common.mjs [chromium|webkit]; prints PASS or FAIL per step, exits 1 on any FAIL.
 import { readFileSync } from 'node:fs'
-import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
+import { checkCommonEditor } from '@kition/base/dev-host/common-smoke'
 import { kmotionContent, openExportDialog, start } from './harness.mjs'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))

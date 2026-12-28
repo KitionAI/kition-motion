@@ -15,7 +15,7 @@ import {
   TextJustifyStartIcon,
 } from '@kition/tessera/icons/react'
 import { Combobox } from '@kition/tessera/ui'
-import { Button, IconButton, Select, Textarea, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, Select, Textarea, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { keyTimes } from '../timeline/keys'
 import type { TreeNode } from '../timeline/tree'
 import { ValueField } from '../ValueField'

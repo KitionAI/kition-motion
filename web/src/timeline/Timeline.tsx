@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject } from 'react'
 import { Columns3Icon as ColumnsIcon, SplineIcon as Spline } from '@kition/tessera/icons/react'
 import { Scrollbar } from '@kition/tessera/ui'
-import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, TextInput, useEngineQuery, useKitEditor, useReadOnly, type CommentAnchor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, TextInput, useEngineQuery, useKitEditor, useReadOnly, type CommentAnchor, type ContextMenuPoint } from '@kition/base/editor'
 import { CommentTimeMarks, compositionAnchor, PendingTimeMark, usePendingLayers, useStartComment } from '../CommentPins'
 import { timecode } from '../motion'
 import { blendModes } from '../properties/LayerHeader'

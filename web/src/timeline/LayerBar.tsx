@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { timecode, type MotionLayer } from '../motion'
 import { labelHex } from '../labels'
 import { snapIn, useTimeline } from './context'

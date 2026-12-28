@@ -125,10 +125,10 @@ const selectedLayers = async () => (await h.layers()).filter((layer) => layer.se
 const compName = async () => (await h.details()).comp?.name ?? null
 const mac = async () => (await page.frames()[1]?.evaluate(() => /Mac/.test(navigator.platform)).catch(() => null)) ?? process.platform === 'darwin'
 
-/** Whether the installed `@kition/sdk` has `word` in its editor (an addition not released yet). */
+/** Whether the installed `@kition/base` has `word` in its editor (an addition not released yet). */
 function sdkHas(word) {
   try {
-    return readFileSync(new URL('../node_modules/@kition/sdk/dist/lib/kit-editor/index.js', import.meta.url), 'utf8').includes(word)
+    return readFileSync(new URL('../node_modules/@kition/base/dist/lib/kit-editor/index.js', import.meta.url), 'utf8').includes(word)
   } catch {
     return false
   }

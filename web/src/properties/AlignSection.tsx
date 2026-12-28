@@ -12,7 +12,7 @@ import {
   BetweenHorizontalStartIcon,
   BetweenVerticalStartIcon,
 } from '@kition/tessera/icons/react'
-import { IconButton, Segmented, useKitEditor } from '@kition/sdk/editor'
+import { IconButton, Segmented, useKitEditor } from '@kition/base/editor'
 import type { AlignTo } from '../menus'
 import { Section } from './Section'
 

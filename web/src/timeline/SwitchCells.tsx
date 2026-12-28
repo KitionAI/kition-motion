@@ -16,7 +16,7 @@ import {
   WindIcon,
 } from '@kition/tessera/icons/react'
 import { reserveMotionLayers } from '../collaboration'
-import { Select, useKitEditor } from '@kition/sdk/editor'
+import { Select, useKitEditor } from '@kition/base/editor'
 import { wordLabel, type MotionInfo, type MotionLayer, type MotionMatte } from '../motion'
 import { SWITCH_COLUMNS, type ColumnId, type SwitchColumn, type SwitchId } from './columns'
 

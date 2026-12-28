@@ -1,4 +1,4 @@
-import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import type { KitEngineInfo, RasterRect } from '@kition/base/editor'
 import { secondsOf } from './ticks'
 
 /** One animated property of a layer and its key times, in composition seconds; `percent`: a ratio (1 = 100 %), shown in percent. */

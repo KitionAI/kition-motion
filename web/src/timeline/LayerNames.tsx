@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDownIcon as Open, ChevronRightIcon as Closed } from '@kition/tessera/icons/react'
-import { RenameField, useKitEditor } from '@kition/sdk/editor'
+import { RenameField, useKitEditor } from '@kition/base/editor'
 import type { MotionLayer } from '../motion'
 import type { ColumnId } from './columns'
 import { useTimeline } from './context'

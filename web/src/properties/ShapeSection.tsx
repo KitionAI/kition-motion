@@ -1,5 +1,5 @@
 import { PlusIcon as Plus } from '@kition/tessera/icons/react'
-import { Button, useKitEditor } from '@kition/sdk/editor'
+import { Button, useKitEditor } from '@kition/base/editor'
 import type { TreeNode } from '../timeline/tree'
 import { PropertyChildren, PropertyGroup, PropertyRow, usePanel } from './PropertyTree'
 import { ShapeAddMenu } from './ShapeItems'

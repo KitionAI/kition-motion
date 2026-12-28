@@ -6,7 +6,7 @@
 // project the person saved, every layer keeps its engine id, the KDM state keeps its document id,
 // and every object of the stored KDM state keeps its object id (the KDM state the next save stores). Prints PASS or FAIL per step.
 import { readFileSync } from 'node:fs'
-import { parseSchema, KdmState } from '@kition/sdk/kdm'
+import { parseSchema, KdmState } from '@kition/base/kdm'
 import { kmotionContent, kmotionWithContent, start } from './harness.mjs'
 
 const PATH = 'Sample.kmotion'

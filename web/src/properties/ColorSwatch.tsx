@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ColorPicker, Popover, PopoverContent, PopoverTrigger, parseHex, rgbToHex, useKitEditor } from '@kition/sdk/editor'
+import { ColorPicker, Popover, PopoverContent, PopoverTrigger, parseHex, rgbToHex, useKitEditor } from '@kition/base/editor'
 import { SwatchButton } from '@kition/tessera/ui'
 import { hexOf as kdmHexOf } from '../color'
 

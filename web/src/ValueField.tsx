@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { NumberField } from '@kition/tessera/ui'
 
 /** A value as the field shows it: at most `decimals` decimals. */

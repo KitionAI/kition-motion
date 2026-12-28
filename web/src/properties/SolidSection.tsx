@@ -1,4 +1,4 @@
-import { useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { ValueField } from '../ValueField'
 import { ColorSwatch, hexOf } from './ColorSwatch'
 import { kdmColor } from '../color'

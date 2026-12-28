@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DiamondIcon as Diamond } from '@kition/tessera/icons/react'
-import { ContextMenu, IconButton, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, useKitEditor, type ContextMenuPoint } from '@kition/base/editor'
 import { ticks } from '../ticks'
 
 /** Whether `times` (composition seconds) has a keyframe at `time`, within half a frame. */

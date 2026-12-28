@@ -1,4 +1,4 @@
-import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, useKitEditor, type ContextMenuPoint } from '@kition/base/editor'
 import { LabelMenu } from '../labels'
 
 /** The layer a right-click opened the menu on, the layers it acts on, and where it opened. */

@@ -1,4 +1,4 @@
-import { shortcutMatches } from '@kition/sdk/editor'
+import { shortcutMatches } from '@kition/base/editor'
 
 /** The parts of a key event a binding reads. */
 type KeyLike = { key: string; code: string; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }

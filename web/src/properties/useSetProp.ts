@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { ticks } from '../ticks'
 
 /**

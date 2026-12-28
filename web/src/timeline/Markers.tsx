@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { snapIn, useTimeline } from './context'
 import { leftOf, secondsFor } from './view'
 import { secondsOf, ticks } from '../ticks'

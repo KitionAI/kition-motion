@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitEngine } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitEngine } from '@kition/base/editor'
 import { useView } from './CanvasGuides'
 import type { ViewStore } from './CanvasScrollbars'
 import { parseScope, sceneOf, type Scene, type Box } from './collaboration'

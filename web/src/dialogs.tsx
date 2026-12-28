@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Button, Checkbox, Dialog, Field, Select, TextInput, formatTimecode, parseHex, parseTimecode, rgbToHex, toast, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, Dialog, Field, Select, TextInput, formatTimecode, parseHex, parseTimecode, rgbToHex, toast, useKitEditor } from '@kition/base/editor'
 import { ColorSwatch } from './properties/ColorSwatch'
 import { parseAnswer, type ProjectItem } from './footage'
 import { ticks } from './ticks'

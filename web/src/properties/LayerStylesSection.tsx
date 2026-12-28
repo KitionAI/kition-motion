@@ -1,5 +1,5 @@
 import { EyeIcon, EyeOffIcon, PlusIcon as Plus, TrashIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/base/editor'
 import type { MotionLayer } from '../motion'
 import { pathId } from '../timeline/PropertyRows'
 import type { TreeNode } from '../timeline/tree'

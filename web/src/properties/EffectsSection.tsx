@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { EllipsisIcon as More, GripVerticalIcon as Grip, PlusIcon as Plus, RotateCcwIcon as Reset } from '@kition/tessera/icons/react'
-import { Button, Disclosure, IconButton, MenuButton, MenuItem, MenuSeparator, Switch, useKitEditor } from '@kition/sdk/editor'
+import { Button, Disclosure, IconButton, MenuButton, MenuItem, MenuSeparator, Switch, useKitEditor } from '@kition/base/editor'
 import type { MotionLayer } from '../motion'
 import type { TreeNode } from '../timeline/tree'
 import { useEffectOf } from './catalog'

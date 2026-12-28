@@ -1,5 +1,5 @@
 import { PlusIcon as Plus, SparklesIcon as Sparkles, TrashIcon } from '@kition/tessera/icons/react'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/sdk/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/base/editor'
 import type { TreeNode } from '../timeline/tree'
 import { useEffect } from 'react'
 import { parseAnswer } from '../footage'

@@ -1,4 +1,4 @@
-import type { Catalog } from '@kition/sdk/editor'
+import type { Catalog } from '@kition/base/editor'
 import { EFFECT_ABOUT_EN, EFFECT_ABOUT_ZH } from './effectAbout'
 import { EFFECT_NAMES_ZH, OPTION_NAMES_ZH, PARAM_NAMES_ZH } from './effectNames'
 

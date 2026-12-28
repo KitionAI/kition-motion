@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlayIcon, Settings2Icon, SquareIcon, TrashIcon, XIcon } from '@kition/tessera/icons/react'
-import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, useUi, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { Button, Checkbox, Dialog, Field, IconButton, Panel, Select, TextInput, formatTimecode, parseTimecode, toast, useEngineQuery, useKitEditor, useReadOnly, useUi, type HostConnection, type KitEngine } from '@kition/base/editor'
 import { presetFolder } from './dialogs'
 import { cancelJob, sequenceName, startJob, stepJob, takeFiles, type ExportParams, type ExportReport } from './exportJob'
 import { parseAnswer, type ProjectItem, type ProjectSummary } from './footage'

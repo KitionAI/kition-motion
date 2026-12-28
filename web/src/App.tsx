@@ -37,7 +37,7 @@ import {
   type Phrases,
   type RasterView,
   Select,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import manifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { CATALOGS, PHRASES, counted } from './strings'

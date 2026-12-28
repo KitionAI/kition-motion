@@ -1,4 +1,4 @@
-import { toast } from '@kition/sdk/editor'
+import { toast } from '@kition/base/editor'
 
 type Strings = (key: string, values?: Record<string, string | number>) => string
 

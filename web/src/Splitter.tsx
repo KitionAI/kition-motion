@@ -1,5 +1,5 @@
 import { useRef, useState, type RefObject } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 
 const KEY = 'kition-motion.timeline-height'
 /** The timeline's share of the window's height when nothing is kept (about 342 px at 900 px). */

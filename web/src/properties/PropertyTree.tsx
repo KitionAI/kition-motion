@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Checkbox, Disclosure, Select, useKitEditor } from '@kition/sdk/editor'
+import { Checkbox, Disclosure, Select, useKitEditor } from '@kition/base/editor'
 import { wordLabel, type MotionLayer } from '../motion'
 import { keyTimes } from '../timeline/keys'
 import { isThreeD, shown, type TreeNode } from '../timeline/tree'
@@ -9,7 +9,7 @@ import { nodeName, propMeta, type EffectEntry } from './meta'
 import { PropertyValue } from './PropertyValue'
 import { takeReveal, useOpen } from './Section'
 import { PARAMETRIC_SHAPES, ShapeAddMenu, ShapeItemActions, ShapeItemMenu } from './ShapeItems'
-import type { ContextMenuPoint } from '@kition/sdk/editor'
+import type { ContextMenuPoint } from '@kition/base/editor'
 
 /** What every row of the panel reads: the layer shown, the time, and the layer's mask names. */
 export type PanelFrame = { layer: MotionLayer; time: number; frame: number; readOnly: boolean }

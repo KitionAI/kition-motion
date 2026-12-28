@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 
 const KEY = 'kition-motion.properties-width'
 const DEFAULT_WIDTH = 300

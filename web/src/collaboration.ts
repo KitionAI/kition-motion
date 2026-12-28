@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
-import { KitRpcError } from '@kition/sdk/protocol'
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { KitRpcError } from '@kition/base/protocol'
+import { kitLeases, withObjectLease, type HostConnection, type KitEngine } from '@kition/base/editor'
 import { isCommentCommand, threadScope } from './engine'
 
 type Params = Record<string, unknown>
