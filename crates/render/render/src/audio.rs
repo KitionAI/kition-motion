@@ -478,8 +478,13 @@ impl MixEnv<'_> {
         let expression = self.expr.is_some() && remap.is_some_and(Property::has_expression);
         let exact = |first: i64, last: i64, a: f64, b: f64| {
             let Some(end) = source_end else { return false };
-            let crosses = |edge: f64| a.min(b) <= edge && a.max(b) >= edge;
-            if !expression && (crosses(0.0) || crosses(end)) {
+            // An expression that holds the sound on an edge would be read at every sample of the hold. One
+            // that goes over an edge is, for that interval.
+            let crosses = |edge: f64| {
+                let (low, high) = (a.min(b), a.max(b));
+                if expression { low < edge && high > edge } else { low <= edge && high >= edge }
+            };
+            if crosses(0.0) || crosses(end) {
                 return true;
             }
             let Some(prop) = remap else { return false };

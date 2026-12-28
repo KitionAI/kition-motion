@@ -16,6 +16,7 @@
   Time Stretch or Time Remap. Layers crossing either end could still be heard in the longer composition.
   A brief turn back inside the composition stays audible even when two Time Remap readings coincide.
   An expression that keeps the keyed value now preserves both turns and jumps across the boundary.
+  On an eased Time Remap with an expression, the sound also ends exactly at the boundary.
 - In a project that others edit too, a step another app sends is refused when the project changed since the app
   read it. That was dropped on the way to the engine.
 - A layer copied with the one its effect reads (a map, a matte) reads the copy of that layer, in another composition

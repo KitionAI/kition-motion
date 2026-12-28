@@ -711,6 +711,28 @@ fn nested_audio_expression_keeps_a_jump_from_a_held_key_outside_the_child() {
 }
 
 #[test]
+fn nested_audio_expression_ends_with_the_child_on_an_eased_curve() {
+    use kition_motion_keyframe::{Ease, Interp};
+    // Out of the child on the way up, and back into it on the way down.
+    for keys in [[(0.0, 0.0), (1.0, 1.0)], [(0.0, 1.0), (1.0, 0.0)]] {
+        let (mut p, cid) = expressed_remap(&keys, "value");
+        let remap = p.comp_mut(cid).unwrap().layers[0].props.get_mut("timeRemap").unwrap();
+        (remap.keys[0].out_interp, remap.keys[1].in_interp) = (Interp::Bezier, Interp::Bezier);
+        remap.keys[0].out_ease = vec![Ease { speed: 0.0, influence: 0.9 }];
+        remap.keys[1].in_ease = vec![Ease { speed: 0.0, influence: 0.1 }];
+        let src = Signal(|_| (0.25, -0.25));
+        let expression = RemapExpression::default();
+        let heard = mix_comp(&p, &src, Some(&expression), cid, Tick::ZERO, SR as usize, SR);
+        let plain = mix(&p, &src, cid, 0.0, SR as usize);
+        for (i, (with, without)) in heard.as_chunks::<2>().0.iter().zip(plain.as_chunks::<2>().0).enumerate() {
+            assert_eq!(with[0] == 0.0, without[0] == 0.0, "sample {i} is {} with the expression and {} without", with[0], without[0]);
+        }
+        let calls = expression.calls.load(Ordering::Relaxed);
+        assert!(calls < SR as usize / 2, "{calls} evaluations in one second");
+    }
+}
+
+#[test]
 fn nested_audio_expression_preserves_holds_and_the_control_rate_between_keys() {
     for (held, text) in [(None, "value"), (Some(Tick::ZERO), "0"), (Some(Tick::from_seconds_f64(0.5)), "0.5")] {
         let (p, cid) = expressed_remap(&[(0.0, 0.0), (1.0, 1.0)], text);
