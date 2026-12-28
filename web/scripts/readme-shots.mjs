@@ -6,8 +6,8 @@
 //   cd web && pnpm install && pnpm run engine      # the engine and fonts in public/
 //   node scripts/readme-shots.mjs [name ...]       # every shot, or only the named ones
 //
-// It needs kition-sdk (the shared runner, tools/readme-shots/) and kition-showcase (the sample)
-// checked out beside this repository, or KITION_SDK and KITION_SHOWCASE naming them. Run it with
+// It needs kition-base (the shared runner, tools/readme-shots/) and kition-showcase (the sample)
+// checked out beside this repository, or KITION_BASE and KITION_SHOWCASE naming them. Run it with
 // no HTTP proxy set; CHROME may name a Chrome or Chromium executable. Every step is what a person
 // does in the editor: clicks on the time ruler, the timeline's layers and the ribbon. When pngquant
 // is installed, each picture is then shrunk with `pngquant --quality 70-90` (a README picture is at
@@ -18,9 +18,9 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const sdk = path.resolve(process.env.KITION_SDK ?? path.join(web, '..', '..', 'kition-sdk'))
+const base = path.resolve(process.env.KITION_BASE ?? path.join(web, '..', '..', 'kition-base'))
 const showcase = path.resolve(process.env.KITION_SHOWCASE ?? path.join(web, '..', '..', 'kition-showcase'))
-const { takeShots } = await import(pathToFileURL(path.join(sdk, 'tools/readme-shots/shots.mjs')).href)
+const { takeShots } = await import(pathToFileURL(path.join(base, 'tools/readme-shots/shots.mjs')).href)
 
 const SAMPLE = path.join(showcase, 'motion', 'lumen-studio-logo-reveal', 'lumen-studio-logo-reveal.kmotion')
 

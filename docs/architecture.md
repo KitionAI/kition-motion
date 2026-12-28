@@ -9,24 +9,24 @@ and drive it through the same command registry.
 
 ## The kit and its host
 
-- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-sdk's
+- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-base's
   shared kit UI library) with the menu bar, the composition viewer, the transport, the layer
   timeline and the Transform properties. A host (Kition, or `web/dev.html` for development) shows
-  it in an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk
+  it in an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`, kition-base
   `docs/platform/reference/ui-protocol.md`). The editor is styled only with the host's theme tokens
   and the SDK editor's components; ribbon labels and command titles are translated by `PHRASES` in
   `web/src/strings.ts` (the editor's own `en-US` and `zh-CN` strings). Files go only through the
   host.
-- `bindings/wasm` compiles the engine to WebAssembly on the public `KitionAI/kition-sdk` crate; the
-  editor runs it in a Web Worker. The kit contract and the Kition platform rules live in kition-sdk
+- `bindings/wasm` compiles the engine to WebAssembly on the public `KitionPkg/kition-base` crate; the
+  editor runs it in a Web Worker. The kit contract and the Kition platform rules live in kition-base
   (`docs/platform/kits/engine.md`, `docs/platform/reference/ui-protocol.md`), the agent protocol in
   KHP ([kitharness/kitharness](https://github.com/kitharness/kitharness)); they are changed there,
   not here. `kition-motion-kit` keeps passing `kition_kit::testing::check_contract`, and `kit.json`
-  passes kition-sdk's `tools/check-manifest.mjs`.
+  passes kition-base's `tools/check-manifest.mjs`.
 - Footage is read only through `kition_kit::host` (lent files). The engine never reads the
   filesystem directly and never writes outside memory, and treats a missing file as offline
   footage.
-- [Kition SDK media crates](https://github.com/KitionAI/kition-sdk/tree/main/crates/media)
+- [Kition Base media crates](https://github.com/KitionPkg/kition-base/tree/main/crates/media)
   provide the time base, frame types, file readers, codecs, encoders and the timeline
   interchange formats with the neutral edit timeline they read and write. Motion handles
   footage placement, rendering and export jobs. Motion depends on no other kit.
@@ -102,7 +102,7 @@ behind `bindings/wasm`.
 | L4 | `script` | Scripting: JavaScript (boa) with an After Effects-style object model (`app.project`, comps, layers, properties, render queue) and script windows compatible with ScriptUI (dialogs, palettes, dockable panels; script-host threads so dialogs block `show()`), whose edits run engine commands; AE match names |
 | L4 | `host` | A fully wired `Session` (media, expressions, scripting, WebAssembly plug-ins, exporter) for the frontends |
 | L5 | `kition-motion-kit` | Kition's in-page Motion engine: a host session behind the Kition SDK's `KitDocument`, compiled to WebAssembly; footage through the SDK's lent files |
-| L6 | `kition-motion` | The headless kit executable for Kition's agent, on kition-sdk's `kition-headless` |
+| L6 | `kition-motion` | The headless kit executable for Kition's agent, on kition-base's `kition-headless` |
 
 Allowed same-layer edges: `path → keyframe, raster`, `text → path`, `pdf → svg, text`, `effects → project, text, path, track`,
 `media / expr / export → render`, `export → media`, `lottie → format`, `host → engine, script`,
@@ -132,9 +132,9 @@ Everything animatable is a `Property` in the layer's `PropGroup` tree, addressed
 text animators and shape contents are groups in the same tree.
 
 A project file (`.kmotion`, `application/vnd.kition.motion+zip`) is a ZIP container
-(the Kition document file of kition-sdk's `KitModel` M25 to M27, read and written by kition-sdk's `kition-container` through `kdm_model::container`): a stored `mimetype` entry
+(the Kition document file of kition-base's `KitModel` M25 to M27, read and written by kition-base's `kition-container` through `kdm_model::container`): a stored `mimetype` entry
 first, `meta.json` (the format and its version, the kit, the KDM and schema versions and the
-project's document id) and `content.json`, the project's KDM content (kition-sdk data model 7.4:
+project's document id) and `content.json`, the project's KDM content (kition-base data model 7.4:
 the `kit.motion` KDM state's state with its document id and object ids, no history). Opening a file
 loads that content as the project's KDM state (`kdm_model::file::open_file`), so the document keeps
 its identity and its objects keep their ids across saves, copies and machines; saving writes the
@@ -169,7 +169,7 @@ project that needs one is not opened.
 
 ### 3.1 Stored values
 
-What a `.kmotion`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M30 and `KitLinks`
+What a `.kmotion`'s `content.json` holds follows kition-base's `KitModel` M28 to M30 and `KitLinks`
 LR-S1, and it is the same JSON that commands take and answer and the engine's project JSON holds
 (one value, one JSON form). The engine's Rust types carry it in their serde attributes;
 `kition_motion_project::stored` and `kition_motion_keyframe::stored` hold the values whose JSON
@@ -201,7 +201,7 @@ pipeline are written from the Rust values, so their output does not follow from 
   chosen in Effect Controls or given as text to a command: Apply Color LUT's LUT, an OCIO config
   or file transform, Lumetri's LUTs, Mocha shape data; a data footage item's text) is an asset
   reference (`{"asset":"kition-asset:<sha256>","mime":"text/plain","name":"look.cube"}`,
-  kition-sdk's `kdm.AssetRef`, `KitModel` M30): the host keeps the bytes in its asset store and a
+  kition-base's `kdm.AssetRef`, `KitModel` M30): the host keeps the bytes in its asset store and a
   package carries them as `assets/<sha256>`. The engine draws with a copy it holds by hash
   (`kition_motion_keyframe::file`): the editor keeps every asset the project names in the host's
   store and hands the engine the bytes of those it lacks (`assets`, `wantedAssets`, `addBlobs`);
@@ -211,7 +211,7 @@ pipeline are written from the Rust values, so their output does not follow from 
   none; a layer whose effect names an asset not here yet draws without it and is not cached.
 - **Links.** A footage item's file, each frame of an image sequence, a proxy's file and a file of
   the workspace an effect's file parameter names are files of the workspace, stored as links
-  (`{"kind":"media","target":{"path":"clips/shot.mov"}}`, kition-sdk's `kdm.Link`) in `file`,
+  (`{"kind":"media","target":{"path":"clips/shot.mov"}}`, kition-base's `kdm.Link`) in `file`,
   `sequence` and a file parameter's `value`, the path relative to the project; an image
   sequence is one link per frame file, in play order, because a sequence imported in alphabetical
   order or with gaps in its numbering names files no pattern describes. The links the project
@@ -608,7 +608,7 @@ File ▸ Import / Export ▸ Editing Timeline… go through the public
 interchange formats editing apps read and write, not the native `.prproj` file (it has no
 public specification; supporting it awaits a decision). `crates/formats/interchange` (L3, no file I/O)
 maps the SDK's neutral edit timeline (`kition-media-timeline`, parsed and written by
-`kition-media-interchange`, pinned at the same git revision as the other kition-sdk crates; pure
+`kition-media-interchange`, pinned at the same git revision as the other kition-base crates; pure
 Rust, builds for wasm32) to compositions and back. Documents name Kition Motion as their producer
 (`kition_motion_interchange::producer`). What the timeline types (picture size, transforms,
 opacity, levels) is read from any kit's OpenTimelineIO document; what is another product's own in
@@ -699,7 +699,7 @@ The kit has twelve font files of kition-resources: five Inter, JetBrains Mono, N
 Droid Sans Fallback and NanumGothic. The page's engine and `kition-motion` hold none of them: they are files
 `resources.lock.json` lists, read when a project needs them (E9c), so both draw a project alike.
 
-- `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
+- `text::shipped` describes each file (names, style, weight, characters), written by kition-base's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
   they would the font itself, and ask for nothing. It keeps its id when the file comes.
 - What needs the file (shaping, metrics, an outline) notes it as wanted; `package_resources()` of the kit answers what was noted.
@@ -719,7 +719,7 @@ A host opens the saved project together with its KDM snapshot, then starts order
 
 The headless `kition-motion` serves the same live members (`model.liveStart`, `model.liveExport`, `model.liveReceive`, `model.liveAccept`, listed in `kit.json` `headless.features`), so a host that archives a session replays its ordered changes onto the last saved snapshot and saves the project.
 
-**Comments.** People discuss the project in comment threads (`comment.list`, `add`, `reply`, `edit`, `resolve`, `move`, `delete`; `kdm_model::comments`, the shared `CommentThread` and `Comment` objects beside the project, so a `.kmotion` keeps them; a file read again after another program changed it brings its threads with the rest of it). The commands are kition-sdk's shared ones (`kition_kit::comments`); Motion gives their anchor (`MotionAnchors`) and says where each thread is now. A thread is anchored to layers of one composition (by their object ids; the pin sits on the first layer's box at the current time, so it follows the layer, also while the time is outside the layer's in and out points), to a point of a composition, or to a moment of a composition alone (`page` and `time`, no point), and to a time of it (`anchor.time`, Motion's own key: the frame the comment is about). Comments are not part of undo: each write is one transaction of the caller's principal with a `system` origin (`MotionSession::write_comments`), never a step of anyone's undo stack, so Undo and Redo, and the engine's count of KDM state steps per history entry, take back project changes only. A comment is written as its caller; only its author changes its text. Deleting and moving follow the one permission rule by the person's role (KitCommon CM-C12; the editor sets it, `setCommentRole`): one who may edit deletes and moves any comment or thread, one who may only comment only their own comments and a thread whose every comment is theirs, one who may only view changes nothing (`read-only`). `comment.add`, `comment.reply` and `comment.edit` keep the people the text mentions (`mentions`, `kdm.CommentMentions`, CM-C13), checked against the body; `comment.list` gives them back. The editor (`CommentPins.tsx`) marks every thread at its time on the time ruler and a thread on layers on their rows too; the viewer's pin shows only while the current time is within half a second of the thread's (or while it is the selected thread), and a resolved thread has no mark unless it is selected. A press on a mark shows the thread beside it (`markers: 'kit'`), selects it and goes to its time; selecting it in the panel opens its composition at its time and draws its marks stronger. New Comment goes on what the person points at: the selected layers at the current time (the viewer's and a row's right-click menus, the panel's New, Cmd/Ctrl+Alt+M), a point of the picture (the viewer's New Comment Here), or a moment (the ruler's right-click menu, at the time pressed); with nothing selected the field opens saying to click the picture and its Send stays disabled until a press in the picture gives the thread that point or a chosen layer gives it the layer (Escape cancels); a thread is never put where the person did not point. While the comment is written its place stays marked: the layers outlined and their rows framed, the point as a dashed pin, the time on the ruler. In a read-only project a press on the picture selects the layer under it, so a person who may only comment points at layers as an editor does; a thread's commands hold `thread:<id>` with the comment permission (a new thread takes none), so a person who may only comment comments on a read-only project. A marker's comment is the marker's own text, not a review comment.
+**Comments.** People discuss the project in comment threads (`comment.list`, `add`, `reply`, `edit`, `resolve`, `move`, `delete`; `kdm_model::comments`, the shared `CommentThread` and `Comment` objects beside the project, so a `.kmotion` keeps them; a file read again after another program changed it brings its threads with the rest of it). The commands are kition-base's shared ones (`kition_kit::comments`); Motion gives their anchor (`MotionAnchors`) and says where each thread is now. A thread is anchored to layers of one composition (by their object ids; the pin sits on the first layer's box at the current time, so it follows the layer, also while the time is outside the layer's in and out points), to a point of a composition, or to a moment of a composition alone (`page` and `time`, no point), and to a time of it (`anchor.time`, Motion's own key: the frame the comment is about). Comments are not part of undo: each write is one transaction of the caller's principal with a `system` origin (`MotionSession::write_comments`), never a step of anyone's undo stack, so Undo and Redo, and the engine's count of KDM state steps per history entry, take back project changes only. A comment is written as its caller; only its author changes its text. Deleting and moving follow the one permission rule by the person's role (KitCommon CM-C12; the editor sets it, `setCommentRole`): one who may edit deletes and moves any comment or thread, one who may only comment only their own comments and a thread whose every comment is theirs, one who may only view changes nothing (`read-only`). `comment.add`, `comment.reply` and `comment.edit` keep the people the text mentions (`mentions`, `kdm.CommentMentions`, CM-C13), checked against the body; `comment.list` gives them back. The editor (`CommentPins.tsx`) marks every thread at its time on the time ruler and a thread on layers on their rows too; the viewer's pin shows only while the current time is within half a second of the thread's (or while it is the selected thread), and a resolved thread has no mark unless it is selected. A press on a mark shows the thread beside it (`markers: 'kit'`), selects it and goes to its time; selecting it in the panel opens its composition at its time and draws its marks stronger. New Comment goes on what the person points at: the selected layers at the current time (the viewer's and a row's right-click menus, the panel's New, Cmd/Ctrl+Alt+M), a point of the picture (the viewer's New Comment Here), or a moment (the ruler's right-click menu, at the time pressed); with nothing selected the field opens saying to click the picture and its Send stays disabled until a press in the picture gives the thread that point or a chosen layer gives it the layer (Escape cancels); a thread is never put where the person did not point. While the comment is written its place stays marked: the layers outlined and their rows framed, the point as a dashed pin, the time on the ruler. In a read-only project a press on the picture selects the layer under it, so a person who may only comment points at layers as an editor does; a thread's commands hold `thread:<id>` with the comment permission (a new thread takes none), so a person who may only comment comments on a read-only project. A marker's comment is the marker's own text, not a review comment.
 
 | Edit | Lease and lifetime |
 |---|---|

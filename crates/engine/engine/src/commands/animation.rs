@@ -378,15 +378,7 @@ pub fn specs() -> Vec<CommandSpec> {
             has_selected_props,
             add_keyframe
         ),
-        cmd!(
-            "keyframe.exponentialScale",
-            "Exponential Scale",
-            ["Animation", "Keyframe Assistant"],
-            None,
-            "{}",
-            has_keys,
-            exponential_scale
-        ),
+        cmd!("keyframe.exponentialScale", "Exponential Scale", ["Animation", "Keyframe Assistant"], None, "{}", has_keys, exponential_scale),
         cmd!(
             "text.addSelector",
             "Add Text Selector",

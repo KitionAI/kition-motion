@@ -1,4 +1,4 @@
-// KitCommon 1.0 in the editor, on the sample project: kition-sdk's shared editor test (the export
+// KitCommon 1.0 in the editor, on the sample project: kition-base's shared editor test (the export
 // button and the export dialog, the File menu's order, the palette, Mod+F and the find bar, the
 // status bar's zoom control), then what the shared parts do with this kit's commands: the find bar
 // finds a text layer's text and selects the layer, File ▸ Properties… shows the project's facts,
