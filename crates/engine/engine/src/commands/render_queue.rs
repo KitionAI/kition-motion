@@ -1236,7 +1236,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save Preset...",
             [],
             None,
-            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: preset to copy, module?, params?: {setRenderSettings / setOutputModule keys}}",
+            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: preset to copy, module?, params?: object (the parameters of renderQueue.setRenderSettings or renderQueue.setOutputModule)}",
             always,
             save_preset
         ),
