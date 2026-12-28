@@ -440,8 +440,8 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     if (host.readOnly) {
       // A commenter's page: only comment commands write, each with its thread's lease.
       const execute = doc.execute.bind(doc)
-      doc.execute = (command, params = {}, origin, agent, published) => {
-        const edit = () => execute(command, params, origin, agent, published)
+      doc.execute = (command, params = {}, ...stated) => {
+        const edit = () => execute(command, params, ...stated)
         return isCommentCommand(command) ? commentEdit(host, execute, command, params, edit) : edit()
       }
       return () => { doc.execute = execute }
@@ -461,8 +461,9 @@ export function useMotionLeases(host: HostConnection, doc: KitEngine | null, unk
     let pointer: Release | null = null
     let refused = false
     const release = async () => { const held = pointer; pointer = null; await held?.() }
-    doc.execute = (command, params = {}, origin, agent, published) => ordered(async () => {
-      const edit = () => execute(command, params, origin, agent, published)
+    // What a caller states beyond the form (the revision its answer rests on, …) reaches the engine as it came.
+    doc.execute = (command, params = {}, origin, agent, published, ...rest) => ordered(async () => {
+      const edit = () => execute(command, params, origin, agent, published, ...rest)
       if (isCommentCommand(command)) return commentEdit(host, execute, command, params, edit)
       const listed = origin && (origin.kind === 'agent' || published) ? { origin, published } : undefined
       // The editor's catalogue lists the editor's commands: the engine tells a listed one's writes itself.
