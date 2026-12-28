@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - Moving or transforming keyframes keeps edits that arrive during the drag.
   Keys you drag past reappear even if an agent or the host moves another key.
   If the same key changed, the editor asks you to start the drag again.
