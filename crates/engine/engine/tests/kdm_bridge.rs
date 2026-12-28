@@ -763,6 +763,71 @@ impl Live {
     }
 }
 
+#[test]
+fn live_key_drag_leaves_a_new_key_at_the_destination_alone() {
+    for transform in [false, true] {
+        let mut live = Live::new();
+        let red = layer(&live.mine, "Red");
+        let path = "transform/opacity";
+        let frame = live.mine.active_comp().unwrap().frame_duration().0;
+        live.mine.execute("keyframe.select", json!({"keys":[{"layer":red,"path":path,"time":0}]})).unwrap();
+        let drag = |s: &mut Session, n: i64| {
+            if transform {
+                s.execute("keyframe.transform", json!({"timeOffset":n*frame,"merge":"drag","fromStart":true}))
+            } else {
+                s.execute("keyframe.move", json!({"delta":frame,"merge":"drag"}))
+            }
+        };
+        drag(&mut live.mine, 1).unwrap();
+        live.colleague("prop.addKey", json!({"layer":red,"path":path,"time":2*frame,"value":0.25}));
+        let project = live.mine.project.clone();
+        let error = drag(&mut live.mine, 2).unwrap_err().to_string();
+        assert!(error.contains("changed during the drag"), "{error}");
+        assert!(Arc::ptr_eq(&project, &live.mine.project));
+        assert_eq!(opacity_keys(&live.mine, red), [0., 0.25, 1.]);
+        assert!(holds(&live.mine));
+    }
+}
+
+#[test]
+fn live_key_drag_keeps_imported_edits() {
+    use kition_media_time::Tick;
+    for transform in [false, true] {
+        let mut live = Live::new();
+        let (red, blue) = (layer(&live.mine, "Red"), layer(&live.mine, "Blue"));
+        let path = "transform/opacity";
+        let frame = live.mine.active_comp().unwrap().frame_duration().0;
+        live.mine.execute("keyframe.select", json!({"keys":[{"layer":red,"path":path,"time":0}]})).unwrap();
+        let drag = |s: &mut Session, n| {
+            if transform {
+                s.execute("keyframe.transform", json!({"timeOffset":n*frame,"valueOffset":0.1,"merge":"drag","fromStart":true})).unwrap();
+            } else {
+                s.execute("keyframe.move", json!({"delta":frame,"merge":"drag"})).unwrap();
+            }
+        };
+        drag(&mut live.mine, 1_i64);
+        live.colleague("layer.rename", json!({"layer":blue,"name":"Keep"}));
+        live.colleague("prop.set", json!({"layer":red,"path":"transform/rotation","value":45}));
+        live.colleague("prop.addKey", json!({"layer":red,"path":path,"time":Tick::from_seconds_f64(1.).0,"value":0.75}));
+        live.colleague("prop.addKey", json!({"layer":red,"path":path,"time":Tick::from_seconds_f64(2.).0,"value":0.5}));
+        for n in [2, 3] {
+            drag(&mut live.mine, n);
+            assert_eq!(names(&live.mine), ["Red", "Green", "Keep"]);
+            let l = live.mine.active_comp().unwrap().layer(LayerId(red)).unwrap();
+            assert_eq!(l.props.prop("transform/rotation").unwrap().value.as_f64(), 45.);
+            assert_eq!(l.props.prop(path).unwrap().keys[0].time, Tick(n * frame));
+            assert_eq!(opacity_keys(&live.mine, red), [if transform { 0.1 } else { 0. }, 0.75, 0.5]);
+            assert!(holds(&live.mine));
+        }
+        assert_eq!(live.mine.history.undo.len(), 1);
+        assert!(live.mine.undo());
+        assert_eq!(names(&live.mine), ["Red", "Green", "Keep"]);
+        assert_eq!(opacity_keys(&live.mine, red), [0., 0.75, 0.5]);
+        assert_eq!(live.mine.active_comp().unwrap().layer(LayerId(red)).unwrap().props.prop(path).unwrap().keys[0].time, Tick::ZERO);
+        assert!(holds(&live.mine));
+    }
+}
+
 /// What the server accepts at once is one undo step of the KDM state, and one it accepts in the middle
 /// is two. The person's drag is one step of the history whenever that is, and one Undo never takes the
 /// step before it: that was taken with a drag an agent's edit had parted.
@@ -1594,6 +1659,70 @@ fn typing_deleted_again_on_a_type_tool_layer_keeps_the_step_before_the_click() {
     assert_eq!(names(&a), ["Red", "Green", "Blue"], "and no empty layer");
     assert!(holds(&a));
     assert_eq!(a.kdm_resets(), 0);
+}
+
+#[test]
+fn history_stops_at_a_missing_creation() {
+    for delete_layer in [true, false] {
+        let mut s = new_session();
+        let (red, blue) = (layer(&s, "Red"), layer(&s, "Blue"));
+        s.execute("layer.rename", json!({"layer":red,"name":"Keep"})).unwrap();
+        let target = s.history.undo.len();
+        let key = json!({"layer":blue,"path":"transform/rotation"});
+        s.execute("prop.addKey", key.clone()).unwrap();
+        let agent = Origin::agent("test");
+        if delete_layer {
+            s.execute_as("edit.delete", json!({"layers":[blue]}), &agent).unwrap();
+        } else {
+            assert_eq!(s.execute_as("prop.toggleKey", key, &agent).unwrap(), false);
+        }
+        let version = s.version().unwrap();
+        let moved = s.execute("edit.history.goto", json!({"steps":-1})).unwrap();
+        assert_eq!(moved["current"], target);
+        assert_eq!(s.version().unwrap(), version);
+        assert_eq!(names(&s)[0], "Keep");
+        assert_eq!(names(&s).contains(&"Blue".to_string()), !delete_layer);
+        if !delete_layer {
+            let l = s.active_comp().unwrap().layer(LayerId(blue)).unwrap();
+            assert!(l.props.prop("transform/rotation").unwrap().keys.is_empty());
+        }
+        assert!(s.undo());
+        assert_eq!(names(&s)[0], "Red");
+        assert!(s.redo());
+        assert_eq!(names(&s)[0], "Keep");
+        assert!(holds(&s));
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
+#[test]
+fn history_stops_at_a_missing_creation_after_redo() {
+    let mut s = new_session();
+    let red = layer(&s, "Red");
+    s.execute("layer.rename", json!({"layer":red,"name":"Keep"})).unwrap();
+    let target = s.history.undo.len();
+    s.execute("layer.newNull", json!({"name":"Temporary"})).unwrap();
+    assert!(s.undo());
+    assert!(s.redo());
+    let added = layer(&s, "Temporary");
+    s.execute_as("edit.delete", json!({"layers":[added]}), &Origin::agent("test")).unwrap();
+    assert!(s.undo());
+    assert_eq!(s.history.undo.len(), target);
+    assert_eq!(names(&s), ["Keep", "Green", "Blue"]);
+    assert!(holds(&s));
+}
+
+#[test]
+fn history_stops_at_a_missing_creation_but_replays_a_deletion() {
+    let mut s = new_session();
+    let (red, blue) = (layer(&s, "Red"), layer(&s, "Blue"));
+    s.execute("edit.delete", json!({"layers":[blue]})).unwrap();
+    s.execute_as("layer.rename", json!({"layer":red,"name":"Keep"}), &Origin::agent("test")).unwrap();
+    assert!(s.undo());
+    assert_eq!(names(&s), ["Keep", "Green", "Blue"]);
+    assert!(s.redo());
+    assert_eq!(names(&s), ["Keep", "Green"]);
+    assert!(holds(&s));
 }
 
 #[test]

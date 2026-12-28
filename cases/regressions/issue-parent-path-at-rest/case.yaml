@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-parent-path-at-rest
+feature: motion.layer.basics
+intent: >-
+  A layer facing along its path keeps its angle in motion and at rest.
+  If a parent change cannot preserve both, it stops before any layer changes.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/parenting_3d_position.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: parenting_3d_position, filter: parenting_along_path }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

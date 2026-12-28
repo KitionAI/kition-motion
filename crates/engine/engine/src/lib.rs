@@ -243,6 +243,8 @@ pub struct KeyMove {
     pub merge: String,
     pub from: Vec<KeyRef>,
     pub total: Tick,
+    /// The times changed by the last preview and what it left at each one.
+    pub(crate) written: HashMap<(LayerId, Uid), Vec<(Tick, Option<kition_motion_keyframe::Keyframe>)>>,
 }
 
 /// Keyframes of one property on the keyframe clipboard.
@@ -296,6 +298,9 @@ pub struct EditorState {
     /// Selected properties / groups (by uid) of selected layers.
     pub selected_props: Vec<(LayerId, Uid)>,
     pub selected_keys: Vec<KeyRef>,
+    /// Exact moves in the last edit, also used when a call puts the viewer's keys back.
+    #[serde(skip)]
+    pub retimed_keys: HashMap<(ItemId, KeyRef), Tick>,
     pub project_selection: Vec<ItemId>,
     /// Layer clipboard (serialized layers) and keyframe clipboard.
     #[serde(skip)]
@@ -440,6 +445,33 @@ pub enum Event {
     },
     /// Drop cached frames / renders (Edit ▸ Purge).
     PurgeCaches,
+}
+
+impl EditorState {
+    /// Roving preserves key order. Match the times by index before any selection
+    /// is restored, including when a key takes another key's old time.
+    pub(crate) fn retime_roving(&mut self, comp: ItemId, layer: LayerId, prop: &mut kition_motion_project::Property) {
+        let before: Vec<_> = prop.keys.iter().enumerate().filter(|(_, k)| k.roving).map(|(i, k)| (i, k.time)).collect();
+        if kition_motion_keyframe::retime_roving(&mut prop.keys, prop.spatial) {
+            for (i, time) in before {
+                if let Some(key) = prop.keys.get(i).filter(|key| key.time != time) {
+                    self.retimed_keys.insert((comp, KeyRef { layer, prop: prop.uid, time }), key.time);
+                }
+            }
+        }
+    }
+
+    fn follow_retimed_keys(&mut self) {
+        if self.retimed_keys.is_empty() {
+            return;
+        }
+        let Some(comp) = self.active_comp else { return };
+        for key in &mut self.selected_keys {
+            if let Some(time) = self.retimed_keys.get(&(comp, *key)) {
+                key.time = *time;
+            }
+        }
+    }
 }
 
 pub struct Session {
@@ -754,6 +786,9 @@ impl Session {
     /// call as it was made, `keys` and all, so replaying it acts on the same keys.
     fn execute_journaled(&mut self, id: &str, params: Value, journaled: Option<Value>) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
+        if spec.journal {
+            self.state.retimed_keys.clear();
+        }
         // A keyframe command given `keys` acts on them, whatever is selected; the selection is
         // left as it was.
         if params.get("keys").is_some() && commands::KEY_COMMANDS.contains(&id) {
@@ -769,6 +804,9 @@ impl Session {
             }
             let r = self.execute_journaled(id, rest, Some(journaled.unwrap_or(params)));
             self.state.selected_keys = selected;
+            if r.is_ok() {
+                self.state.follow_retimed_keys();
+            }
             return r;
         }
         if let Err(why) = (spec.enabled)(self) {
@@ -911,7 +949,9 @@ impl Session {
         let next = self.next_id();
         p.next_id = next;
         let mut st = self.state.clone();
+        st.retimed_keys.clear();
         let r = f(&mut p, &mut st)?;
+        st.follow_retimed_keys();
         // A layer a Layer ▸ New command made in the editor: the editor's label for its kind.
         if self.labeling_new_layers
             && let Some(labels) = &self.new_layer_labels
@@ -966,12 +1006,13 @@ impl Session {
             self.history.merge_key = merge.map(str::to_string);
         }
         self.project = Arc::new(p);
-        self.state = st;
         self.bump();
+        self.state = st;
         Ok(r)
     }
 
     pub fn bump(&mut self) {
+        self.state.retimed_keys.clear();
         self.bridge.id_floor = self.next_id();
         self.revision += 1;
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
@@ -1088,20 +1129,29 @@ impl Session {
     fn follow_selected_keys(&mut self, before: &Project) {
         let Some(cid) = self.active_comp_id() else { return };
         let (Some(now), Some(was)) = (self.project.comp(cid), before.comp(cid)) else { return };
-        let times = |comp: &Comp, k: &KeyRef| {
-            comp.layer(k.layer).and_then(|l| l.props.find(k.prop)).map(|p| p.keys.iter().map(|key| key.time).collect::<Vec<_>>())
-        };
+        fn keys<'a>(comp: &'a Comp, k: &KeyRef) -> Option<&'a [kition_motion_keyframe::Keyframe]> {
+            Some(&comp.layer(k.layer)?.props.find(k.prop)?.keys)
+        }
         let followed: Vec<KeyRef> = self
             .state
             .selected_keys
             .iter()
             .map(|k| {
-                let (Some(here), Some(there)) = (times(now, k), times(was, k)) else { return *k };
-                if here.contains(&k.time) {
+                let (Some(here), Some(there)) = (keys(now, k), keys(was, k)) else { return *k };
+                // Between the same fixed keys, roving keys keep their order even
+                // when one takes another's old time.
+                if let Some(i) = kition_motion_keyframe::key_at(there, k.time)
+                    && there[i].roving
+                    && here.len() == there.len()
+                    && here.iter().zip(there).all(|(a, b)| a.roving == b.roving && (a.roving || a.time == b.time))
+                {
+                    return KeyRef { time: here[i].time, ..*k };
+                }
+                if kition_motion_keyframe::key_at(here, k.time).is_some() {
                     return *k;
                 }
-                let gone: Vec<Tick> = there.iter().copied().filter(|t| !here.contains(t)).collect();
-                let came: Vec<Tick> = here.iter().copied().filter(|t| !there.contains(t)).collect();
+                let gone: Vec<Tick> = there.iter().map(|key| key.time).filter(|t| kition_motion_keyframe::key_at(here, *t).is_none()).collect();
+                let came: Vec<Tick> = here.iter().map(|key| key.time).filter(|t| kition_motion_keyframe::key_at(there, *t).is_none()).collect();
                 match gone.iter().position(|t| *t == k.time).and_then(|i| came.get(i)) {
                     Some(t) if gone.len() == came.len() => KeyRef { time: *t, ..*k },
                     _ => *k,

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-collect-dot-segments
+feature: motion.file.projects
+intent: >-
+  Collect Files resolves dot segments before it checks for links above the project
+  or reserves names for missing files. The original project keeps the supplied paths.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: collect_dot_segments }
+  - cargo-test: { package: kition-motion-kit, filter: collect_dot_segments }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

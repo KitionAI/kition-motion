@@ -2,7 +2,7 @@
 //! inspection for the Keyframe Velocity / Keyframe Interpolation dialogs.
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Ease, Interp, Keyframe, key_at, retime_roving, side_ease};
+use kition_motion_keyframe::{Ease, Interp, Keyframe, key_at, side_ease};
 use kition_motion_project::{LayerId, ParamUi, Property, Uid};
 use serde_json::{Value, json};
 
@@ -168,13 +168,21 @@ pub(super) fn paste_keys(s: &mut Session, p: &Value, reverse: bool) -> Result<Va
                 }
                 sel.push(KeyRef { layer: *lid, prop: *uid, time: lt });
             }
-            retime_roving(&mut pr.keys, pr.spatial);
         }
-        let count = sel.len();
+        // Several copied layers can feed the same property. Its path is complete
+        // only after all of their keys have been placed.
+        let pasted: std::collections::BTreeSet<_> = plan.iter().map(|&(lid, uid, _)| (lid, uid)).collect();
+        for (lid, uid) in pasted {
+            if let Some(pr) = comp.layer_mut(lid).and_then(|l| l.props.find_mut(uid)) {
+                st.retime_roving(cid, lid, pr);
+            }
+        }
         if select {
             st.selected_keys = sel;
+            Ok(json!(st.selected_keys.len()))
+        } else {
+            Ok(json!(sel.len()))
         }
-        Ok(json!(count))
     })
 }
 
@@ -284,12 +292,11 @@ fn set_key(s: &mut Session, p: &Value) -> Result<Value> {
             nt = if lo <= hi { Tick(nt.0.clamp(lo, hi)) } else { old_t };
             pr.keys[i].time = nt;
         }
-        retime_roving(&mut pr.keys, pr.spatial);
-        let nt = pr.keys.get(i).map(|k| k.time).unwrap_or(nt);
         for k in st.selected_keys.iter_mut().filter(|k| k.layer == lid && k.prop == uid && k.time == old_t) {
             k.time = nt;
         }
-        Ok(nt)
+        st.retime_roving(cid, lid, pr);
+        Ok(pr.keys.get(i).map(|k| k.time).unwrap_or(nt))
     })?;
     let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
     Ok(key_timing(layer, nt))

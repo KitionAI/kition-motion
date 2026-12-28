@@ -683,8 +683,9 @@ impl ParentFix {
     }
 
     /// Re-express the layer's Position, Rotation and Scale (every key) in the new parent's space.
-    pub fn apply(&self, l: &mut Layer) {
+    pub fn apply(&self, l: &mut Layer, cid: ItemId, st: &mut crate::EditorState) {
         let Some(tr) = l.props.sub_mut("transform") else { return };
+        let mut retime = |pr: &mut Property| st.retime_roving(cid, self.layer, pr);
         // (Refused before, where it cannot be done: [`parent_fixes`].)
         let separate = tr.get("positionX").is_some();
         for moved in self.dimensions(tr).unwrap_or_default() {
@@ -706,7 +707,7 @@ impl ParentFix {
                     let v = m.apply_vec(kition_motion_geom::Vec3::from(v));
                     [v.x, v.y, v.z]
                 };
-                map_path(pr, &map_position, &turned, position_speed);
+                map_path(pr, &map_position, &turned, position_speed, &mut retime);
             }
             if let Some((orientation, factor)) = self.pose_3d {
                 if let Some(pr) = tr.get_mut("orientation") {
@@ -741,7 +742,7 @@ impl ParentFix {
                 KV::Vec3([q.x, q.y, c[2]])
             };
             let turned = |v: [f64; 3]| [a[0][0] * v[0] + a[0][1] * v[1], a[1][0] * v[0] + a[1][1] * v[1], v[2]];
-            map_path(pr, &moved, &turned, uniform_scale_2d(m));
+            map_path(pr, &moved, &turned, uniform_scale_2d(m), &mut retime);
         }
         let (dr, k) = (self.rotation, self.scale);
         if let Some(pr) = tr.get_mut("rotation") {
@@ -768,8 +769,14 @@ fn uniform_scale_2d(m: kition_motion_geom::Mat3) -> Option<f64> {
 
 /// Takes Position, or its motion path, into another space: each value with `moved`, the tangents,
 /// which are vectors, with `turned`, and the speeds along the path times `speed`.
-fn map_path(pr: &mut kition_motion_project::Property, moved: &dyn Fn(&KV) -> KV, turned: &dyn Fn([f64; 3]) -> [f64; 3], speed: Option<f64>) {
-    use kition_motion_keyframe::{retime_roving, spatial_segment_length};
+fn map_path(
+    pr: &mut Property,
+    moved: &dyn Fn(&KV) -> KV,
+    turned: &dyn Fn([f64; 3]) -> [f64; 3],
+    speed: Option<f64>,
+    retime: &mut dyn FnMut(&mut Property),
+) {
+    use kition_motion_keyframe::spatial_segment_length;
     let lengths = if pr.spatial && speed.is_none() {
         (0..pr.keys.len().saturating_sub(1)).map(|i| spatial_segment_length(&pr.keys, i)).collect::<Vec<_>>()
     } else {
@@ -797,7 +804,7 @@ fn map_path(pr: &mut kition_motion_project::Property, moved: &dyn Fn(&KV) -> KV,
                 }
             }
         }
-        retime_roving(&mut pr.keys, true);
+        retime(pr);
     } else if let Some(factor) = speed
         .filter(|_| pr.spatial)
         .filter(|factor| pr.keys.iter().flat_map(|key| key.in_ease.iter().chain(&key.out_ease)).all(|ease| (ease.speed * *factor).is_finite()))
@@ -977,14 +984,10 @@ pub(crate) fn parent_fixes(
                 if uniform_scale_2d(m).is_none() || tr.get("positionX").is_some() || tr.get("rotation").is_some_and(Property::has_expression) {
                     return Err(bad(cmd, format!("`{}` cannot keep its angle along this path. Turn off Auto-Orient first{instead}", l.name)));
                 }
-                // Auto-Orient reads the transformed tangent. It already includes the turn.
-                if kition_motion_render::three_d::camera::path_tangent(&ectx, l).is_some() {
-                    fix.rotation = 0.0;
-                } else if fix.rotation.abs() > 1e-9 {
-                    return Err(bad(
-                        cmd,
-                        format!("`{}` has no direction here. Choose a time when it moves or turn off Auto-Orient{instead}", l.name),
-                    ));
+                // The tangent includes the turn only while the layer moves. One rotation
+                // offset cannot cancel the turn at rest and also keep the moving angle.
+                if fix.rotation.abs() > 1e-9 {
+                    return Err(bad(cmd, format!("`{}` would turn when its path has no direction. Turn off Auto-Orient first{instead}", l.name)));
                 }
             }
             Ok(fix)
@@ -1109,12 +1112,12 @@ fn set_parent(s: &mut Session, p: &Value) -> Result<Value> {
     let compensate = b_p(p, "compensate").unwrap_or(true);
     let raw = ", or pass `compensate: false`, which keeps every value and key as it is and lets the layer move";
     let fixes = if compensate { parent_fixes(s, cid, &ids, parent, s.time_of(cid), ("layer.setParent", raw))? } else { vec![] };
-    s.edit("Parent", None, |proj, _| {
+    s.edit("Parent", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         for l in comp.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
             l.parent = parent;
             if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
-                f.apply(l);
+                f.apply(l, cid, st);
             }
         }
         Ok(())
@@ -1393,11 +1396,11 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
     }
     mattes_together(&comp, &ids, c)?;
     let (orphans, fixes) = precompose_parents(s, cid, &ids, &[], c)?;
-    let unparent = |l: &mut Layer| {
+    let unparent = |l: &mut Layer, st: &mut crate::EditorState| {
         if orphans.contains(&l.id) {
             l.parent = None;
             if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
-                f.apply(l);
+                f.apply(l, cid, st);
             }
         }
     };
@@ -1412,7 +1415,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let mut inner = comp.nested_like(comp.width, comp.height, dur);
         inner.layers = comp.layers.iter().filter(|l| ids.contains(&l.id)).cloned().collect();
         for l in &mut inner.layers {
-            unparent(l);
+            unparent(l, st);
             l.start_time -= offset;
             l.in_point -= offset;
             l.out_point -= offset;
@@ -1426,7 +1429,7 @@ fn precompose(s: &mut Session, p: &Value) -> Result<Value> {
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         let at = c.layers.iter().position(|l| ids.contains(&l.id)).unwrap_or(0);
         c.layers.retain(|l| !ids.contains(&l.id));
-        c.layers.iter_mut().for_each(unparent);
+        c.layers.iter_mut().for_each(|l| unparent(l, st));
         let lid = l.id;
         c.layers.insert(at.min(c.layers.len()), l);
         st.selected_layers = vec![lid];

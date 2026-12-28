@@ -613,23 +613,27 @@ fn parenting_path_speed_and_roving_follow_each_segment() {
                     k
                 })
                 .collect();
+            let middle = kition_motion_engine::KeyRef { layer: LayerId(c), prop: position.uid, time: Tick(300) };
+            s.state.selected_keys = vec![middle];
             let old = s.project.clone();
             parent(&mut s, c, Some(p), true);
             let keys = &s.active_comp().unwrap().layer(LayerId(c)).unwrap().props.prop("transform/position").unwrap().keys;
             assert_eq!(keys[1].time, Tick(if roving { 200 } else { 300 }));
             assert_eq!(keys[1].roving, roving);
+            assert_eq!(s.state.selected_keys, [kition_motion_engine::KeyRef { time: keys[1].time, ..middle }]);
             if !roving {
                 assert!((keys[1].in_ease[0].speed - 6.0).abs() < 1e-9);
                 assert!((keys[1].out_ease[0].speed - 18.0).abs() < 1e-9);
             }
             assert!(s.undo());
             assert!(Arc::ptr_eq(&old, &s.project));
+            assert_eq!(s.state.selected_keys, [middle]);
         }
     }
 }
 
 #[test]
-fn parenting_along_path_turns_once() {
+fn parenting_along_path_keeps_motion_and_rest_together() {
     let (mut s, p, c) = fixture(false, false);
     set(&mut s, p, "transform/rotation", json!(70));
     set(&mut s, c, "transform/rotation", json!(12));
@@ -637,15 +641,31 @@ fn parenting_along_path_turns_once() {
         command(&mut s, "prop.addKey", json!({"layer":c,"path":"transform/position","time":Tick::from_seconds_f64(time).0,"value":value}));
     }
     command(&mut s, "layer.autoOrient", json!({"layer":c,"mode":"alongPath"}));
-    let t = Tick::from_seconds_f64(0.5);
-    let before = world(&s, c, t);
+    let other = solid(&mut s, "Other");
+    let times = [0.5, 1.5].map(Tick::from_seconds_f64);
+    let before = times.map(|t| world(&s, c, t));
+    for t in times {
+        command(&mut s, "time.set", json!({"time":t.0}));
+        let saved = s.project.clone();
+        let undo = s.history.undo.len();
+        let error = s.execute("layer.setParent", json!({"layers":[other,c],"parent":p})).unwrap_err().to_string();
+        assert!(error.contains("Child") && error.contains("Auto-Orient") && error.contains("no direction"), "{error}");
+        assert!(Arc::ptr_eq(&saved, &s.project));
+        assert_eq!(s.history.undo.len(), undo);
+    }
+    set(&mut s, p, "transform/rotation", json!(0));
     for to in [Some(p), None] {
         parent(&mut s, c, to, true);
-        assert!(displacement(before, world(&s, c, t)) < 1e-8);
+        for (t, expected) in times.into_iter().zip(before) {
+            assert!(displacement(expected, world(&s, c, t)) < 1e-8);
+        }
     }
-    command(&mut s, "time.set", json!({"time":Tick::from_seconds_f64(1.5).0}));
+    set(&mut s, p, "transform/rotation", json!(70));
+    parent(&mut s, c, Some(p), false);
+    assert_eq!(s.active_comp().unwrap().layer(LayerId(c)).unwrap().parent, Some(LayerId(p)));
+    command(&mut s, "time.set", json!({"time":times[0].0}));
     let saved = s.project.clone();
-    let error = s.execute("layer.setParent", json!({"layers":[c],"parent":p})).unwrap_err();
-    assert!(error.to_string().contains("no direction"));
+    let error = s.execute("layer.setParent", json!({"layers":[c],"parent":null})).unwrap_err().to_string();
+    assert!(error.contains("Auto-Orient"), "{error}");
     assert!(Arc::ptr_eq(&saved, &s.project));
 }

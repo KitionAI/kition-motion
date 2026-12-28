@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version, comment};
+use kition_kit::kdm::{ActorId, DocId, FieldKind, KdmState, ObjectId, Origin, UndoOutcome, UndoScope, Version, comment};
 use kition_kit::session::{Damage, KitError, KitModel, KitSession, MemoryBlobs, State, state, write_state};
 use kition_motion_project::Project;
 
@@ -25,6 +25,8 @@ pub struct MotionSession {
     inner: KitSession<MotionModel>,
     /// An undo group is open, and whether a transaction in it already made it an undo step.
     group: Option<bool>,
+    /// Undo steps whose whole objects were all present when written.
+    creations: HashMap<UndoScope, Vec<u64>>,
 }
 
 impl std::fmt::Debug for MotionSession {
@@ -112,14 +114,14 @@ impl MotionSession {
         let mut project = project.clone();
         project.next_id = project.next_id.max(slot_base(inner.kdm_state().actor()));
         inner.model_mut().adopt(project, ids);
-        Ok(Self { inner, group: None })
+        Ok(Self { inner, group: None, creations: HashMap::new() })
     }
 
     /// Opens a snapshot (or a full change export) of another KDM state as a new KDM state of a fresh
     /// actor; the view's id counter starts in that actor's slot.
     pub fn open_snapshot(bytes: &[u8]) -> Result<Self> {
         let inner: KitSession<MotionModel> = KitSession::open_snapshot(bytes, Box::new(MemoryBlobs::default()), ActorId::random())?;
-        Ok(Self { inner, group: None })
+        Ok(Self { inner, group: None, creations: HashMap::new() })
     }
 
     /// The view: the project as of the last record, undo, redo or import.
@@ -151,6 +153,9 @@ impl MotionSession {
         self.inner.record(origin, |tx| write_changes(tx, &before, after, &mut ids).map(|_| ()).map_err(KitError::from))?;
         self.inner.model_mut().adopt(after.clone(), ids);
         let wrote = self.inner.version() != version_before;
+        if wrote && let Some(scope) = UndoScope::of(origin.kind) {
+            self.note_creations(scope);
+        }
         let undoable = !matches!(origin.kind, kition_kit::kdm::OriginKind::System | kition_kit::kdm::OriginKind::Import);
         let steps = match &mut self.group {
             _ if !wrote || !undoable => 0,
@@ -222,7 +227,6 @@ impl MotionSession {
     /// each named comment's author's user id and its mentioned people's ids, as one `system`
     /// change labelled `comments` that is no undo step. The project is unchanged.
     pub fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> Result<()> {
-        use kition_kit::kdm::ObjectId;
         self.inner
             .execute(&Origin::system("comments"), |_, tx| {
                 for restored in restorations {
@@ -293,18 +297,61 @@ impl MotionSession {
         self.group.is_some()
     }
 
-    /// Consume just the top edit if it only wrote fields on objects that are gone.
-    /// A deletion can bring objects back, so leave whole-object changes to ordinary undo.
-    pub fn discard_missing_edit(&mut self, scope: UndoScope) -> Result<bool> {
+    // A whole-object touch can mean creation or deletion. Tell them apart while
+    // the step is fresh, before another writer can remove what it created.
+    fn note_creations(&mut self, scope: UndoScope) {
+        let step = self.inner.undo_step(scope);
+        let steps = self.creations.entry(scope).or_default();
+        if steps.last() == Some(&step) {
+            steps.pop();
+        }
         let touches = self.inner.undo_touches_in(scope);
-        if touches.is_empty()
-            || touches.iter().any(|t| t.fields.is_none() || self.inner.kdm_state().exists(&kition_kit::kdm::ObjectId::from_string(&t.id)))
-        {
+        let mut whole = touches.iter().filter(|t| t.fields.is_none()).peekable();
+        if whole.peek().is_some() && whole.all(|t| self.inner.kdm_state().exists(&ObjectId::from_string(&t.id))) {
+            steps.push(step);
+        }
+        steps.drain(..steps.len().saturating_sub(self.inner.undo_depth(scope)));
+    }
+
+    fn forget_taken(&mut self, scope: UndoScope) {
+        let top = self.inner.undo_step(scope);
+        if let Some(steps) = self.creations.get_mut(&scope) {
+            while steps.last().is_some_and(|step| *step > top) {
+                steps.pop();
+            }
+        }
+    }
+
+    /// Consume just the top edit when its targets are gone. A list that held
+    /// a new key can still exist after the key itself has gone.
+    pub fn discard_missing_edit(&mut self, scope: UndoScope) -> Result<bool> {
+        let step = self.inner.undo_step(scope);
+        let created = self.creations.get(&scope).is_some_and(|steps| steps.last() == Some(&step));
+        let state = self.inner.kdm_state();
+        let touches = self.inner.undo_touches_in(scope);
+        if touches.is_empty() {
             return Ok(false);
         }
+        for touch in touches {
+            let id = ObjectId::from_string(&touch.id);
+            if !state.exists(&id) {
+                if touch.fields.is_none() && !created {
+                    return Ok(false); // Undo can bring back a deleted object.
+                }
+                continue;
+            }
+            // A list move also touches the moved item. Only the list owner
+            // can remain when all the items this step added are gone.
+            let Some(fields) = touch.fields.filter(|f| created && !f.is_empty()) else { return Ok(false) };
+            let Ok(ty) = state.object_type(&id) else { return Ok(false) };
+            if !fields.iter().all(|f| state.schema().field(&ty, f).is_ok_and(|field| field.kind == FieldKind::List)) {
+                return Ok(false);
+            }
+        }
         self.group = None;
-        let step = self.inner.undo_step(scope);
-        self.inner.take_back_step(scope, step).map(|(taken, _)| taken)
+        let (taken, _) = self.inner.take_back_step(scope, step)?;
+        self.forget_taken(scope);
+        Ok(taken)
     }
 
     /// Undoes this KDM state's last undo step in `scope` (never imports or repairs, and never the
@@ -317,7 +364,9 @@ impl MotionSession {
         if !self.inner.can_undo_in(scope) {
             return Ok((UndoOutcome::default(), Damage::None));
         }
-        self.inner.undo_in_outcome(scope)
+        let result = self.inner.undo_in_outcome(scope)?;
+        self.forget_taken(scope);
+        Ok(result)
     }
 
     /// Redoes this KDM state's last undone step in `scope`, answering as [`MotionSession::undo_in`].
@@ -326,7 +375,11 @@ impl MotionSession {
         if !self.inner.can_redo_in(scope) {
             return Ok((UndoOutcome::default(), Damage::None));
         }
-        self.inner.redo_in_outcome(scope)
+        let result = self.inner.redo_in_outcome(scope)?;
+        if result.0.is_done() {
+            self.note_creations(scope);
+        }
+        Ok(result)
     }
 
     /// Takes a draft's changes (made on a KDM state forked from this one) in as one transaction of
@@ -337,7 +390,11 @@ impl MotionSession {
     /// fails, changes nothing.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage)> {
         self.end_undo_group();
-        self.inner.merge_changes(bytes, origin)
+        let result = self.inner.merge_changes(bytes, origin)?;
+        if let Some(scope) = result.0 {
+            self.note_creations(scope);
+        }
+        Ok(result)
     }
 
     /// The replicated state merging `bytes` (a draft's changes) would give, the kit's repair of
@@ -356,7 +413,14 @@ impl MotionSession {
     /// another document's snapshot is refused.
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage> {
         self.end_undo_group();
-        self.inner.restore_state(snapshot, origin)
+        let before = self.inner.version();
+        let damage = self.inner.restore_state(snapshot, origin)?;
+        if self.inner.version() != before
+            && let Some(scope) = UndoScope::of(origin.kind)
+        {
+            self.note_creations(scope);
+        }
+        Ok(damage)
     }
 
     pub fn can_undo_in(&self, scope: UndoScope) -> bool {

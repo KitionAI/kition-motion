@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-mask-shared-endpoint
+feature: motion.layer.masks
+intent: >-
+  Mask interpolation counts each new key once. A shared endpoint contributes
+  nothing to the count, even on a reversed layer.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: mask_interpolation_counts_new_times }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

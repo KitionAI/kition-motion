@@ -57,6 +57,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
     let atomic = p.get("atomic").and_then(Value::as_bool).unwrap_or(true);
     let (project, history, state) = (s.project.clone(), s.history.clone(), s.state.clone());
     let mut results: Vec<Value> = Vec::with_capacity(steps.len());
+    let mut retimed = std::collections::HashMap::new();
     for (i, step) in steps.iter().enumerate() {
         let run = |s: &mut Session, results: &[Value]| -> Result<Value> {
             let id = step
@@ -70,7 +71,19 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             let params = substitute(step.get("params").unwrap_or(&json!({})), results)?;
             s.execute_checked(id, params)
         };
-        match run(s, &results) {
+        // A caller restores the viewer's selection once for the whole batch.
+        // Follow each key from its first time through all later moves.
+        s.state.retimed_keys.clear();
+        let result = run(s, &results);
+        for ((comp, key), time) in &mut retimed {
+            if let Some(next) = s.state.retimed_keys.get(&(*comp, crate::KeyRef { time: *time, ..*key })) {
+                *time = *next;
+            }
+        }
+        for (key, time) in s.state.retimed_keys.drain() {
+            retimed.entry(key).or_insert(time);
+        }
+        match result {
             Ok(r) => results.push(r),
             Err(e) => {
                 let id = step.get("command").or_else(|| step.get("id")).and_then(Value::as_str).unwrap_or("?");
@@ -82,6 +95,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
                     s.bump();
                     "; the batch was rolled back (nothing changed)".to_string()
                 } else {
+                    s.state.retimed_keys = retimed;
                     fold(s, &project, &label);
                     format!("; steps 1–{i} were applied")
                 };
@@ -89,6 +103,7 @@ fn batch(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
+    s.state.retimed_keys = retimed;
     fold(s, &project, &label);
     Ok(json!({"steps": results.len(), "results": results}))
 }

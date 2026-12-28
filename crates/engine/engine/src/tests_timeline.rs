@@ -2370,6 +2370,114 @@ fn background_clock_composition_crops_to_the_animated_layer() {
 }
 
 #[test]
+fn paste_count_comes_from_the_clipboard() {
+    let (mut s, layer) = setup();
+    let path = "transform/rotation";
+    animate(&mut s, layer, path, &[(0., json!(20)), (1., json!(50))]);
+    select_prop_keys(&mut s, layer, path);
+    assert_eq!(s.execute("keyframe.copy", json!({})).unwrap(), 2);
+    s.execute("keyframe.select", json!({"keys":[]})).unwrap();
+    let params = json!({"layer":layer,"path":path,"time":kition_media_time::Tick::from_seconds_f64(2.).0});
+    assert_eq!(s.execute_as("keyframe.paste", params.clone(), &crate::Origin::agent("test")).unwrap(), 2);
+    assert!(s.state.selected_keys.is_empty());
+    assert_eq!(s.execute("keyframe.paste", params).unwrap(), 2);
+    assert_eq!(s.state.selected_keys.iter().map(|key| key.time.seconds()).collect::<Vec<_>>(), [2., 3.]);
+}
+
+#[test]
+fn roving_selection_follows_path_edits() {
+    use kition_media_time::Tick;
+    let (mut s, layer) = setup();
+    let path = "transform/position";
+    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+    let second = Tick::from_seconds_f64(1.).0;
+    s.execute("keyframe.select", json!({"keys":[{"layer":layer,"path":path,"time":second}]})).unwrap();
+    s.execute("keyframe.set", json!({"layer":layer,"path":path,"time":2*second,"value":[80,0]})).unwrap();
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], second / 2);
+    s.execute("keyframe.transform", json!({"dim":0,"valueOffset":20})).unwrap();
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], second);
+    s.execute("keyframe.setSpatialTangents", json!({"layer":layer,"path":path,"time":0,"outTangent":[0,50]})).unwrap();
+    let middle = prop(&s, layer, path).keys[1].time;
+    assert!(middle.0 > second);
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], middle.0);
+}
+
+#[test]
+fn roving_selection_on_paste() {
+    use kition_media_time::Tick;
+    let (mut s, layer) = setup();
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "transform/position";
+    animate(&mut s, source, path, &[(0., json!([80, 0]))]);
+    select_prop_keys(&mut s, source, path);
+    s.execute("keyframe.copy", json!({})).unwrap();
+    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+    let uid = prop(&s, layer, path).uid;
+    s.execute("keyframe.select", json!({"keys":[{"layer":layer,"prop":uid,"time":Tick::from_seconds_f64(1.).0}]})).unwrap();
+    let saved = s.call_state();
+    let params = json!({"layer":layer,"path":path,"time":Tick::from_seconds_f64(2.).0});
+    s.execute_as("keyframe.paste", params, &crate::Origin::agent("test")).unwrap();
+    let at = Tick::from_seconds_f64(0.5);
+    assert_eq!(prop(&s, layer, path).keys[1].time, at);
+    assert_eq!(s.state.selected_keys[0].time, at);
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], at.0);
+    s.restore_call_state(&saved);
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], at.0);
+
+    // A pasted roving key takes its time from the destination path.
+    s.execute("keyframe.copy", json!({})).unwrap();
+    animate(&mut s, source, path, &[(0., json!([0, 0])), (2., json!([40, 0]))]);
+    s.execute("keyframe.paste", json!({"layer":source,"path":path,"time":at.0})).unwrap();
+    let info = s.execute("keyframe.info", json!({})).unwrap();
+    assert_eq!(info[0]["layer"], source);
+    assert_eq!(info[0]["time"], Tick::from_seconds_f64(1.).0);
+    assert_eq!(info[0]["roving"], true);
+}
+
+#[test]
+fn roving_selection_on_paste_can_take_another_keys_old_time() {
+    use kition_media_time::Tick;
+    let (mut s, layer) = setup();
+    let source = s.execute("layer.newNull", json!({})).unwrap()["layer"].as_u64().unwrap();
+    let path = "transform/position";
+    animate(&mut s, source, path, &[(0., json!([120, 0]))]);
+    select_prop_keys(&mut s, source, path);
+    s.execute("keyframe.copy", json!({})).unwrap();
+    animate(&mut s, layer, path, &[(0., json!([0, 0])), (1., json!([20, 0])), (2., json!([40, 0])), (3., json!([60, 0]))]);
+    select_prop_keys(&mut s, layer, path);
+    s.execute("keyframe.interpolation", json!({"spatial":"linear","roving":true})).unwrap();
+    let second = Tick::from_seconds_f64(1.).0;
+    s.execute("keyframe.select", json!({"keys":[{"layer":layer,"path":path,"time":2*second}]})).unwrap();
+    let saved = s.call_state();
+    s.set_call_context(None, None, &[crate::context::LayerRef::Id(source)]).unwrap();
+    assert!(s.state.selected_keys.is_empty());
+    let steps = json!({"steps":[
+        {"command":"keyframe.set","params":{"layer":layer,"path":path,"time":3*second,"value":[90,0]}},
+        {"command":"keyframe.paste","params":{"layer":layer,"path":path,"time":3*second}},
+        {"command":"layer.rename","params":{"layer":source,"name":"Source"}}
+    ]});
+    s.execute_as("engine.batch", steps, &crate::Origin::agent("test")).unwrap();
+    s.restore_call_state(&saved);
+    assert_eq!(s.state.selected_keys[0].time.0, second);
+    let saved = s.call_state();
+    s.restore_call_state(&saved);
+    assert_eq!(s.state.selected_keys[0].time.0, second);
+    s.set_call_context(None, None, &[crate::context::LayerRef::Id(source)]).unwrap();
+    s.restore_call_state(&saved);
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], second);
+    s.execute("keyframe.set", json!({"layer":layer,"path":path,"time":3*second,"value":[60,0]})).unwrap();
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], 2 * second);
+    assert!(s.undo());
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], second);
+    assert!(s.redo());
+    assert_eq!(s.execute("keyframe.info", json!({})).unwrap()[0]["time"], 2 * second);
+}
+
+#[test]
 fn background_paste_keeps_the_viewer_selection_and_locked_keys() {
     let (mut s, locked) = setup();
     let target = s.active_comp_id().unwrap();
@@ -2422,6 +2530,36 @@ fn mask_path_time_uses_the_target_playhead() {
     let r = s.execute_checked("track.mask", json!({"comp":comp.0,"layer":layer,"mask":1,"direction":"frameForward","wait":true})).unwrap();
     assert_eq!(r["start"], kition_media_time::Tick::from_seconds_f64(2.0).0);
     assert_eq!(s.time().seconds(), 0.5);
+}
+
+#[test]
+fn mask_interpolation_counts_new_times() {
+    for stretch in [1.0, -2.0] {
+        for (frames, added) in [([0, 1, 2], 0), ([0, 2, 5], 3)] {
+            let (mut s, layer) = setup();
+            let cid = s.active_comp_id().unwrap();
+            let frame = s.active_comp().unwrap().frame_duration();
+            s.execute("mask.new", json!({"layer":layer,"vertices":[[10,10],[90,10],[90,90]],"closed":true})).unwrap();
+            s.edit("Mask keys", None, |p, _| {
+                let l = p.comp_mut(cid).unwrap().layer_mut(kition_motion_project::LayerId(layer)).unwrap();
+                l.stretch = stretch;
+                let times = frames.map(|f| l.layer_time(kition_media_time::Tick(f * frame.0)));
+                let uid = l.props.prop("masks/#1/path").unwrap().uid;
+                let pr = l.props.find_mut(uid).unwrap();
+                for time in times {
+                    kition_motion_keyframe::set_key(&mut pr.keys, kition_motion_keyframe::Keyframe::new(time, pr.value.clone()));
+                }
+                Ok(())
+            })
+            .unwrap();
+            select_prop_keys(&mut s, layer, "masks/#1/path");
+            assert_eq!(s.state.selected_keys.len(), 3);
+            let answer = s.execute("mask.interpolate", json!({})).unwrap();
+            assert_eq!(answer["keys"], added);
+            assert_eq!(prop(&s, layer, "masks/#1/path").keys.len(), 3 + added);
+            assert_eq!(s.execute("mask.interpolate", json!({})).unwrap()["keys"], 0);
+        }
+    }
 }
 
 #[test]

@@ -6,7 +6,7 @@
 //! per-key commands stay as they are; this is no command of its own.
 
 use kition_media_time::Tick;
-use kition_motion_keyframe::{Ease, Interp, Keyframe, retime_roving, spatial_segment_length};
+use kition_motion_keyframe::{Ease, Interp, Keyframe, spatial_segment_length};
 use kition_motion_project::{ItemId, Layer, LayerId, PropGroup, Property};
 use serde_json::{Value, json};
 
@@ -88,7 +88,7 @@ pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd
         }
         (times, replaced)
     };
-    s.edit("Set Keyframes", None, |proj, _| {
+    s.edit("Set Keyframes", None, |proj, st| {
         let l = layer_mut(proj, cid, lid)?;
         let pr = l.props.find_mut(uid).ok_or_else(|| bad(cmd, "no property"))?;
         if pr.static_only {
@@ -128,7 +128,7 @@ pub fn set_keys(s: &mut Session, layer: LayerId, path: &str, keys: &[KeyIn], cmd
         ks.sort_by_key(|(k, _)| k.time);
         let easings: Vec<Easing> = ks.iter().map(|(_, e)| *e).collect();
         pr.keys = ks.into_iter().map(|(k, _)| k).collect();
-        retime_roving(&mut pr.keys, pr.spatial);
+        st.retime_roving(cid, lid, pr);
         if let Some(k) = pr.keys.first() {
             pr.value = k.value.clone();
         }

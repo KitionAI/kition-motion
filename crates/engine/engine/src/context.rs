@@ -112,7 +112,10 @@ impl Session {
         st.times = saved.times;
         st.selected_layers = saved.selected_layers;
         st.selected_props = saved.selected_props;
-        st.selected_keys = saved.selected_keys;
+        if st.selected_keys != saved.selected_keys {
+            st.selected_keys = saved.selected_keys;
+            st.follow_retimed_keys();
+        }
         st.selected_vertices = saved.selected_vertices;
         st.project_selection = saved.project_selection;
         st.camera_points = saved.camera_points;
@@ -169,6 +172,7 @@ impl Session {
         }
         // Checked: now set.
         let st = &mut self.state;
+        st.retimed_keys.clear();
         if st.active_comp != Some(target) {
             st.active_comp = Some(target);
             if !st.open_comps.contains(&target) {

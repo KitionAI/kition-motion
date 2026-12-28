@@ -146,12 +146,12 @@ fn relink_tails(comp: &mut Comp, map: &[(LayerId, LayerId)], targets: &[LayerId]
 
 /// Layers lose their links to the layers in `gone`, which leave the composition: a child keeps
 /// its place (`fixes`, from [`super::layer::orphan_fixes_at`]).
-fn unlink(comp: &mut Comp, gone: &[LayerId], fixes: &[super::layer::ParentFix]) {
+fn unlink(comp: &mut Comp, cid: ItemId, gone: &[LayerId], fixes: &[super::layer::ParentFix], st: &mut crate::EditorState) {
     for l in &mut comp.layers {
         if l.parent.is_some_and(|p| gone.contains(&p)) {
             l.parent = None;
             if let Some(f) = fixes.iter().find(|f| f.layer == l.id) {
-                f.apply(l);
+                f.apply(l, cid, st);
             }
         }
         if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {
@@ -327,7 +327,7 @@ fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
     s.edit("Clear", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(crate::EngineError::NoComp)?;
         comp.layers.retain(|l| !ids.contains(&l.id));
-        unlink(comp, &ids, &fixes);
+        unlink(comp, cid, &ids, &fixes, st);
         st.selected_layers.clear();
         st.selected_props.clear();
         st.selected_keys.clear();
@@ -885,7 +885,7 @@ fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
         let mut next = proj.next_id;
         let c = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
         c.layers.retain(|l| !gone.contains(&l.id));
-        unlink(c, &gone, &fixes);
+        unlink(c, cid, &gone, &fixes, st);
         let shift = |l: &mut Layer, d: Tick| {
             l.start_time += d;
             l.in_point += d;

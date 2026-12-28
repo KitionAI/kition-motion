@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-live-key-drag
+feature: motion.edit.history
+intent: >-
+  Moving or transforming keys during live editing keeps a colleague's changes,
+  including edits to other keys on the same property.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: live_key_drag }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

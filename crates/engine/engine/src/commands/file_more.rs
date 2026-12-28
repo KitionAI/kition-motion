@@ -489,7 +489,17 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             crate::assets::Source::Footage(f) => std::iter::once(&mut f.path).chain(f.sequence.iter_mut()).collect(),
             crate::assets::Source::Link(path) => vec![path],
         };
-        own_names.extend(paths.into_iter().filter_map(|path| own_name(path)).map(|name| name.to_lowercase()));
+        for path in paths {
+            if let Some(name) = own_name(path) {
+                own_names.insert(name.to_lowercase());
+            } else if let Some(relative) = crate::assets::relative_source(path)
+                && let Some(name) = relative.strip_prefix("(Footage)/")
+                && !services.exists(path)
+            {
+                // A missing relative link will be read beside the new project.
+                own_names.insert(name.to_lowercase());
+            }
+        }
     });
     // One copy of a file, wherever the project names it (a frame keeps the number its name ends in).
     let mut done: BTreeMap<String, String> = BTreeMap::new();
@@ -536,10 +546,10 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
             Err(e) => {
                 errors.push(format!("{path}: {e}"));
                 // An upward link is relative to the original project folder.
-                if Path::new(path).starts_with("..")
-                    && !services.exists(path)
+                if !services.exists(path)
+                    && let Some(relative) = crate::assets::above_project(path)
                     && let Some(dir) = s.path.as_deref().and_then(|file| Path::new(file).parent())
-                    && let Ok(source) = std::path::absolute(dir.join(&*path))
+                    && let Ok(source) = std::path::absolute(dir.join(relative))
                     && let Some(source) = source.to_str()
                 {
                     *path = source.to_owned();

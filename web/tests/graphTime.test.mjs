@@ -1,9 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { graphKeys, layerEase } from '../src/timeline/graphTime.ts'
+import { graphKeys, graphTargetsKey, layerEase } from '../src/timeline/graphTime.ts'
 
 const ease = { speed: 24, influence: 0.4 }
 const start = { layerTime: 0, compTime: 3, in: 'linear', out: 'bezier', inEase: [], outEase: [ease], value: [0] }
+
+test('the same graph selection refreshes on stretch and reversal', () => {
+  const layer = { id: 1, name: 'Box', selected: true, switches: { threeD: false }, animated: [{ path: 'transform/rotation', name: 'Rotation' }] }
+  const target = (stretch) => graphTargetsKey([{ ...layer, stretch }])
+  assert.notEqual(target(1), target(2))
+  assert.notEqual(target(2), target(-2))
+  const other = { ...layer, id: 2, selected: false, stretch: 1 }
+  assert.equal(target(-2), graphTargetsKey([{ ...layer, stretch: -2 }, other]))
+})
 
 test('a stretched graph shows and edits speed per composition second', () => {
   const [key] = graphKeys([start], 2, false)

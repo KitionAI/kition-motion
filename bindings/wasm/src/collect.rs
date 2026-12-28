@@ -40,8 +40,9 @@ impl Collected {
     /// the project's own [`FOLDER`] keeps its path, which names a file among the copies then.
     pub fn keep(&mut self, services: &dyn Services, path: &str) {
         let named = |path: &str| Some(path.strip_prefix(FOLDER)?.strip_prefix('/')?.split('/').next()?.to_lowercase());
-        let there = path.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
-        let missing = || named(path).filter(|_| self.bytes(services, path).is_none());
+        let Some(relative) = kition_motion_engine::assets::relative_source(path) else { return };
+        let there = relative.strip_prefix(&self.into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
+        let missing = || named(&relative).filter(|_| self.bytes(services, path).is_none());
         if let Some(name) = there.or_else(missing) {
             self.taken.insert(name);
         }
@@ -98,8 +99,10 @@ impl Collected {
     /// Report the original name before changing the copy.
     fn source(&mut self, services: &dyn Services, path: &mut String) -> Option<Arc<[u8]>> {
         let bytes = self.bytes(services, path);
-        if bytes.is_none() && path.split(['/', '\\']).find(|part| *part != ".") == Some("..") {
-            path.insert_str(0, &"../".repeat(self.into.split('/').count()));
+        if bytes.is_none()
+            && let Some(relative) = kition_motion_engine::assets::above_project(path)
+        {
+            *path = "../".repeat(self.into.split('/').count()) + &relative;
         }
         bytes
     }

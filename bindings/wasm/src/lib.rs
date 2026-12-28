@@ -1193,16 +1193,17 @@ impl MotionDocument {
         let mut file = kdm_model::file::open_file(bytes).map_err(text)?;
         let mut project = file.session.project().clone();
         let mut stay = HashSet::new();
+        let name_of = |path: &str| kition_motion_engine::assets::relative_source(path).unwrap_or_else(|| path.to_owned()).to_lowercase();
         let mut keep = |path: &String| {
             if !moved.contains_key(path) {
-                stay.insert(path.to_lowercase());
+                stay.insert(name_of(path));
             }
         };
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(&mut keep),
             Source::Link(path) => keep(path),
         });
-        if let Some(name) = moved.values().find(|name| stay.contains(&name.to_lowercase())) {
+        if let Some(name) = moved.values().find(|name| stay.contains(&name_of(name))) {
             return Err(format!(
                 "the folder has files of the same names, and a copy was written as {name}, which is the name of a file of the project that is missing: collect into another folder"
             ));
@@ -3324,6 +3325,42 @@ mod tests {
         let asked = doc.take_file("Again/Motion.kmotion").unwrap();
         let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
         assert!(refused.contains("(Footage)/shot/0001 2.png") && refused.contains("another folder"), "{refused}");
+    }
+
+    #[test]
+    fn collect_dot_segments_in_missing_frames() {
+        let mut doc = MotionDocument::create("Shots/Motion.kmotion", 64, 36).unwrap();
+        doc.services.write_file("logo.png", b"another picture").unwrap();
+        let paths = ["media/../../logo.png", "./../next.png", r"media\..\..\last.png", "media/../inside.png"];
+        let clip =
+            Footage { path: paths[0].into(), sequence: paths.map(String::from).to_vec(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let id = Arc::make_mut(&mut doc.session.project).add_item("frames", Default::default(), None, ItemKind::Footage(clip));
+        let answer = doc.collect_files("Job/Copy").unwrap();
+        assert_eq!(answer["missing"], json!(paths));
+        let copy = kdm_model::file::decode(&doc.take_file("Job/Copy/Motion.kmotion").unwrap()).unwrap();
+        let ItemKind::Footage(f) = &copy.item(id).unwrap().kind else { panic!("footage") };
+        assert_eq!(f.path, "../../../logo.png");
+        assert_eq!(f.sequence, ["../../../logo.png", "../../../next.png", "../../../last.png", "media/../inside.png"]);
+        let ItemKind::Footage(original) = &doc.session.project.item(id).unwrap().kind else { panic!("footage") };
+        assert_eq!(original.sequence, paths);
+    }
+
+    #[test]
+    fn collect_dot_segments_reserve_missing_names_in_the_copy() {
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        doc.services.write_file("src/clip.png", b"clip").unwrap();
+        let project = Arc::make_mut(&mut doc.session.project);
+        let missing = "media/../(Footage)/./clip.png";
+        for path in ["src/clip.png", missing] {
+            let clip = Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };
+            project.add_item(path, Default::default(), None, ItemKind::Footage(clip));
+        }
+        let answer = doc.collect_files("Copy").unwrap();
+        assert_eq!(answer["missing"], json!([missing]));
+        assert_eq!(doc.take_file("Copy/(Footage)/clip 2.png").unwrap(), b"clip");
+        let asked = doc.take_file("Copy/Motion.kmotion").unwrap();
+        let moved = [("(Footage)/clip 2.png".to_owned(), "(Footage)/clip.png".to_owned())].into();
+        assert!(MotionDocument::collected_at(&asked, &moved).unwrap_err().contains("another folder"));
     }
 
     #[test]

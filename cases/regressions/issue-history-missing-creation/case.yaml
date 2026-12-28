@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-history-missing-creation
+feature: motion.edit.history
+intent: >-
+  Undo stops at the step that added a key or layer even after someone deletes it.
+  The earlier rename and other people's changes stay in place.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: history_stops_at_a_missing_creation }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

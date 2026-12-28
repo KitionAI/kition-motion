@@ -7,9 +7,9 @@ use kition_motion_keyframe::Keyframe;
 use kition_motion_project::{LayerId, Uid};
 use serde_json::{Value, json};
 
-use super::prop::prop_ref;
+use super::prop::{drag_keys, prop_ref};
 use super::{CommandSpec, b_p, bad, f_p, has_comp, has_keys, merge_p};
-use crate::{EngineError, KeyRef, Result, Session, cmd};
+use crate::{KeyRef, Result, Session, cmd};
 
 fn v3(v: Option<&Value>) -> Option<[f64; 3]> {
     let a = v?.as_array()?;
@@ -23,22 +23,8 @@ fn v3(v: Option<&Value>) -> Option<[f64; 3]> {
 /// drag started and applies to the keys as they were then: keys squeezed onto one frame on the
 /// way, or rounded steps, are never lost; only the final position counts.
 fn transform(s: &mut Session, p: &Value) -> Result<Value> {
-    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     let merge = merge_p(p);
-    let from_start = b_p(p, "fromStart").unwrap_or(false) && merge.is_some();
-    let gesture =
-        from_start && merge.is_some_and(|m| s.history.merge_key.as_deref() == Some(m)) && s.key_move.as_ref().map(|g| g.merge.as_str()) == merge;
-    let (sel, base) = match (&s.key_move, s.history.undo.last()) {
-        (Some(g), Some((_, b))) if gesture => (g.from.clone(), Some(b.clone())),
-        _ => (s.state.selected_keys.clone(), None),
-    };
-    if from_start {
-        s.key_move = merge.map(|m| crate::KeyMove { merge: m.to_string(), from: sel.clone(), total: Tick::ZERO });
-    }
-    // The comp as it was when the drag started (its keys are what the transform applies to).
-    let start = base.clone().unwrap_or_else(|| s.project.clone());
-    let comp = start.comp(cid).ok_or(EngineError::NoComp)?;
-    let fr = comp.frame_rate;
+    let from_start = b_p(p, "fromStart").unwrap_or(false);
     let ts = f_p(p, "timeScale").unwrap_or(1.0);
     let toff = super::tick_p(p, "timeOffset", "keyframe.transform")?.unwrap_or(Tick::ZERO).seconds();
     let vs = f_p(p, "valueScale").unwrap_or(1.0);
@@ -53,26 +39,27 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
     if !ts.is_finite() || ts <= 0.0 {
         return Err(bad("keyframe.transform", "`timeScale` must be positive"));
     }
-    // Default time anchor: the earliest selected key (comp time).
-    let first = sel.iter().filter_map(|k| comp.layer(k.layer).map(|l| l.comp_time(k.time))).min().unwrap_or(Tick::ZERO);
-    let ta = super::tick_p(p, "timeAnchor", "keyframe.transform")?.unwrap_or(first);
-    let map_t = |ct: Tick| -> Tick {
-        let x = ta.seconds() + (ct.seconds() - ta.seconds()) * ts + toff;
-        fr.snap_nearest(Tick::from_seconds_f64(x.max(0.0)))
-    };
+    let anchor = super::tick_p(p, "timeAnchor", "keyframe.transform")?;
     let touch_values = vs != 1.0 || voff != 0.0;
-    s.edit("Transform Keyframes", merge, |proj, st| {
-        if let Some(b) = base {
-            *proj = (*b).clone();
-        }
-        let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+    drag_keys(s, "Transform Keyframes", merge, from_start, Tick::ZERO, |cid, comp, st, sel, _| {
+        // Default time anchor: the earliest selected key (comp time).
+        let first = sel.iter().filter_map(|k| comp.layer(k.layer).map(|l| l.comp_time(k.time))).min().unwrap_or(Tick::ZERO);
+        let ta = anchor.unwrap_or(first);
+        let fr = comp.frame_rate;
+        let map_t = |ct: Tick| -> Tick {
+            let x = ta.seconds() + (ct.seconds() - ta.seconds()) * ts + toff;
+            fr.snap_nearest(Tick::from_seconds_f64(x.max(0.0)))
+        };
         let mut groups: std::collections::BTreeMap<(LayerId, Uid), Vec<Tick>> = Default::default();
-        for k in &sel {
+        for k in sel {
             groups.entry((k.layer, k.prop)).or_default().push(k.time);
         }
         let mut new_sel = vec![];
         for ((lid, uid), times) in groups {
             let Some(layer) = comp.layer_mut(lid) else { continue };
+            if layer.switches.locked {
+                continue;
+            }
             let (start, stretch) = (layer.start_time, layer.stretch);
             let to_comp = |lt: Tick| if (stretch - 1.0).abs() < 1e-9 { start + lt } else { start + Tick((lt.0 as f64 * stretch) as i64) };
             let to_layer = |ct: Tick| {
@@ -103,7 +90,7 @@ fn transform(s: &mut Session, p: &Value) -> Result<Value> {
             kept.extend(moved);
             kept.sort_by_key(|k| k.time);
             pr.keys = kept;
-            kition_motion_keyframe::retime_roving(&mut pr.keys, pr.spatial);
+            st.retime_roving(cid, lid, pr);
         }
         st.selected_keys = new_sel;
         Ok(json!({"keys": st.selected_keys.len()}))
@@ -121,7 +108,7 @@ fn spatial_tangents(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("keyframe.setSpatialTangents", "pass `inTangent` and/or `outTangent` as [dx, dy, dz?] (pixels, relative to the key value)"));
     }
     let brk = b_p(p, "break").unwrap_or(false);
-    s.edit("Edit Spatial Tangents", merge_p(p), |proj, _| {
+    s.edit("Edit Spatial Tangents", merge_p(p), |proj, st| {
         let l = super::layer_mut(proj, cid, lid)?;
         let pr = l.props.find_mut(uid).ok_or_else(|| bad("keyframe.setSpatialTangents", "no property"))?;
         if !pr.spatial {
@@ -146,7 +133,7 @@ fn spatial_tangents(s: &mut Session, p: &Value) -> Result<Value> {
         k.spatial_continuous = !brk && tin.is_some() != tout.is_some();
         k.spatial_in = ni;
         k.spatial_out = no;
-        kition_motion_keyframe::retime_roving(&mut pr.keys, true);
+        st.retime_roving(cid, lid, pr);
         Ok(json!({"inTangent": ni, "outTangent": no}))
     })
 }

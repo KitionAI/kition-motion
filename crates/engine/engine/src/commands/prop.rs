@@ -2,7 +2,7 @@
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_keyframe::{Ease, Interp, Keyframe, easy_ease, key_at, set_key};
-use kition_motion_project::{GroupKind, ItemId, Layer, LayerId, PropGroup, Property, Uid};
+use kition_motion_project::{Comp, GroupKind, ItemId, Layer, LayerId, PropGroup, Property, Uid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, b_p, bad, comp_id, has_comp, has_keys, has_layers, layer_mut, layer_p, layers_p, merge_p, selected_leaf_props, str_p};
@@ -966,15 +966,13 @@ pub(crate) fn edit_keys(
                     Err(j) => pr.keys.insert(j, k),
                 }
             }
-            // Resolve exact stored indices before roving changes their times. Deleted or
-            // stale references cannot select a neighbouring key.
-            let tracked: Vec<(Tick, usize)> = targets.into_iter().filter_map(|(at, old)| key_at(&pr.keys, at).map(|i| (old, i))).collect();
-            kition_motion_keyframe::retime_roving(&mut pr.keys, pr.spatial);
-            for (old, i) in tracked {
-                if let Some(key) = pr.keys.get(i) {
-                    remapped.insert(KeyRef { layer: lid, prop: uid, time: old }, KeyRef { layer: lid, prop: uid, time: key.time });
+            // Only surviving keys can follow a change in roving time.
+            for (time, old) in targets {
+                if key_at(&pr.keys, time).is_some() {
+                    remapped.insert(KeyRef { layer: lid, prop: uid, time: old }, KeyRef { layer: lid, prop: uid, time });
                 }
             }
+            st.retime_roving(cid, lid, pr);
         }
         let mut seen = std::collections::HashSet::new();
         st.selected_keys = sel.iter().filter_map(|k| remapped.get(k).copied()).filter(|k| seen.insert(*k)).collect();
@@ -982,26 +980,92 @@ pub(crate) fn edit_keys(
     })
 }
 
+/// Each preview starts with the latest project. Restore only the keys the last
+/// preview changed, including any key it temporarily covered.
+pub(super) fn drag_keys(
+    s: &mut Session,
+    label: &str,
+    merge: Option<&str>,
+    from_start: bool,
+    delta: Tick,
+    edit: impl FnOnce(ItemId, &mut Comp, &mut crate::EditorState, &[KeyRef], Tick) -> Result<Value>,
+) -> Result<Value> {
+    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
+    let gesture = merge.filter(|_| from_start);
+    let previous = s.key_move.take();
+    let last = previous.as_ref().filter(|g| Some(g.merge.as_str()) == gesture && s.history.merge_key.as_deref() == gesture);
+    let source = last.and_then(|_| s.history.undo.last()).map(|(_, p)| p).unwrap_or(&s.project).clone();
+    let from = last.map_or(&s.state.selected_keys, |g| &g.from).clone();
+    let total = last.map_or(delta, |g| g.total + delta);
+    let mut next = gesture.map(|m| crate::KeyMove { merge: m.to_owned(), from: from.clone(), total, written: Default::default() });
+    let answer = s.edit(label, merge, |proj, st| {
+        let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+        let Some(drag) = &mut next else { return edit(cid, comp, st, &from, total) };
+        let start = source.comp(cid).ok_or(EngineError::NoComp)?;
+        let conflict = || EngineError::Other("A keyframe changed during the drag. Start the drag again.".into());
+        let groups: std::collections::BTreeSet<_> = from.iter().map(|k| (k.layer, k.prop)).collect();
+        let mut inputs = Vec::new();
+        for (lid, uid) in groups {
+            let Some(layer) = comp.layer_mut(lid) else { continue };
+            if layer.switches.locked {
+                continue;
+            }
+            let Some(pr) = layer.props.find_mut(uid) else { continue };
+            let original = &start.layer(lid).and_then(|l| l.props.find(uid)).ok_or_else(conflict)?.keys;
+            if let Some(changes) = last.and_then(|g| g.written.get(&(lid, uid))) {
+                for (time, expected) in changes {
+                    let place = pr.keys.binary_search_by_key(time, |k| k.time);
+                    if place.ok().and_then(|i| pr.keys.get(i)) != expected.as_ref() {
+                        return Err(conflict());
+                    }
+                    let old = key_at(original, *time).and_then(|i| original.get(i));
+                    match (place, old) {
+                        (Ok(i), Some(k)) => pr.keys[i] = k.clone(),
+                        (Err(i), Some(k)) => pr.keys.insert(i, k.clone()),
+                        (Ok(i), None) => {
+                            pr.keys.remove(i);
+                        }
+                        (Err(_), None) => {}
+                    }
+                }
+            }
+            // Without an intervening edit, the history already holds this input.
+            let edited = (pr.keys != *original).then(|| pr.keys.clone());
+            inputs.push((lid, uid, original, edited));
+        }
+        let result = edit(cid, comp, st, &from, total)?;
+        for (lid, uid, original, edited) in inputs {
+            let Some(pr) = comp.layer(lid).and_then(|l| l.props.find(uid)) else { continue };
+            let before = edited.as_ref().unwrap_or(original);
+            let times: std::collections::BTreeSet<_> = before.iter().chain(&pr.keys).map(|k| k.time).collect();
+            let mut changed = Vec::new();
+            for time in times {
+                let previous = key_at(before, time).and_then(|i| before.get(i));
+                let now = key_at(&pr.keys, time).and_then(|i| pr.keys.get(i));
+                if previous != now {
+                    // A new destination may have been edited since the gesture began.
+                    if previous != key_at(original, time).and_then(|i| original.get(i)) {
+                        return Err(conflict());
+                    }
+                    changed.push((time, now.cloned()));
+                }
+            }
+            drag.written.insert((lid, uid), changed);
+        }
+        Ok(result)
+    });
+    s.key_move = if answer.is_ok() { next } else { previous };
+    answer
+}
+
 /// Move the selected keys by `d` (ticks of comp time), snapped to the comp's frames in comp time (keys
 /// of time-stretched layers move with the pointer, not by the layer-time distance). Keys of
 /// locked layers stay. A key landing on another key of its property replaces it.
 pub(crate) fn shift_keys(s: &mut Session, label: &str, merge: Option<&str>, d: Tick) -> Result<Value> {
-    let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
-    // A drag (steps with one merge key) starts again from the keys before it each step.
-    let gesture = merge.is_some_and(|m| s.history.merge_key.as_deref() == Some(m)) && s.key_move.as_ref().map(|g| g.merge.as_str()) == merge;
-    let (from, total, base) = match (&s.key_move, s.history.undo.last()) {
-        (Some(g), Some((_, base))) if gesture => (g.from.clone(), g.total + d, Some(base.clone())),
-        _ => (s.state.selected_keys.clone(), d, None),
-    };
-    s.key_move = merge.map(|m| crate::KeyMove { merge: m.to_string(), from: from.clone(), total });
-    s.edit(label, merge, |proj, st| {
-        if let Some(b) = base {
-            *proj = (*b).clone();
-        }
-        let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
+    drag_keys(s, label, merge, true, d, |cid, comp, st, from, total| {
         let fr = comp.frame_rate;
         let mut groups: std::collections::BTreeMap<(LayerId, Uid), Vec<Tick>> = Default::default();
-        for k in &from {
+        for k in from {
             groups.entry((k.layer, k.prop)).or_default().push(k.time);
         }
         let mut sel = vec![];
@@ -1030,15 +1094,7 @@ pub(crate) fn shift_keys(s: &mut Session, label: &str, merge: Option<&str>, d: T
                     Err(j) => pr.keys.insert(j, k),
                 }
             }
-            // Roving keys follow their neighbours: keep the selection on them.
-            let before: Vec<Tick> = pr.keys.iter().map(|k| k.time).collect();
-            if kition_motion_keyframe::retime_roving(&mut pr.keys, pr.spatial) {
-                for r in sel.iter_mut().filter(|r| r.layer == lid && r.prop == uid) {
-                    if let Some(i) = before.iter().position(|t| *t == r.time) {
-                        r.time = pr.keys[i].time;
-                    }
-                }
-            }
+            st.retime_roving(cid, lid, pr);
         }
         st.selected_keys = sel;
         Ok(json!(st.selected_keys.len()))

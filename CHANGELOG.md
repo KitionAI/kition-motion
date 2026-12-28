@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Moving or transforming keyframes keeps edits that arrive during the drag.
+  If the same key changed, the editor asks you to start the drag again.
+
 - Pressing Render immediately after changing an output now writes to the saved name and folder.
   The queue could use the previous destination and write a sequence under a single file name.
   Output patterns now use the project and composition names at the start of the render. A slash in
@@ -15,19 +18,23 @@
   finish. The stopped job shows what was written and sends no further frames. If a later
   frame fails to save, the row keeps the first saved path and file count alongside the error.
 
-- Mask paths use their own composition's playhead and frame rate. Graph handles show
-  and edit the right speed on stretched and reversed layers.
-- A background paste keeps the viewer's keyframe selection. Locked layers keep their
-  keys when an agent sends a new keyframe list.
+- Mask paths use their own composition's playhead and frame rate. Mask interpolation
+  counts only new keys, even when two segments share an endpoint.
+- Graph handles show and edit the right speed as soon as you stretch or reverse
+  a layer, even if the selection stays the same.
+- Paste reports how many keys it placed. A background paste keeps the viewer's
+  selection. Locked layers keep their keys when an agent sends a new keyframe list.
 - After Undo or a jump in History, new objects get fresh ids. Returning to an earlier branch
   keeps the ids of the objects there.
-- Going back one step in History stops at an edit to a layer an agent deleted.
-  The preceding edit stays in place.
+- Going back one step in History stops at an edit even if someone has since
+  deleted the key it added or the layer it changed.
 - Collect Files keeps links to missing files above the project pointing to the same place,
-  even when the copy is several folders deep.
-- A 2D layer set to Orient Along Path keeps its angle when its parent turns the path.
+  even when the path starts in a subfolder or the copy is several folders deep.
+- For a 2D layer set to Orient Along Path, a parent change stops if it cannot
+  keep the layer's angle both while moving and at rest.
 - When a parent stretches the axes differently, Position speeds and roving key times
-  now follow the new length of each part of the path.
+  follow the new length of each part of the path. Selected keys stay selected when
+  a parent change or a paste moves them.
 - Changing parents now names the layer and stops before editing if an expression controls Position
   or a 3D layer uses Auto-Orient along a motion path.
 - A 2D layer keeps its position when it gets or leaves a 3D parent. Cameras and lights

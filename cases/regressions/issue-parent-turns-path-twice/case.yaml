@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-parent-turns-path-twice
 feature: motion.layer.basics
 intent: >-
-  A 2D layer facing along its path keeps its angle and its own rotation offset
-  when attached to a turned parent and when detached.
+  A 2D layer facing along its path keeps its angle and rotation offset on a change
+  of parent. A turn that would change its angle at rest stops the edit.
 layer: gate
 source:
   kind: synthetic

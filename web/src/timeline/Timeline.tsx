@@ -12,6 +12,7 @@ import { TimelineContext, type TimelineFrame } from './context'
 import { LayerBar } from './LayerBar'
 import { HAS_SOURCE, LayerMenu, type LayerMenuTarget } from './LayerMenu'
 import { GraphEditor, type GraphTarget } from './GraphEditor'
+import { graphTargetsKey } from './graphTime'
 import { KeyMark } from './KeyMark'
 import { KeyMenu } from './KeyMenu'
 import { keyId, keyParams, keysOf, layerKeyMarks, type SelectedKey } from './keys'
@@ -119,7 +120,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
   const fitGraph = useRef<(() => void) | null>(null)
   const [keyMenu, setKeyMenu] = useState<{ x: number; y: number } | null>(null)
   // The graph shows the selected layers' animated properties; it reads them again when their keys or the selected keys change.
-  const targetsKey = JSON.stringify(info.layers.filter((layer) => layer.selected).map((layer) => [layer.id, layer.name, layer.switches.threeD, layer.animated.map((property) => [property.path, property.name])]))
+  const targetsKey = graphTargetsKey(info.layers)
   const graphTargets = useMemo<GraphTarget[]>(
     () => info.layers.filter((layer) => layer.selected).flatMap((layer) => layer.animated.map((property) => ({ layer, path: property.path, name: phrase(property.name), percent: property.percent === true }))),
     [targetsKey, phrase], // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-paste-key-reads
+feature: motion.agent.premises
+intent: >-
+  A keyframe paste uses the clipboard regardless of which keys were selected.
+  The scan still accounts for the selection the editor keeps after a paste.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/acts.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: acts, filter: the_key_selection_table_is_what_the_code_reads }
+  - cargo-test: { package: kition-motion-engine, filter: paste_count_comes_from_the_clipboard }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -11,6 +11,30 @@ use kition_motion_keyframe::{AssetRef, FileRef, Value as KV};
 use kition_motion_project::{Footage, ItemKind, Project, PropGroup};
 use serde_json::Value;
 
+/// A relative file link with dot segments resolved.
+/// The file or any of its parent folders may be missing.
+pub fn relative_source(path: &str) -> Option<String> {
+    if path.starts_with(['/', '\\']) || path.as_bytes().get(1) == Some(&b':') {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for part in path.split(['/', '\\']) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|p| *p != "..") => {
+                parts.pop();
+            }
+            _ => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// A link above the project needs a new base in the collected copy.
+pub fn above_project(path: &str) -> Option<String> {
+    relative_source(path).filter(|p| p == ".." || p.starts_with("../"))
+}
+
 /// Keeps `bytes` as an asset this process holds and answers its reference (`name`: the file's
 /// name where they came from, empty for none).
 pub fn keep(bytes: &[u8], mime: &str, name: &str) -> AssetRef {

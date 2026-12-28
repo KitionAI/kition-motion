@@ -202,7 +202,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
                 if l.parent.is_some_and(|x| gone.contains(&x)) {
                     l.parent = None;
                     if let Some(fix) = fixes.iter().find(|fix| fix.layer == l.id) {
-                        fix.apply(l);
+                        fix.apply(l, cid, st);
                     }
                 }
                 if l.track_matte.is_some_and(|m| gone.contains(&m.layer)) {

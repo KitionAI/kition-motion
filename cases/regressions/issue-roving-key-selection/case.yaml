@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-roving-key-selection
+feature: motion.keys.properties
+intent: >-
+  Selections follow roving keys when a parent changes or keys are pasted or edited.
+  A background paste keeps the viewer's selection even when the host restores it.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_timeline.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: parenting_3d_position, filter: parenting_path_speed_and_roving_follow_each_segment }
+  - cargo-test: { package: kition-motion-engine, filter: roving_selection_ }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

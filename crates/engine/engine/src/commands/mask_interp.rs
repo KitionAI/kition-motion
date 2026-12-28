@@ -520,9 +520,17 @@ fn interpolate(s: &mut Session, p: &Value) -> Result<Value> {
             out.push((layer.layer_time(t), interp::interpolate(&a, &b, u, &opts)));
             t += step;
         }
-        out.push((t1, b));
+        // A shared endpoint takes its shape from the start of the next segment.
+        if i + 2 == times.len() {
+            out.push((t1, b));
+        }
     }
-    let created = out.len() - times.len().min(out.len());
+    let created = out
+        .iter()
+        .map(|(t, _)| *t)
+        .filter(|t| kition_motion_keyframe::key_at(&path_prop.keys, *t).is_none())
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
     s.state.mask_interp = o;
     s.edit("Mask Interpolation", None, |proj, _| {
         let l = layer_mut(proj, cid, lid)?;

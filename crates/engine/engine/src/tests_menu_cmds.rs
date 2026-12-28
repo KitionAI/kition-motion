@@ -2229,6 +2229,60 @@ fn duplicate_with_shape_items_selected_duplicates_them_in_place() {
 }
 
 #[test]
+fn collect_dot_segments_keep_missing_files_above_the_project() {
+    use kition_motion_project::Footage;
+    let mut s = comp();
+    let shots = std::path::PathBuf::from(tmp("dot-segments")).join("Shots");
+    let folder = shots.join("Copy");
+    for dir in [&shots, &folder] {
+        std::fs::create_dir_all(dir.join("media")).unwrap();
+    }
+    let name = "missing-dot-segments.png";
+    std::fs::write(shots.join(name), b"another picture").unwrap();
+    s.path = Some(shots.join("Shots.kmotion").to_string_lossy().into_owned());
+    let links = [format!("media/./../../{name}"), format!("./../{name}"), "media/../inside.png".to_owned()].map(|path| {
+        let clip = Footage { path: path.clone(), width: 8, height: 8, has_video: true, ..Default::default() };
+        let id = std::sync::Arc::make_mut(&mut s.project).add_item(name, Default::default(), None, ItemKind::Footage(clip));
+        (id, path)
+    });
+    let answer = s.execute("file.collectFiles", json!({"folder":folder})).unwrap();
+    assert_eq!(answer["copied"], 0);
+    let mut copy = comp();
+    copy.execute("file.open", json!({"path":answer["project"]})).unwrap();
+    for (i, (id, path)) in links.into_iter().enumerate() {
+        let ItemKind::Footage(original) = &s.project.item(id).unwrap().kind else { panic!("footage") };
+        assert_eq!(original.path, path);
+        assert!(answer["errors"].as_array().unwrap().iter().any(|e| e.as_str().unwrap().starts_with(&path)));
+        let ItemKind::Footage(f) = &copy.project.item(id).unwrap().kind else { panic!("footage") };
+        if i == 2 {
+            assert_eq!(f.path, path);
+        } else {
+            assert_eq!(std::path::Path::new(&f.path), std::path::absolute(shots.join("..").join(name)).unwrap());
+            assert!(!std::path::Path::new(&f.path).exists());
+        }
+    }
+}
+
+#[test]
+fn collect_dot_segments_reserve_missing_names_in_the_copy() {
+    use kition_motion_project::Footage;
+    let mut s = comp();
+    let base = std::path::PathBuf::from(tmp("dot-footage"));
+    let folder = base.join("Copy");
+    std::fs::create_dir_all(folder.join("media")).unwrap();
+    let file = base.join("clip.png");
+    std::fs::write(&file, b"clip").unwrap();
+    for path in [file.to_str().unwrap(), "media/../(Footage)/./clip.png"] {
+        let clip = Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };
+        std::sync::Arc::make_mut(&mut s.project).add_item(path, Default::default(), None, ItemKind::Footage(clip));
+    }
+    let answer = s.execute("file.collectFiles", json!({"folder":folder})).unwrap();
+    assert_eq!(answer["copied"], 1);
+    assert!(!folder.join("(Footage)/clip.png").exists());
+    assert_eq!(std::fs::read(folder.join("(Footage)/2_clip.png")).unwrap(), b"clip");
+}
+
+#[test]
 fn collect_missing_parent_folder() {
     use kition_motion_project::Footage;
     let mut s = comp();

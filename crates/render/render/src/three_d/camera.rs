@@ -221,7 +221,7 @@ pub fn rig_rotation(ctx: &EvalCtx, layer: &Layer) -> Mat4 {
 // ---------------------------------------------------------------- auto-orient
 
 /// Direction of travel of a layer's position (parent space) at the context time.
-pub fn path_tangent(ctx: &EvalCtx, layer: &Layer) -> Option<Vec3> {
+fn path_tangent(ctx: &EvalCtx, layer: &Layer) -> Option<Vec3> {
     let tr = layer.transform()?;
     // Position (or its separated X/Y/Z dimensions) must be animated.
     let moving =
