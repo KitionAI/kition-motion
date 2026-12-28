@@ -1033,12 +1033,11 @@ pub(super) fn drag_keys(
             let Some(pr) = layer.props.find_mut(uid) else { continue };
             let original = &start.layer(lid).and_then(|l| l.props.find(uid)).ok_or_else(conflict)?.keys;
             if let Some(changes) = last.and_then(|g| g.written.get(&(lid, uid))) {
-                for (time, expected) in changes {
+                for (time, [expected, old]) in changes {
                     let place = pr.keys.binary_search_by_key(time, |k| k.time);
                     if place.ok().and_then(|i| pr.keys.get(i)) != expected.as_ref() {
                         return Err(conflict());
                     }
-                    let old = key_at(original, *time).and_then(|i| original.get(i));
                     match (place, old) {
                         (Ok(i), Some(k)) => pr.keys[i] = k.clone(),
                         (Err(i), Some(k)) => pr.keys.insert(i, k.clone()),
@@ -1063,11 +1062,11 @@ pub(super) fn drag_keys(
                 let previous = key_at(before, time).and_then(|i| before.get(i));
                 let now = key_at(&pr.keys, time).and_then(|i| pr.keys.get(i));
                 if previous != now {
-                    // A new destination may have been edited since the gesture began.
-                    if previous != key_at(original, time).and_then(|i| original.get(i)) {
+                    // A new destination may have been edited since the gesture began. One whose key is gone is free.
+                    if previous.is_some() && previous != key_at(original, time).and_then(|i| original.get(i)) {
                         return Err(conflict());
                     }
-                    changed.push((time, now.cloned()));
+                    changed.push((time, [now.cloned(), previous.cloned()]));
                 }
             }
             drag.written.insert((lid, uid), changed);

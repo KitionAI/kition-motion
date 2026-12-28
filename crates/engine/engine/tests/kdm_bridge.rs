@@ -807,6 +807,10 @@ fn key_drag_keeps_the_preview_across_other_calls() {
             let l = s.active_comp().unwrap().layer(LayerId(green)).unwrap();
             assert_eq!(l.props.prop(path).unwrap().keys.iter().map(|k| k.time.0).collect::<Vec<_>>(), [frame, 2 * frame, 3 * frame]);
             assert!(holds(&s));
+            // Going on leaves the place empty: the key that was there is the other caller's to move.
+            drag(&mut s, 4).unwrap();
+            assert_eq!(key_frames(&s, green), [(1, 0.5), (2, 1.), (4, 0.)]);
+            assert!(holds(&s));
         }
     }
 }

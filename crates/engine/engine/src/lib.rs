@@ -247,8 +247,8 @@ pub struct KeyMove {
     pub total: Tick,
     /// The keys the last preview left selected.
     pub(crate) left: Vec<KeyRef>,
-    /// The times changed by the last preview and what it left at each one.
-    pub(crate) written: HashMap<(LayerId, Uid), Vec<(Tick, Option<kition_motion_keyframe::Keyframe>)>>,
+    /// The times changed by the last preview, with what it left at each one and what was there before it.
+    pub(crate) written: HashMap<(LayerId, Uid), Vec<(Tick, [Option<kition_motion_keyframe::Keyframe>; 2])>>,
 }
 
 /// Keyframes of one property on the keyframe clipboard.
