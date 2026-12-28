@@ -83,6 +83,9 @@ export const useCommentDraft = () => useContext(CommentDraftContext)
  * Starts a comment on `anchor` (a context menu's place); `ask` asks for a place in the picture as
  * well, which then replaces it. Null when the person may not comment.
  */
+/** A place in the composition `comp`: its id goes as a number, since a text may be another composition's name too. */
+export const compositionAnchor = (comp: number, place: Omit<CommentAnchor, 'page'>) => ({ ...place, page: comp }) as unknown as CommentAnchor
+
 export function useStartComment(): ((anchor: CommentAnchor, ask?: CommentAsk) => void) | null {
   const comments = useFrameComments()
   const draft = useCommentDraft()
@@ -333,7 +336,7 @@ export function CommentPins({
     const box = event.currentTarget.getBoundingClientRect()
     const x = Math.round(view.x + (event.clientX - box.left) / view.zoom)
     const y = Math.round(view.y + (event.clientY - box.top) / view.zoom)
-    draft.next.current = { page: String(ask.comp), point: { x, y }, time: ticks(ask.time), label: label(ask.time) } as CommentAnchor
+    draft.next.current = compositionAnchor(ask.comp, { point: { x, y }, time: ticks(ask.time), label: label(ask.time) })
     draft.setAsk(null)
     comments.startNew()
     focusComposer()
@@ -476,7 +479,7 @@ export function CanvasCommentMenu({ target, comp, onClose }: { target: CanvasMen
       ) : null}
       <MenuItem
         label={t('comment.newHere')}
-        onSelect={() => target && start({ page: String(comp.id), point: { x: target.point[0], y: target.point[1] }, time: ticks(target.time), label: t('commentPoint', { comp: comp.name, time: at }) } as CommentAnchor)}
+        onSelect={() => target && start(compositionAnchor(comp.id, { point: { x: target.point[0], y: target.point[1] }, time: ticks(target.time), label: t('commentPoint', { comp: comp.name, time: at }) }))}
         testId="motion-canvas-menu-comment-here"
       />
     </ContextMenu>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import { Columns3Icon as ColumnsIcon, SplineIcon as Spline } from '@kition/tessera/icons/react'
 import { Scrollbar } from '@kition/tessera/ui'
 import { Button, ContextMenu, Dialog, IconButton, MenuItem, MenuSeparator, TextInput, useEngineQuery, useKitEditor, useReadOnly, type CommentAnchor, type ContextMenuPoint } from '@kition/sdk/editor'
-import { CommentTimeMarks, PendingTimeMark, usePendingLayers, useStartComment } from '../CommentPins'
+import { CommentTimeMarks, compositionAnchor, PendingTimeMark, usePendingLayers, useStartComment } from '../CommentPins'
 import { timecode } from '../motion'
 import { blendModes } from '../properties/LayerHeader'
 import { COLUMN_IDS, namesWidth, splitWidth, useColumns, useNamesSplit } from './columns'
@@ -90,7 +90,7 @@ export function Timeline({ info: all, onSeek, keys, onOpenPrecomp, onPrecompose,
     ? (seconds: number) => {
         if (!info.comp) return
         const label = t('commentTime', { comp: info.comp.name, time: timecode(seconds, info.comp.fps) })
-        startComment({ page: String(info.comp.id), time: ticks(seconds), label } as CommentAnchor, { comp: info.comp.id, time: seconds })
+        startComment(compositionAnchor(info.comp.id, { time: ticks(seconds), label }), { comp: info.comp.id, time: seconds })
       }
     : null
   const leftAt = (seconds: number) => leftOf(view, seconds)

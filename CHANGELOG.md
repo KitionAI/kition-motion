@@ -21,6 +21,7 @@
 - A layer copied with the one its effect reads (a map, a matte) reads the copy of that layer, in another composition
   too. The copy read the original, or a layer of the other composition.
 - Copy with a text animator selected says that it cannot be copied by itself. It copied the whole layer.
+- A duplicated composition's effects read its own layers. They read nothing.
 - A comment on a composition named with the number of another one is refused with both ids.
 
 ## 0.2.2026122801

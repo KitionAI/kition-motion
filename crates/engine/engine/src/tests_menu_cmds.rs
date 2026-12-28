@@ -1466,6 +1466,24 @@ fn copies_name_the_copied_layer_or_none_in_another_composition() {
     assert_eq!(blur_from(&s, third), [None]);
 }
 
+#[test]
+fn a_duplicated_composition_reads_its_own_layers() {
+    let mut s = comp();
+    let (map, blurred) = (solid(&mut s, "#ffffff"), solid(&mut s, "#00ff00"));
+    s.execute("effect.apply", json!({"layers": [blurred], "effect": "Compound Blur"})).unwrap();
+    let named = layer(&s, blurred).effects().unwrap().groups().next().unwrap().get("blurLayer").unwrap().uid;
+    s.execute("prop.set", json!({"layer": blurred, "prop": named, "value": map})).unwrap();
+    let id = s.active_comp_id().unwrap();
+    let copy = kition_motion_project::ItemId(s.execute("project.duplicate", json!({"ids": [id.0]})).unwrap()["ids"][0].as_u64().unwrap());
+    let ids = |s: &Session, comp| s.project.comp(comp).unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    let own = ids(&s, id);
+    let place = |id: u64| own.iter().position(|l| *l == id).unwrap();
+    let (map_at, blurred_at) = (place(map), place(blurred));
+    let copied = ids(&s, copy);
+    s.execute("comp.open", json!({"comp": copy.0})).unwrap();
+    assert_eq!(blur_from(&s, copied[blurred_at]), [Some(copied[map_at])]);
+}
+
 fn refused_layer_paste(s: &mut Session, reason: &str) {
     let project = s.project.clone();
     let selected = s.state.selected_layers.clone();

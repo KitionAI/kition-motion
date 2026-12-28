@@ -280,6 +280,8 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
                     if let Some(m) = &mut l.track_matte {
                         m.layer = map.get(&m.layer).copied().unwrap_or(m.layer);
                     }
+                    // The layers an effect or an option names: the copies of those.
+                    super::edit::relink_values(&mut l.props, &|id| map.get(&id).copied());
                 }
                 if let Some(eg) = &mut comp.graphic_preset {
                     let ids = eg.flat().into_iter().map(|c| (c.id, proj.alloc())).collect();
