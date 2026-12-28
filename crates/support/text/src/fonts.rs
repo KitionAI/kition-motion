@@ -329,7 +329,7 @@ struct Db {
     scans: bool,
     scanned: bool,
     /// The families the host can lend ([`set_lendable`]).
-    lendable: Vec<(String, Option<String>)>,
+    lendable: Vec<(String, Vec<String>)>,
     /// The files of the package texts need ([`package_wants`]).
     package: kition_fontbook::Package,
 }
@@ -486,14 +486,14 @@ pub fn add_lent(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
 /// Where a face [`add_lent`] added comes from.
 const LENT: &str = "lent";
 
-/// Sets the families the host can lend (engine contract E9b), each with its name in the font's
-/// own language when it has one: [`lendable`].
-pub fn set_lendable(families: Vec<(String, Option<String>)>) {
+/// Sets the families the host can lend (engine contract E9b), each with its names in the
+/// font's own languages: [`lendable`].
+pub fn set_lendable(families: Vec<(String, Vec<String>)>) {
     db().write().unwrap_or_else(|e| e.into_inner()).lendable = families;
 }
 
 /// The families the host can lend ([`set_lendable`]): choosing one has its files lent.
-pub fn lendable() -> Vec<(String, Option<String>)> {
+pub fn lendable() -> Vec<(String, Vec<String>)> {
     db().read().unwrap_or_else(|e| e.into_inner()).lendable.clone()
 }
 

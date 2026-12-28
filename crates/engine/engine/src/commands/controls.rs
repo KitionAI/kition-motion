@@ -636,7 +636,8 @@ fn set_override(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(item) = p.get("source") {
         let item = match item {
             Value::Number(n) => ItemId(n.as_u64().unwrap_or(0)),
-            Value::String(name) => s.project.find_by_name(name).map(|i| i.id).ok_or_else(|| bad(C, format!("no item `{name}`")))?,
+            Value::String(name) => super::item_named(&s.project, name, C, |i| matches!(&i.kind, ItemKind::Footage(f) if f.has_video))?
+                .ok_or_else(|| bad(C, format!("no item `{name}`")))?,
             _ => return Err(bad(C, "`source` is an item id or name")),
         };
         if !matches!(s.project.item(item).map(|i| &i.kind), Some(ItemKind::Footage(f)) if f.has_video) {

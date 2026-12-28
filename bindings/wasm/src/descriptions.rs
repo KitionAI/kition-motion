@@ -213,10 +213,10 @@ pub fn description(id: &str) -> &'static str {
             "Sets the Content-Aware Fill options used by layer.newContentAwareFill: `method` (object, surface, edgeBlend), `range` (workArea, entire), `alphaExpansion` (px), `lightingCorrection` (none, subtle, moderate, strong), `referenceLayer`, `referenceTime` (s)."
         }
         "edit.delete" => {
-            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers), or, while text is being edited, the character before the caret."
+            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers; refused for a property that stays with its layer), or, while text is being edited, the character before the caret."
         }
         "edit.copy" => {
-            "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, else layers."
+            "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, then selected effects, shape items or masks, else layers."
         }
         "edit.copyExpressionOnly" => {
             "Copies only the expressions of the selected properties (not their values or keys) to the clipboard; edit.paste then applies them to matching properties. Fails if none of them has an expression."
@@ -242,7 +242,7 @@ pub fn description(id: &str) -> &'static str {
             "Edit ▸ History: `{steps: n}` undoes the last n steps (the entry n−1 of the list), `{redo: n}` redoes n; without either, lists the steps (newest first)."
         }
         "edit.history.goto" => {
-            "jump to a state by `index` (from `edit.history.list`), `id`, or `steps` along the working line (negative = back, like Undo)."
+            "jump to a state by `index` (from `edit.history.list`), `id`, or `steps` along the working line (negative = back, like Undo). What others changed since stays; a state of another branch from before it is refused, and every other branch while the project is edited live."
         }
         "edit.history.list" => {
             "Returns the branching undo history: every state with index, id, label, parent, depth, whether it is current or in the future, plus the current index and the number of branches."
@@ -903,7 +903,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets a mask's `mode` (Add, Subtract, Intersect…) and `inverted` on `layer`, picking the mask by 1-based index, uid or name (`mask`). Fails when the layer has no masks; add one with layer.addMask."
         }
         "layer.setParent" => {
-            "Parents `layers` (default selected) to `parent` (a layer, or null to unparent) so they follow its transform. By default their transforms are compensated so nothing moves now (`compensate: false` to keep raw values). Cycles are refused."
+            "Parents `layers` (default selected) to `parent` (a layer, or null to unparent) so they follow its transform. By default their transforms are compensated so nothing moves now (`compensate: false` to keep raw values); refused when that would lose the movement of separate Position dimensions, or when a parent is scaled to zero at the current time. Cycles are refused."
         }
         "layer.setSwitch" => {
             "Sets or toggles a layer switch on `layers`: `switch` video, audio, solo, locked, shy, collapse, quality, effects, frameBlending, motionBlur, adjustment, threeD, guide or preserveTransparency; `value` true/false, omitted to toggle."
@@ -1181,7 +1181,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes settings: `key` and `value` (e.g. general.undoLevels), or several at once as `values` {key: value}. Saved to the preferences; scripts can't change scripting permissions. Affects the app, not the project file."
         }
         "project.delete" => {
-            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel."
+            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel. A layer whose parent goes stays in place; refused when it has no place without that parent (a parent scaled to zero)."
         }
         "project.deleteWithoutConfirmation" => {
             "Editor window only: deletes the selected project items without the confirmation dialog. Headless sessions accept it and change nothing; check project.usage first."

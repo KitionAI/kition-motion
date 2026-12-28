@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-mixed-cut-took-the-keyframes
+feature: motion.edit.history
+intent: >-
+  Cut of Time Remap, or of a mask's path, selected together with an effect or a mask is refused
+  and changes neither the project nor the clipboard, also when it has keyframes, which are
+  selected with it. The keyframes of one or of both alone are cut, and the points of a mask that
+  was selected before them stay.
+layer: gate
+source:
+  kind: probe
+  from: cutting Time Remap and an effect selected together
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: keyframes_do_not_let_a_mixed_cut_pass }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -632,14 +632,14 @@ pub fn fonts(_s: &mut Session, p: &Value) -> Result<Value> {
         origin.entry(f.info.family.clone()).or_insert(f.info.origin);
     }
     // The families the host can lend and has not lent yet: setting a text in one brings its files.
-    let lendable = fonts::lendable().into_iter().filter(|(family, name)| {
+    let lendable = fonts::lendable().into_iter().filter(|(family, names)| {
         !origin.keys().any(|known| known.eq_ignore_ascii_case(family))
-            && (query.is_empty() || [Some(family), name.as_ref()].into_iter().flatten().any(|n| n.to_lowercase().contains(&query)))
+            && (query.is_empty() || std::iter::once(family).chain(names).any(|n| n.to_lowercase().contains(&query)))
     });
     let lendable: Vec<Value> = lendable
-        .map(|(family, name)| {
+        .map(|(family, names)| {
             let mut v = json!({"fontFamily": family, "styles": [], "origin": "available"});
-            if let Some(name) = name {
+            if let Some(name) = names.first() {
                 v["nativeName"] = json!(name);
             }
             v

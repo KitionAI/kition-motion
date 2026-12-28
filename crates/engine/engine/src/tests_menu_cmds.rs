@@ -2315,3 +2315,38 @@ fn a_composition_name_that_two_have_is_refused_with_their_ids() {
         assert_eq!(s.execute("comp.open", json!({"comp": id.to_string()})).unwrap()["comp"], id);
     }
 }
+
+/// The same for the project items a command names, compositions and footage: one of two of a name
+/// need not be the one that is meant. A folder of that name is not in the way of what takes no
+/// folder, nor a composition in the way of what takes one.
+#[test]
+fn a_project_item_name_that_two_have_is_refused_with_their_ids() {
+    let mut s = comp();
+    let main = s.active_comp_id().unwrap().0;
+    let new =
+        |s: &mut Session, name: &str| s.execute("comp.new", json!({"name": name, "width": 48, "height": 48})).unwrap()["comp"].as_u64().unwrap();
+    let (first, second) = (new(&mut s, "A"), new(&mut s, "B"));
+    s.execute("project.newFolder", json!({"name": "Final"})).unwrap();
+    s.execute("project.rename", json!({"id": first, "name": "Final"})).unwrap();
+    s.execute("comp.open", json!({"comp": main})).unwrap();
+    // One composition and one folder.
+    s.execute("layer.addItem", json!({"source": "Final"})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers[0].source.item().map(|i| i.0), Some(first));
+    s.execute("project.move", json!({"ids": [second], "folder": "Final"})).unwrap();
+    let parent = s.project.item(kition_motion_project::ItemId(second)).unwrap().parent.unwrap();
+    assert!(s.project.item(parent).unwrap().is_folder());
+
+    s.execute("project.rename", json!({"id": second, "name": "Final"})).unwrap();
+    let before = s.project.clone();
+    for (command, params) in [
+        ("layer.addItem", json!({"source": "Final"})),
+        ("project.rename", json!({"id": "Final", "name": "Third"})),
+        ("project.delete", json!({"ids": ["Final"]})),
+        ("project.move", json!({"ids": ["Final"], "folder": null})),
+        ("item.metadata", json!({"id": "Final"})),
+    ] {
+        let refused = s.execute(command, params).unwrap_err().to_string();
+        assert!(refused.contains(&first.to_string()) && refused.contains(&second.to_string()), "{command}: {refused}");
+    }
+    assert_eq!(s.project, before);
+}

@@ -1,0 +1,30 @@
+format: 1
+id: regressions/issue-refused-write-in-anothers-undo
+feature: motion.edit.history
+intent: >-
+  A change the project's KDM state refuses, a tree of properties nested too deep, takes nothing
+  of what others did. In a project edited live it is not made: the command says why, and the
+  project, its history and what waits for the server are as they were, so the agent's Undo takes
+  only the agent's step. Alone, the project goes on without its KDM state, and a step someone
+  else changed the project after is refused, on the KDM state made next too. The agent's Undo
+  made the project the one before its step, without what the person had changed since.
+layer: gate
+source:
+  kind: probe
+  from: an agent that undoes after a write was refused
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_step_others_came_after_is_refused_once_the_project_left_its_kdm_state
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_change_the_kdm_state_refuses_is_not_made_while_edited_live
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

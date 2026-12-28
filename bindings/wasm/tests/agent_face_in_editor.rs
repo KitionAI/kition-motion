@@ -232,6 +232,29 @@ fn a_refused_preview_gives_a_range_and_a_time_that_can_be_given_back() {
     }
 }
 
+/// A refused preview names the layers, the composition and the project item by the ids an agent's
+/// next call takes. It named each by its bare number, which no call of an agent's takes.
+#[test]
+fn a_refused_preview_names_layers_and_items_by_their_ids() {
+    let agent = Origin::agent("agent:editor");
+    let mut doc = MotionDocument::create("Refused.kmotion", 320, 180).unwrap();
+    let comp = doc.inspect().unwrap()["comp"]["id"].clone();
+    let red = doc.execute("layer.newSolid", json!({ "name": "Red", "color": { "rgb": "#ff0000" } })).unwrap()["layer"].clone();
+    let refused =
+        |doc: &mut MotionDocument, path: String| doc.execute_as("file.render", json!({ "target": { "path": path } }), &agent).expect_err("refused");
+    let none = refused(&mut doc, format!("comp:{comp}/layer:999999"));
+    assert!(none.contains(&format!("comp:{comp} ")) && none.contains("has no layer:999999: its layers are"), "{none}");
+    assert!(none.contains(&format!("layer:{red} ")), "it lists the comp's layers: {none}");
+    doc.execute("layer.timing", json!({ "layers": [red], "delta": 1_000 * kition_media_time::TICKS_PER_SECOND })).unwrap();
+    let hidden = refused(&mut doc, format!("comp:{comp}/layer:{red}"));
+    assert!(hidden.contains(&format!("layer:{red} ")) && hidden.contains(&format!("never shows in comp:{comp} ")), "{hidden}");
+    let folder = doc.execute("project.newFolder", json!({ "name": "Shots" })).unwrap()["id"].clone();
+    let item = refused(&mut doc, format!("item:{folder}"));
+    assert!(item.contains(&format!("project item:{folder} ")), "{item}");
+    let person = doc.execute("file.render", json!({ "target": { "path": format!("comp:{comp}/layer:999999") } })).unwrap_err();
+    assert!(person.contains("has no layer 999999: its layers are"), "{person}");
+}
+
 /// Every time an offered command takes or answers is declared as one (`"unit": "tick"`), however
 /// deep it sits, so Kition gives and takes it in seconds; no text an agent reads speaks of ticks.
 #[test]
@@ -270,7 +293,9 @@ fn every_time_an_agent_meets_is_declared_as_one() {
                     found.push(format!("{at} speaks of ticks"));
                 }
                 let number = matches!(members.get("type").and_then(Value::as_str), Some("integer" | "number"));
-                if number && (TIMES.contains(&name) || name.ends_with("Duration")) && members.get("unit") != Some(&json!("tick")) {
+                // In a comment, `at` is a point of the frame and `start` a character of the words.
+                let place = at.starts_with("comment.") && matches!(name, "at" | "start");
+                if number && !place && (TIMES.contains(&name) || name.ends_with("Duration")) && members.get("unit") != Some(&json!("tick")) {
                     found.push(format!("{at} is a time without its unit"));
                 }
                 for (key, inner) in members {

@@ -6,7 +6,7 @@ use kition_motion_keyframe::{Interp, Value as KV};
 use kition_motion_project::Property;
 use serde_json::{Value, json};
 
-use crate::Session;
+use crate::{Session, VertexRef};
 
 /// A 4 s, 30 fps comp with one solid; returns (session, layer id).
 pub(crate) fn setup() -> (Session, u64) {
@@ -1813,6 +1813,386 @@ fn a_layer_selected_by_its_name_is_cut() {
         s.execute("edit.paste", json!({})).unwrap();
         assert_eq!(layers(&s).len(), 1, "{by_name}");
     }
+}
+
+/// A property that was selected goes from the selection with its layer (Duplicate selects the copies,
+/// Select Next Layer the next one): Cut copied the property left over and took the layer selected
+/// instead, which Paste could not bring back.
+#[test]
+fn cut_copies_what_it_takes_after_the_selection_moved_on() {
+    use kition_motion_project::LayerId;
+    let layers = |s: &Session| s.active_comp().unwrap().layers.iter().map(|l| l.id.0).collect::<Vec<_>>();
+    for moves_on in [
+        json!([["edit.duplicate", {}]]),
+        json!([["layer.selectNext", {}]]),
+        json!([["layer.select", {"layers": ["other"], "toggle": true}], ["layer.select", {"layers": ["L"], "toggle": true}]]),
+    ] {
+        let (mut s, other) = setup();
+        let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+        s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+        for step in moves_on.as_array().unwrap() {
+            let mut p = step[1].clone();
+            if let Some(named) = p.get("layers") {
+                p["layers"] = json!([if named[0] == "L" { l } else { other }]);
+            }
+            s.execute(step[0].as_str().unwrap(), p).unwrap();
+        }
+        let selected = s.state.selected_layers.clone();
+        assert!(selected.len() == 1 && selected[0] != LayerId(l) && s.state.selected_props.is_empty(), "{moves_on}");
+        let was = layers(&s);
+        s.execute("edit.cut", json!({})).unwrap();
+        assert_eq!(layers(&s), was.iter().copied().filter(|id| *id != selected[0].0).collect::<Vec<_>>(), "{moves_on}");
+        assert_eq!(s.state.clipboard.iter().map(|l| l.id).collect::<Vec<_>>(), selected, "{moves_on}");
+        s.execute("edit.paste", json!({})).unwrap();
+        assert_eq!(layers(&s).len(), was.len(), "{moves_on}: Paste brings back what Cut took");
+    }
+    // One left over in the state itself (a host may write it) counts for neither.
+    let (mut s, other) = setup();
+    let l = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.state.selected_props = vec![(LayerId(l), prop(&s, l, "transform/opacity").uid)];
+    s.state.selected_layers = vec![LayerId(other)];
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((layers(&s), s.state.clipboard.len(), s.state.value_clipboard.len()), (vec![l], 1, 0));
+    // Nor beside a mask of the layer that is selected: the mask is what is copied and taken.
+    s.execute("edit.undo", json!({})).unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": other, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.state.selected_props = vec![(LayerId(l), prop(&s, l, "transform/opacity").uid), (LayerId(other), mask)];
+    s.state.selected_layers = vec![LayerId(other)];
+    s.state.selected_vertices.clear();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((s.state.contents_clipboard.len(), s.state.value_clipboard.len()), (1, 0));
+    assert_eq!(s.active_comp().unwrap().layer(LayerId(other)).unwrap().masks().unwrap().groups().count(), 0);
+}
+
+/// Properties selected on two layers keep both layers selected, so Copy takes both and Clear refuses
+/// by the name of the first.
+#[test]
+fn a_property_added_on_another_layer_keeps_the_first() {
+    let (mut s, a) = setup();
+    let b = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": a, "path": "transform/opacity"})).unwrap();
+    s.execute("prop.select", json!({"layer": b, "path": "transform/rotation", "add": true})).unwrap();
+    assert_eq!(s.state.selected_layers.iter().map(|l| l.0).collect::<Vec<_>>(), [a, b]);
+    assert_eq!(s.state.selected_props.len(), 2);
+    s.execute("edit.copy", json!({})).unwrap();
+    assert_eq!(s.state.value_clipboard.iter().map(|(path, _)| path.as_str()).collect::<Vec<_>>(), ["transform/opacity", "transform/rotation"]);
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains("Opacity"), "{e}");
+}
+
+/// Points selected by themselves are deleted by Clear and held by no clipboard: Cut copied their
+/// whole layer. With their Mask Path selected Cut takes the path, whose shape Copy takes too.
+#[test]
+fn points_are_not_cut_as_their_layer() {
+    let (mut s, l) = setup();
+    let id = kition_motion_project::LayerId(l);
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "rectangle"})).unwrap()["mask"].as_u64().unwrap();
+    let of = |s: &Session| s.active_comp().unwrap().layer(id).unwrap().props.find_group(mask).unwrap().get("path").unwrap().clone();
+    let points = |s: &Session| match of(s).value {
+        KV::Path(path) => path.vertices.len(),
+        other => panic!("{other:?}"),
+    };
+    let path = of(&s).uid;
+    s.execute("edit.deselectAll", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.state.selected_vertices = vec![VertexRef { layer: id, mask, index: 0 }];
+    let steps = s.history.undo.len();
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains("points") && s.state.clipboard.is_empty(), "{e}");
+    // The path is selected with one of its points deselected again: Copy would take all of it.
+    s.execute("prop.select", json!({"layer": l, "prop": path})).unwrap();
+    s.state.selected_vertices.pop();
+    assert!(s.execute("edit.cut", json!({})).is_err());
+    assert_eq!((points(&s), s.history.undo.len()), (4, steps));
+    s.execute("prop.select", json!({"layer": l, "prop": path})).unwrap();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((points(&s), s.state.value_clipboard.len(), s.state.clipboard.len()), (0, 1, 0));
+}
+
+/// A Cut that is refused after it copied leaves the clipboard as it was.
+#[test]
+fn a_refused_cut_leaves_the_clipboard() {
+    let (mut s, l) = setup();
+    let id = kition_motion_project::LayerId(l);
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+    let e = s.execute("edit.cut", json!({"layers": [l]})).unwrap_err().to_string();
+    assert!(e.contains("lock"), "{e}");
+    assert_eq!((s.state.contents_clipboard.len(), s.state.clipboard.len()), (1, 0));
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": false})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let comp = s.active_comp().unwrap();
+    assert_eq!((comp.layers.len(), comp.layer(id).unwrap().masks().unwrap().groups().count()), (1, 2), "the mask copied before");
+    // A locked layer selected with others stays, so it isn't on the clipboard either.
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+    s.execute("edit.cut", json!({"layers": [l, other]})).unwrap();
+    assert_eq!(s.active_comp().unwrap().layers.iter().map(|l| l.id).collect::<Vec<_>>(), [id]);
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), [other]);
+}
+
+/// Cut with a mask selected copied its whole layer and took the mask, so Paste made a second layer.
+/// It copies the mask, and Paste puts it onto the selected layers.
+#[test]
+fn a_mask_is_cut_and_pasted_and_not_its_layer() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 100, "height": 100})).unwrap()["layer"].as_u64().unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("layer.addMask", json!({"layer": other, "shape": "rectangle"})).unwrap();
+    let masks = |s: &Session, l: u64| s.active_comp().unwrap().layer(LayerId(l)).unwrap().masks().unwrap().groups().cloned().collect::<Vec<_>>();
+    let path = |g: &kition_motion_project::PropGroup| g.get("path").unwrap().value.clone();
+    let cut = masks(&s, l)[0].clone();
+    let steps = s.history.undo.len();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.cut", json!({})).unwrap();
+    assert!(masks(&s, l).is_empty());
+    assert_eq!((s.active_comp().unwrap().layers.len(), s.history.undo.len()), (2, steps + 1));
+    s.execute("layer.select", json!({"layers": [other]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    let pasted = masks(&s, other);
+    assert_eq!((pasted.len(), path(&pasted[1])), (2, path(&cut)));
+    assert!(pasted[0].uid != pasted[1].uid && pasted[0].name != pasted[1].name, "{} {}", pasted[0].name, pasted[1].name);
+    assert_eq!(s.active_comp().unwrap().layers.len(), 2, "no second layer");
+    // Copy leaves the mask where it is.
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    assert_eq!((masks(&s, l).len(), s.active_comp().unwrap().layers.len()), (2, 2));
+    // Clear takes the copy, which is what is selected, and no point of the mask that was.
+    let copied = path(&masks(&s, l)[0]);
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(masks(&s, l).iter().map(|g| (g.uid, path(g))).collect::<Vec<_>>(), [(mask, copied)]);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(masks(&s, l).len(), 2);
+    // A mask cut together with a property that stays would go without having been copied.
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity", "add": true})).unwrap();
+    assert!(s.execute("edit.cut", json!({})).is_err());
+    assert_eq!(masks(&s, l).len(), 2);
+}
+
+/// What is selected instead of something lets go of it: a style that has the mask's place, and a mask
+/// that has an animated property's. Clear and Cut took the points of that mask, and the keys.
+#[test]
+fn what_is_selected_instead_lets_go_of_points_and_keys() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    let layer = |s: &Session| s.active_comp().unwrap().layer(LayerId(l)).unwrap().clone();
+    let masks = |s: &Session| layer(s).masks().unwrap().groups().cloned().collect::<Vec<_>>();
+    let was = masks(&s);
+    // The style is on already: applying it again changes the selection and nothing else.
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    assert!(!s.state.selected_vertices.is_empty());
+    let project = s.project.clone();
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&s.project, &project), "nothing changed");
+    s.execute("edit.delete", json!({})).unwrap();
+    assert!(layer(&s).layer_styles().is_none(), "the style goes, which is selected");
+    assert_eq!(masks(&s), was);
+
+    for (time, value) in [(0.0, 0.2), (1.0, 0.8)] {
+        let time = kition_media_time::Tick::from_seconds_f64(time).0;
+        s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": time, "value": value})).unwrap();
+    }
+    let opacity = |s: &Session| prop(s, l, "transform/opacity").keys.len();
+    for command in ["edit.cut", "edit.delete"] {
+        s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+        assert_eq!(s.state.selected_keys.len(), 2);
+        s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+        s.execute(command, json!({})).unwrap();
+        assert_eq!((opacity(&s), masks(&s).len()), (2, 0), "{command}");
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    // Added to the keys, the mask leaves them selected, and Clear takes them first.
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("prop.select", json!({"layer": l, "prop": mask, "add": true})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!((opacity(&s), masks(&s).len()), (0, 1));
+}
+
+/// A property that is not there is no selection, and what an Undo took back stands for nothing: Clear
+/// and Cut took the layer it had been on.
+#[test]
+fn a_property_that_is_gone_does_not_stand_for_its_layer() {
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 10, "height": 10})).unwrap()["layer"].as_u64().unwrap();
+    let mask = s.execute("layer.addMask", json!({"layer": other, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.select", json!({"layer": other, "prop": mask})).unwrap();
+    let selected = s.state.selected_props.clone();
+    let why = s.execute("prop.select", json!({"layer": l, "prop": 987_654})).unwrap_err().to_string();
+    assert!(why.contains("no property @987654"), "{why}");
+    assert_eq!(s.state.selected_props, selected);
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.paste", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    let layers = |s: &Session| s.active_comp().unwrap().layers.len();
+    for command in ["edit.delete", "edit.cut"] {
+        let why = s.execute(command, json!({})).unwrap_err().to_string();
+        assert!(why.contains("not there any more"), "{command}: {why}");
+        assert_eq!(layers(&s), 2, "{command}");
+    }
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 1, "selected by its name");
+}
+
+/// Nothing of a locked layer is cut or deleted, also when it was selected before the layer was locked.
+#[test]
+fn nothing_of_a_locked_layer_is_cut_or_deleted() {
+    let (mut s, l) = setup();
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "ellipse"})).unwrap()["mask"].as_u64().unwrap();
+    s.execute("prop.addKey", json!({"layer": l, "path": "transform/opacity", "time": 0, "value": 0.5})).unwrap();
+    for what in [json!({"layer": l, "prop": mask}), json!({"layer": l, "path": "transform/opacity"})] {
+        s.execute("prop.select", what.clone()).unwrap();
+        s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": true})).unwrap();
+        let project = s.project.clone();
+        for command in ["edit.cut", "edit.delete"] {
+            let why = s.execute(command, json!({})).unwrap_err().to_string();
+            assert!(why.contains("lock"), "{command} {what}: {why}");
+            assert!(std::sync::Arc::ptr_eq(&s.project, &project), "{command} {what}");
+        }
+        assert!(s.state.contents_clipboard.is_empty() && s.state.key_clipboard.is_empty(), "{what}");
+        s.execute("layer.setSwitch", json!({"layers": [l], "switch": "locked", "value": false})).unwrap();
+    }
+}
+
+/// What Cut takes is what it copied: a puppet pin beside an effect went without having been copied, and
+/// of the shapes of two masks, which have one place on the clipboard, one was lost.
+#[test]
+fn cut_refuses_what_the_clipboard_would_not_hold() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = setup();
+    let other = s.execute("layer.newSolid", json!({"color": {"rgb": "#00ff00"}, "width": 40, "height": 40})).unwrap()["layer"].as_u64().unwrap();
+    let mut masks = vec![];
+    for (layer, shape) in [(l, "rectangle"), (other, "ellipse")] {
+        masks.push((layer, s.execute("layer.addMask", json!({"layer": layer, "shape": shape})).unwrap()["mask"].as_u64().unwrap()));
+    }
+    let refused = |s: &mut Session, says: &str| {
+        let project = s.project.clone();
+        let why = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+        assert!(why.contains(says), "{why}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project));
+    };
+    for (n, (layer, mask)) in masks.iter().enumerate() {
+        let path = s.active_comp().unwrap().layer(LayerId(*layer)).unwrap().props.find_group(*mask).unwrap().get("path").unwrap().uid;
+        s.execute("prop.select", json!({"layer": layer, "prop": path, "add": n > 0})).unwrap();
+    }
+    refused(&mut s, "holds one Mask Path");
+    // The masks themselves are both kept.
+    for (n, (layer, mask)) in masks.iter().enumerate() {
+        s.execute("prop.select", json!({"layer": layer, "prop": mask, "add": n > 0})).unwrap();
+    }
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!(s.state.contents_clipboard.len(), 2);
+
+    let blur = |s: &Session| s.active_comp().unwrap().layer(LayerId(l)).unwrap().effects().unwrap().groups().next().unwrap().uid;
+    s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+    let effect = blur(&s);
+    s.execute("puppet.addPin", json!({"layer": l, "position": [5, 5]})).unwrap();
+    assert_eq!(crate::commands::puppet::selected_pins(&s).len(), 1);
+    s.execute("prop.select", json!({"layer": l, "prop": effect, "add": true})).unwrap();
+    refused(&mut s, "puppet pins can't be cut with anything else");
+}
+
+/// Time Remap and a mask's path are refused with something else also when they have keyframes, which
+/// selecting them selects: Cut took the keyframes and left the rest. Keyframes alone are cut, and the
+/// points of a mask that was selected before them stay.
+#[test]
+fn keyframes_do_not_let_a_mixed_cut_pass() {
+    use kition_motion_project::LayerId;
+    let (mut s, l) = precomp_setup();
+    s.execute("layer.enableTimeRemap", json!({"layers": [l]})).unwrap();
+    s.execute("effect.apply", json!({"layers": [l], "effect": "ec.blur.gaussian"})).unwrap();
+    let effect = s.active_comp().unwrap().layer(LayerId(l)).unwrap().effects().unwrap().groups().next().unwrap().uid;
+    let mask = s.execute("layer.addMask", json!({"layer": l, "shape": "rectangle"})).unwrap()["mask"].as_u64().unwrap();
+    let path = s.active_comp().unwrap().layer(LayerId(l)).unwrap().props.find_group(mask).unwrap().get("path").unwrap().uid;
+    s.execute("prop.addKey", json!({"layer": l, "prop": path, "time": 0})).unwrap();
+    let remap = prop(&s, l, "timeRemap").uid;
+    let project = s.project.clone();
+    for (first, second) in [(remap, effect), (effect, remap), (remap, mask), (path, effect)] {
+        s.execute("prop.select", json!({"layer": l, "prop": first})).unwrap();
+        s.execute("prop.select", json!({"layer": l, "prop": second, "add": true})).unwrap();
+        assert!(!s.state.selected_keys.is_empty(), "{first} {second}");
+        let why = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+        assert!(why.contains("can't be cut with anything else"), "{first} {second}: {why}");
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project), "{first} {second}: nothing is taken");
+        assert!(s.state.key_clipboard.is_empty() && s.state.effect_clipboard.is_empty(), "{first} {second}");
+    }
+    // The keyframes alone, of each and of both.
+    let keys = |s: &Session, uid| s.active_comp().unwrap().layer(LayerId(l)).unwrap().props.find(uid).unwrap().keys.len();
+    for (uids, left) in [(vec![remap], (0, 1)), (vec![path], (2, 0)), (vec![remap, path], (0, 0))] {
+        for (n, uid) in uids.iter().enumerate() {
+            s.execute("prop.select", json!({"layer": l, "prop": uid, "add": n > 0})).unwrap();
+        }
+        s.execute("edit.cut", json!({})).unwrap();
+        assert_eq!((keys(&s, remap), keys(&s, path), s.state.key_clipboard.len()), (left.0, left.1, uids.len()), "{uids:?}");
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    // A mask selected before the keyframes: nothing of it is cut.
+    s.execute("prop.select", json!({"layer": l, "prop": mask})).unwrap();
+    let all: Vec<Value> = prop(&s, l, "timeRemap").keys.iter().map(|k| json!({"layer": l, "prop": remap, "time": k.time.0})).collect();
+    s.execute("keyframe.select", json!({"keys": all, "selectProperties": true})).unwrap();
+    // They went with the mask, which the keyframes took out of the selection.
+    assert!(s.state.selected_vertices.is_empty());
+    s.execute("edit.cut", json!({})).unwrap();
+    assert_eq!((keys(&s, remap), keys(&s, path)), (0, 1));
+}
+
+/// What Delete takes from its layer and Copy has no clipboard for is refused by Cut: it copied the
+/// whole layer.
+#[test]
+fn an_animator_is_not_cut_as_its_layer() {
+    let (mut s, _) = setup();
+    let text = s.execute("layer.newText", json!({"text": "ABCD"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.addTextAnimator", json!({"layer": text, "properties": ["tracking"]})).unwrap();
+    let animator = |s: &Session| {
+        let c = s.active_comp().unwrap();
+        c.layer(kition_motion_project::LayerId(text)).unwrap().props.group("text/animators").unwrap().groups().next().map(|g| (g.uid, g.name.clone()))
+    };
+    let (uid, name) = animator(&s).unwrap();
+    s.execute("prop.select", json!({"layer": text, "prop": uid, "selectKeys": false})).unwrap();
+    let e = s.execute("edit.cut", json!({})).unwrap_err().to_string();
+    assert!(e.contains(&name) && s.state.clipboard.is_empty(), "{e}");
+    assert!(animator(&s).is_some());
+}
+
+/// Clear with a property selected that stays with its layer took the whole layer, which is selected
+/// for its property only. It is refused by the property's name, as Cut is; a layer selected by its
+/// own name goes, and so does a new one that was made with the property still selected.
+#[test]
+fn clear_with_a_property_selected_leaves_its_layer() {
+    let (mut s, l) = setup();
+    let layers = |s: &Session| s.active_comp().unwrap().layers.len();
+    let transform = s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().props.sub("transform").unwrap().uid;
+    let steps = s.history.undo.len();
+    for (what, name) in [(json!({"layer": l, "path": "transform/opacity"}), "Opacity"), (json!({"layer": l, "prop": transform}), "Transform")] {
+        s.execute("prop.select", what).unwrap();
+        let e = s.execute("edit.delete", json!({})).unwrap_err().to_string();
+        assert!(e.contains(name) && e.contains("its layer"), "{e}");
+        assert_eq!((layers(&s), s.history.undo.len()), (1, steps));
+    }
+    // A layer style, which adding it selects, goes from its layer as an effect does.
+    s.execute("layer.style.dropShadow", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert!(s.active_comp().unwrap().layer(kition_motion_project::LayerId(l)).unwrap().layer_styles().is_none());
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("edit.duplicate", json!({"layers": [l]})).unwrap();
+    assert_eq!(layers(&s), 2);
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 1, "the copy, which is selected as a layer");
+    s.execute("prop.select", json!({"layer": l, "path": "transform/opacity"})).unwrap();
+    s.execute("layer.select", json!({"layers": [l]})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    assert_eq!(layers(&s), 0);
 }
 
 /// Clear takes the effect that is selected, or turns Time Remap off, and not the layers: selecting

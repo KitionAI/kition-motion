@@ -1,4 +1,47 @@
 {
+  "editor": {
+    "other": [
+      {
+        "command": "layer.newSolid",
+        "params": {
+          "color": {
+            "rgb": "#0000ff"
+          },
+          "height": 80,
+          "name": "Blue",
+          "width": 80
+        }
+      }
+    ],
+    "steps": [
+      {
+        "command": "layer.newSolid",
+        "params": {
+          "color": {
+            "rgb": "#ff0000"
+          },
+          "height": 80,
+          "name": "Red",
+          "width": 80
+        }
+      }
+    ]
+  },
+  "other": [
+    {
+      "command": "layer.add",
+      "params": {
+        "color": {
+          "rgb": "#0000ff"
+        },
+        "comp": "comp:1",
+        "height": 80,
+        "kind": "solid",
+        "name": "Blue",
+        "width": 80
+      }
+    }
+  ],
   "steps": [
     {
       "command": "layer.add",

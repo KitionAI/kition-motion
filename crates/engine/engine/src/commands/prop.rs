@@ -730,18 +730,28 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
-    let (_, lid) = layer_p(s, p, "prop.select")?;
+    let (cid, lid) = layer_p(s, p, "prop.select")?;
     let uid = match p.get("prop").and_then(Value::as_u64) {
-        Some(u) => u,
+        Some(u) => {
+            let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
+            if layer.props.find(u).is_none() && layer.props.find_group(u).is_none() {
+                return Err(bad("prop.select", format!("`{}` has no property @{u}", layer.name)));
+            }
+            u
+        }
         None => prop_ref(s, p, "prop.select")?.2,
     };
     let add = b_p(p, "add").unwrap_or(false);
     if !add {
         s.state.selected_props.clear();
+        s.state.selected_keys.clear();
         s.state.selected_vertices.clear();
     }
     if !s.state.selected_layers.contains(&lid) {
-        s.state.selected_layers = vec![lid];
+        if !add {
+            s.state.selected_layers.clear();
+        }
+        s.state.selected_layers.push(lid);
     }
     s.state.selected_props.push((lid, uid));
     // Selecting a mask (or its Mask Path, or a shape's Path) selects all its points, so the
@@ -756,9 +766,6 @@ fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
         && let Some(pr) = s.active_comp().and_then(|c| c.layer(lid)).and_then(|l| l.props.find(uid))
     {
         let keys: Vec<KeyRef> = pr.keys.iter().map(|k| KeyRef { layer: lid, prop: uid, time: k.time }).collect();
-        if !add {
-            s.state.selected_keys.clear();
-        }
         s.state.selected_keys.extend(keys);
     }
     Ok(Value::Null)
@@ -784,7 +791,7 @@ fn deselect_prop(s: &mut Session, params: &Value) -> Result<Value> {
 
 /// The mask or shape Path item that `uid` (the group, or its Path property) is, with its number
 /// of points at layer time `lt`.
-fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
+pub(crate) fn path_points(l: &Layer, uid: Uid, lt: Tick) -> Option<(Uid, usize)> {
     let owner = match l.props.find_group(uid) {
         Some(g) => g,
         None => l.props.parent_of(uid).filter(|g| g.get("path").is_some_and(|p| p.uid == uid))?,

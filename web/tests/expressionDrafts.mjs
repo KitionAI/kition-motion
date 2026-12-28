@@ -123,8 +123,13 @@ try {
   h.step('opening the function menu does not commit the half-typed text', (await expression()) === 'time * 0' && (await error.count()) === 0 && (await rotationNode())?.expressionEnabled !== false, `${await expression()} ${(await rotationNode())?.expressionEnabled}`)
   await group.hover()
   await kit.getByTestId(`${row}-fn-random-random-0-100-`).click()
-  await h.until(async () => (await field.inputValue()) === 'time + random(0, 100)')
-  h.step('the function goes into the draft, the cursor after it', (await field.inputValue()) === 'time + random(0, 100)' && (await field.evaluate((element) => element === document.activeElement)))
+  // The menu returns focus to its button before the field restores the caret.
+  // Wait for the whole edit so Enter goes to the field even on a fast browser.
+  const inserted = await h.until(() => field.evaluate((element) =>
+    element.value === 'time + random(0, 100)' && element === document.activeElement &&
+    element.selectionStart === element.value.length && element.selectionEnd === element.value.length,
+  ))
+  h.step('the function goes into the draft, the cursor after it', inserted)
   await page.keyboard.press('Enter')
   await h.until(async () => (await expression()) === 'time + random(0, 100)')
   h.step('Enter keeps it, turned on', (await expression()) === 'time + random(0, 100)' && (await rotationNode())?.expressionEnabled !== false)

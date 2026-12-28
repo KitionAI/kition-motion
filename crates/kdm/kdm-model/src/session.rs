@@ -12,8 +12,10 @@
 //! The model never embeds blobs (footage is referenced by path), so a
 //! [`kition_kit::session::MemoryBlobs`] that is never written to is enough.
 
-use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version};
-use kition_kit::session::{Damage, KitError, KitSession, MemoryBlobs};
+use std::collections::HashMap;
+
+use kition_kit::kdm::{ActorId, DocId, KdmState, Origin, UndoOutcome, UndoScope, Version, comment};
+use kition_kit::session::{Damage, KitError, KitModel, KitSession, MemoryBlobs, State, state, write_state};
 use kition_motion_project::Project;
 
 use crate::{Ids, MotionModel, Result, create_kdm_state, normalize, read_document, write_changes};
@@ -58,6 +60,41 @@ pub fn slot_base(actor: ActorId) -> u64 {
 
 /// How many ids one actor's slot ([`slot_base`]) holds.
 pub(crate) const SLOT_SIZE: u64 = 1 << 32;
+
+/// The object ids `now` has for the layers and compositions of `was`, another KDM state's ids of
+/// the same project, by the ones they have there.
+fn names_here(was: &Ids, now: &Ids) -> HashMap<String, String> {
+    let mut names = HashMap::new();
+    for (key, layer) in &was.layers {
+        names.extend(now.layer(*key).map(|id| (layer.object.as_str().to_owned(), id.as_str().to_owned())));
+    }
+    for (id, comp) in &was.comps {
+        names.extend(now.comps.get(id).map(|id| (comp.as_str().to_owned(), id.as_str().to_owned())));
+    }
+    names
+}
+
+/// The comment threads and comments `kdm_state` holds, each object an anchor names by the id
+/// `names` has for it (the one it has, where there is none).
+fn comments_of(kdm_state: &KdmState, names: &HashMap<String, String>) -> Result<State> {
+    let is_comment =
+        |object: &serde_json::Value| comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default());
+    let mut comments = state(kdm_state)?;
+    comments.retain(|_, object| is_comment(object));
+    for object in comments.values_mut() {
+        let Some(serde_json::Value::Object(anchor)) = object.get_mut("anchor") else { continue };
+        let named = anchor.iter_mut().filter(|(key, _)| matches!(key.as_str(), "ids" | "page"));
+        for id in named.flat_map(|(_, value)| match value {
+            serde_json::Value::Array(ids) => ids.iter_mut().collect::<Vec<_>>(),
+            page => vec![page],
+        }) {
+            if let Some(now) = id.as_str().and_then(|id| names.get(id)) {
+                *id = now.clone().into();
+            }
+        }
+    }
+    Ok(comments)
+}
 
 impl MotionSession {
     /// A new KDM state holding `project`, written in its creating transaction (not an undo step).
@@ -145,10 +182,18 @@ impl MotionSession {
         self.record(origin, project).map(|_| ())
     }
 
-    /// Applies a file difference without replacing the KDM state or either undo history.
-    pub fn reread(&mut self, project: &Project) -> Result<Damage> {
+    /// Applies a file difference without replacing the KDM state or either undo history: `project`,
+    /// the file's, and the comment threads of `file` (the KDM state of a `.kmotion`, which holds
+    /// them; `None` leaves the threads as they are) in place of this one's, in one transaction. An
+    /// anchor names its layers and composition by the object ids they have here.
+    pub fn reread(&mut self, project: &Project, file: Option<&MotionSession>) -> Result<Damage> {
         let mut ids = self.inner.model().ids().clone();
-        let damage = self.inner.reread(|before, tx| write_changes(tx, &before.project, project, &mut ids).map(|_| ()).map_err(KitError::from))?;
+        let mine = file.map(|_| comments_of(self.inner.kdm_state(), &HashMap::new())).transpose()?;
+        let damage = self.inner.reread(|before, tx| {
+            write_changes(tx, &before.project, project, &mut ids).map_err(KitError::from)?;
+            let (Some(file), Some(mine)) = (file, &mine) else { return Ok(()) };
+            write_state(tx, &MotionModel::schema(), mine, &comments_of(file.kdm_state(), &names_here(file.ids(), &ids))?)
+        })?;
         self.inner.model_mut().adopt(project.clone(), ids);
         Ok(damage)
     }
@@ -177,7 +222,7 @@ impl MotionSession {
     /// each named comment's author's user id and its mentioned people's ids, as one `system`
     /// change labelled `comments` that is no undo step. The project is unchanged.
     pub fn restore_comments(&mut self, restorations: &[kition_kit::comments::Restoration]) -> Result<()> {
-        use kition_kit::kdm::{ObjectId, comment};
+        use kition_kit::kdm::ObjectId;
         self.inner
             .execute(&Origin::system("comments"), |_, tx| {
                 for restored in restorations {
@@ -206,48 +251,20 @@ impl MotionSession {
     /// `.kmotion` holds its comments, and the file wins (data model 7.3). Answers whether anything
     /// changed.
     pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
-        self.take_comments_as(file, |_| None)
+        self.take_comments_as(file, &HashMap::new())
     }
 
     /// [`MotionSession::take_comments`] of `left`, another KDM state of this project (the one it
     /// left before this one was made): a thread's anchor names the layers and the composition by
     /// the object ids they have here.
     pub fn carry_comments(&mut self, left: &MotionSession) -> Result<bool> {
-        let (was, now) = (left.model().ids(), self.model().ids());
-        let mut names: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-        for (key, layer) in &was.layers {
-            names.extend(now.layer(*key).map(|id| (layer.object.as_str().to_owned(), id.as_str().to_owned())));
-        }
-        for (id, comp) in &was.comps {
-            names.extend(now.comps.get(id).map(|id| (comp.as_str().to_owned(), id.as_str().to_owned())));
-        }
-        self.take_comments_as(left.kdm_state(), |id| names.get(id).cloned())
+        let names = names_here(left.ids(), self.ids());
+        self.take_comments_as(left.kdm_state(), &names)
     }
 
-    /// Takes `file`'s comment threads, each object an anchor names by the id `renamed` answers for
-    /// it (`None`: the one it has).
-    fn take_comments_as(&mut self, file: &KdmState, renamed: impl Fn(&str) -> Option<String>) -> Result<bool> {
-        use kition_kit::session::{KitModel, state, write_state};
-        let is_comment = |object: &serde_json::Value| {
-            kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
-        };
-        let before = state(self.inner.kdm_state())?;
-        let mut after = before.clone();
-        after.retain(|_, object| !is_comment(object));
-        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)).map(|(id, mut object)| {
-            if let Some(serde_json::Value::Object(anchor)) = object.get_mut("anchor") {
-                let named = anchor.iter_mut().filter(|(key, _)| matches!(key.as_str(), "ids" | "page"));
-                for id in named.flat_map(|(_, value)| match value {
-                    serde_json::Value::Array(ids) => ids.iter_mut().collect::<Vec<_>>(),
-                    page => vec![page],
-                }) {
-                    if let Some(now) = id.as_str().and_then(&renamed) {
-                        *id = now.into();
-                    }
-                }
-            }
-            (id, object)
-        }));
+    /// Takes `file`'s comment threads, each object an anchor names by the id `names` has for it.
+    fn take_comments_as(&mut self, file: &KdmState, names: &HashMap<String, String>) -> Result<bool> {
+        let (before, after) = (comments_of(self.inner.kdm_state(), &HashMap::new())?, comments_of(file, names)?);
         if before == after {
             return Ok(false);
         }

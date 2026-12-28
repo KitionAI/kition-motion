@@ -38,7 +38,7 @@ pub struct History {
     /// A jump to another state ([`Session::goto_history`]) not replicated yet: the bridge writes
     /// it as one change that is no step of anyone's (the history's branches stay this person's).
     pub jumped: bool,
-    /// The states of the two lines that someone else's change came after ([`History::others_changed`]).
+    /// The states that someone else's change came after ([`History::others_changed`]).
     pub(crate) old: Vec<Weak<Project>>,
     /// The project as the other undo scope took over ([`Session::use_scope`]).
     pub(crate) left: Option<Arc<Project>>,
@@ -52,6 +52,11 @@ pub struct History {
 pub struct KdmSteps {
     undo: Vec<(Weak<Project>, u32)>,
     redo: Vec<(Weak<Project>, u32)>,
+    /// In a project edited live, the undo steps of the KDM state that wait for the server, oldest
+    /// first: the numbers of the first and the last change of each ([`History::accepted`]).
+    waiting: Vec<(u64, u64)>,
+    /// Whether the next change of the KDM state's open undo group joins the last of `waiting`.
+    joins: bool,
 }
 
 impl KdmSteps {
@@ -123,12 +128,45 @@ impl KdmSteps {
         self.undo.iter_mut().chain(&mut self.redo).for_each(|entry| entry.1 = Self::LOST);
     }
 
+    /// The steps of the entry holding `state` in a project edited live: every entry is worth one at
+    /// least there ([`History::hold`]).
+    fn worth(list: &[(Weak<Project>, u32)], state: &Arc<Project>) -> usize {
+        let steps = Self::position(list, state).and_then(|i| list.get(i)).map_or(1, |entry| entry.1);
+        if steps == Self::LOST { 1 } else { steps as usize }
+    }
+
+    /// Notes a change of this scope, or a redone step, that waits for the server: the numbers it
+    /// has, and whether an undo group is open. Answers the undo steps the KDM state made of it: none
+    /// where it joined the group's.
+    pub(crate) fn waits(&mut self, (first, last): (u64, u64), grouping: bool) -> u32 {
+        if std::mem::replace(&mut self.joins, grouping)
+            && grouping
+            && let Some(step) = self.waiting.last_mut()
+        {
+            step.1 = last;
+            return 0;
+        }
+        self.waiting.push((first, last));
+        1
+    }
+
+    /// The KDM state took back its last `steps` undo steps.
+    pub(crate) fn took_back(&mut self, steps: usize) {
+        self.waiting.truncate(self.waiting.len().saturating_sub(steps));
+    }
+
+    /// The KDM state's undo group ended.
+    pub(crate) fn group_ended(&mut self) {
+        self.joins = false;
+    }
+
+    /// The KDM state's steps are not those of the entries any more; a lost one stays lost.
     pub(crate) fn clear_undo(&mut self) {
-        self.undo.clear();
+        self.undo.retain(|entry| entry.1 == Self::LOST);
     }
 
     pub(crate) fn clear_redo(&mut self) {
-        self.redo.clear();
+        self.redo.retain(|entry| entry.1 == Self::LOST);
     }
 }
 
@@ -302,15 +340,149 @@ impl History {
         self.trim(levels, &before);
     }
 
-    /// Someone else changed the project: every state the lines hold lacks that change, so making
-    /// one of them the project again would take it back.
-    pub(crate) fn others_changed(&mut self) {
-        self.old = self.undo.iter().chain(&self.redo).map(|(_, state)| Arc::downgrade(state)).collect();
+    /// Someone else changed the project, which was `was`: every state the lines and the branches hold
+    /// lacks that change, so making one of them the project again would take it back. A step the KDM
+    /// state holds nothing of (a history jump made its line) could be made again from its state
+    /// alone: it is lost, and refused from here on ([`Session::step_refused`]). In a project edited
+    /// live (`was`: none) the steps are the KDM state's own.
+    pub(crate) fn others_changed(&mut self, was: Option<&Arc<Project>>) {
+        if let Some(was) = was {
+            let old: HashSet<*const Project> = self.old.iter().filter(|state| state.strong_count() > 0).map(Weak::as_ptr).collect();
+            for (line, steps) in [(&self.undo, &mut self.kdm.undo), (&self.redo, &mut self.kdm.redo)] {
+                let held: HashSet<*const Project> = steps.iter().map(|(state, _)| state.as_ptr()).collect();
+                let mut next = was;
+                for (_, state) in line.iter().rev() {
+                    let at = Arc::as_ptr(state);
+                    if !old.contains(&at) && !held.contains(&at) && !kdm_model::same_content(state, next) {
+                        steps.push((Arc::downgrade(state), KdmSteps::LOST));
+                    }
+                    next = state;
+                }
+            }
+        }
+        let branches = self.branches.iter().flat_map(|branch| &branch.steps);
+        self.old = self.undo.iter().chain(&self.redo).chain(branches).map(|(_, state)| Arc::downgrade(state)).collect();
     }
 
-    /// Whether someone else changed the project after it was `state`, a state of the lines.
+    /// How many KDM state steps the next undo (`undo`) or redo takes in a project edited live.
+    pub(crate) fn worth(&self, undo: bool) -> usize {
+        let (entries, steps) = if undo { (&self.undo, &self.kdm.undo) } else { (&self.redo, &self.kdm.redo) };
+        entries.last().map_or(1, |(_, state)| KdmSteps::worth(steps, state))
+    }
+
+    /// In a project edited live, makes the entries worth the `undo` and `redo` steps its KDM state
+    /// holds: the farthest ones lose what it let go, and are made up for where it holds more.
+    pub(crate) fn hold(&mut self, undo: usize, redo: usize, project: &Arc<Project>) {
+        for (entries, steps, depth) in [(&mut self.undo, &mut self.kdm.undo, undo), (&mut self.redo, &mut self.kdm.redo, redo)] {
+            let mut held: usize = entries.iter().map(|(_, state)| KdmSteps::worth(steps, state)).sum();
+            while held > depth
+                && let Some((_, state)) = entries.first()
+            {
+                let (worth, over) = (KdmSteps::worth(steps, state), held - depth);
+                if worth > over {
+                    KdmSteps::put(steps, state, u32::try_from(worth - over).unwrap_or(1));
+                    held = depth;
+                } else {
+                    entries.remove(0);
+                    held -= worth;
+                }
+            }
+            if held < depth {
+                // A state of their own, by which they are worth one step each.
+                let farthest = Arc::new(Project::clone(entries.first().map_or(project, |entry| &entry.1)));
+                entries.splice(..0, std::iter::repeat_n(("Edit".to_owned(), farthest), depth - held));
+            }
+        }
+    }
+
+    /// The server accepted the changes up to number `end` of a project edited live, whose KDM state
+    /// held `depth` undo steps. It makes one step of those that waited and are accepted whole, and
+    /// parts the one that goes on past `end`: a drag that an agent's change parted is one step again,
+    /// and one accepted in the middle is two. Each entry keeps the count of its own steps, so that an
+    /// Undo takes none of the entry below; one whose steps went into a later entry's leaves.
+    pub(crate) fn accepted(&mut self, end: u64, depth: usize) {
+        let waiting = &mut self.kdm.waiting;
+        waiting.drain(..waiting.len().saturating_sub(depth));
+        let whole = waiting.iter().take_while(|step| step.1 <= end).count();
+        let parted = waiting.get(whole).is_some_and(|step| step.0 <= end);
+        let joined = whole + usize::from(parted);
+        // The entries of the steps, from the newest: how many of its steps wait, and what it is worth.
+        let mut step = waiting.len();
+        let mut entries: Vec<(usize, u32)> = vec![];
+        for (at, (_, state)) in self.undo.iter().enumerate().rev() {
+            if step == 0 {
+                break;
+            }
+            let worth = KdmSteps::worth(&self.kdm.undo, state);
+            let from = step.saturating_sub(worth);
+            let goes = whole.saturating_sub(from).min(step - from);
+            let comes = usize::from((from..step).contains(&joined.wrapping_sub(1)));
+            entries.push((at, u32::try_from(worth - goes + comes).unwrap_or(1)));
+            step = from;
+        }
+        for (at, worth) in entries {
+            if worth == 0 {
+                self.undo.remove(at);
+            } else if let Some((_, state)) = self.undo.get(at) {
+                KdmSteps::put(&mut self.kdm.undo, state, worth);
+            }
+        }
+        self.kdm.waiting.drain(..whole);
+        if parted && let Some(step) = self.kdm.waiting.first_mut() {
+            step.0 = end + 1;
+        }
+        self.kdm.joins &= !self.kdm.waiting.is_empty();
+    }
+
+    /// Others' changes went in under the ones that wait. `changes` gives the number each of this scope's
+    /// had and the one it has now, none where nothing is left of it. A step with nothing left is gone:
+    /// its entry is worth one less, and leaves when that was all of it; every other entry keeps its
+    /// steps. `redo`: whether an undone step is gone. Which one, the KDM state does not say: each counts
+    /// as one. Answers whether a step that waited is gone.
+    pub(crate) fn carried_over(&mut self, changes: &[(u64, Option<u64>)], redo: bool) -> bool {
+        let steps: Vec<Option<(u64, u64)>> = self
+            .kdm
+            .waiting
+            .iter()
+            .map(|(first, last)| {
+                let left = changes.iter().filter(|(was, _)| (first..=last).contains(&was)).filter_map(|(_, now)| *now);
+                left.fold(None, |step, now| Some(step.map_or((now, now), |(first, _)| (first, now))))
+            })
+            .collect();
+        let mut step = steps.len();
+        for at in (0..self.undo.len()).rev() {
+            let Some((_, state)) = self.undo.get(at).filter(|_| step > 0) else { break };
+            let worth = KdmSteps::worth(&self.kdm.undo, state);
+            let from = step.saturating_sub(worth);
+            let gone = steps.get(from..step).map_or(0, |own| own.iter().filter(|left| left.is_none()).count());
+            step = from;
+            if gone == worth {
+                self.undo.remove(at);
+            } else if gone > 0 {
+                KdmSteps::put(&mut self.kdm.undo, state, u32::try_from(worth - gone).unwrap_or(1));
+            }
+        }
+        let waited = steps.len();
+        self.kdm.waiting = steps.into_iter().flatten().collect();
+        if redo {
+            self.kdm.redo.iter_mut().for_each(|entry| entry.1 = 1);
+        }
+        self.kdm.waiting.len() < waited
+    }
+
+    /// Whether someone else changed the project after it was `state`, a state of the history.
     pub(crate) fn is_old(&self, state: &Arc<Project>) -> bool {
         self.old.iter().any(|w| w.strong_count() > 0 && std::ptr::eq(w.as_ptr(), Arc::as_ptr(state)))
+    }
+
+    /// [`History::is_old`] of the state `id` ([`HistoryNode::id`]) names.
+    pub(crate) fn is_old_id(&self, id: &str) -> bool {
+        self.old.iter().filter_map(Weak::upgrade).any(|state| state_id(&state) == id)
+    }
+
+    /// Whether the history holds a state that someone else's change came after.
+    pub(crate) fn has_old(&self) -> bool {
+        self.old.iter().any(|state| state.strong_count() > 0)
     }
 
     /// The other undo scope takes over at `project`; [`History::back`] finds what it changed.
@@ -319,9 +491,33 @@ impl History {
     }
 
     pub(crate) fn back(&mut self, project: &Arc<Project>) {
-        if self.left.take().is_some_and(|left| !Arc::ptr_eq(&left, project)) {
-            self.others_changed();
+        if let Some(left) = self.left.take().filter(|left| !Arc::ptr_eq(left, project)) {
+            self.others_changed(Some(&left));
         }
+    }
+
+    /// The steps of the entries are none of the KDM state's from here on: it is gone, or the working
+    /// line is another. One that someone else's change came after is lost, and refused
+    /// ([`Session::step_refused`]); any other goes by its snapshot.
+    pub(crate) fn leave_steps(&mut self) {
+        let old = |line: &[(String, Arc<Project>)]| {
+            line.iter().filter(|(_, state)| self.is_old(state)).map(|(_, state)| (Arc::downgrade(state), KdmSteps::LOST)).collect()
+        };
+        self.kdm = KdmSteps { undo: old(&self.undo), redo: old(&self.redo), ..Default::default() };
+    }
+
+    /// What was changed since the project was `state` was not made: the step it began is gone, and the
+    /// undone ones it had made a branch of are the next to redo again.
+    pub(crate) fn not_made(&mut self, state: &Arc<Project>) {
+        if let Some(at) = self.undo.iter().position(|(_, before)| Arc::ptr_eq(before, state)) {
+            self.undo.truncate(at);
+        }
+        if self.redo.is_empty()
+            && let Some(at) = self.branches.iter().rposition(|branch| Arc::ptr_eq(&branch.parent, state))
+        {
+            self.redo = self.branches.remove(at).steps.into_iter().rev().collect();
+        }
+        self.merge_key = None;
     }
 
     /// Where the undo line stands now, for [`History::pushed_since`].
@@ -495,7 +691,7 @@ impl Session {
         self.history.merge_key = None;
         // The working line is a new one: none of its steps is one of the KDM state's, and the jump
         // itself is replicated as one change (`kdm_bridge`).
-        self.history.kdm = KdmSteps::default();
+        self.history.leave_steps();
         self.history.jumped = true;
         self.sanitize_state();
         self.bump();

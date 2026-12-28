@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-preview-names-layers-by-number
+feature: motion.agent.preview
+intent: >-
+  A refused preview of a layer or a project item names the layers, the composition and the item by the ids an
+  agent gives, layer:5, comp:1 and item:3. It named each by a bare number, which no call of an agent's takes.
+  The editor's own calls are answered with the numbers, as they are made.
+layer: gate
+source:
+  kind: probe
+  from: an agent that asked for a frame of a layer that is not there
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: agent_face_in_editor, filter: a_refused_preview_names_layers_and_items_by_their_ids }
+  - cargo-test: { package: kition-motion-kit, test: agent_render, filter: a_diagnostic_target_names_the_comp_and_the_layer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

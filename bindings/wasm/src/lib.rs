@@ -10,7 +10,6 @@
 pub mod acts;
 pub mod agent;
 pub mod check;
-mod clock;
 mod collab;
 mod collect;
 mod comments;
@@ -67,7 +66,7 @@ use kition_motion_engine::context::LayerRef;
 use kition_motion_engine::render::{RenderOpts, Renderer};
 use kition_motion_engine::{Importer, Services, Session};
 use kition_motion_media::MediaPool;
-use kition_motion_project::{Footage, ItemKind};
+use kition_motion_project::{Footage, ItemKind, sequence};
 use kition_motion_text::fonts;
 pub use kition_motion_text::fonts::fonts_from_package;
 use serde_json::{Map, Value, json};
@@ -334,16 +333,15 @@ pub struct MotionDocument {
     /// What the canvas tools name a new shape layer (`形状图层` in Chinese), numbered; `None`: the
     /// engine's English name. The editor sets it in its language (`setLayerNames`).
     pub(crate) shape_layer_name: Option<String>,
-    /// A comment was written since the last save: the file has unsaved changes although the
-    /// project itself is as it was.
-    pub(crate) comments_unsaved: bool,
     /// Comments written since the document opened: each moves its revision, so a save under way
     /// does not count one written meanwhile as saved.
     pub(crate) comments_written: u64,
-    /// The revision whose unsaved content was last taken to be written ([`KitDocument::save`]) by a
-    /// host that writes later, with the project saved before it, until a save is marked or another
-    /// project takes this one's place: the file may hold it, whatever is undone meanwhile.
-    writing: RefCell<Option<(u64, Arc<kition_motion_project::Project>)>>,
+    /// What a host that writes later took to be written ([`KitDocument::save`]) since a save was last
+    /// marked, in order: the revision of unsaved content with the project saved before it, or `None`
+    /// where nothing was unsaved. The file may hold any of it, whatever is undone meanwhile, but for the
+    /// last when the host says that it did not reach the file; none of it once another project takes
+    /// this one's place.
+    writing: RefCell<Vec<Option<(u64, Option<Arc<kition_motion_project::Project>>)>>>,
     /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
     /// goes on: a page's does. The headless host writes and marks a save within one call, so there
     /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
@@ -458,6 +456,10 @@ impl MotionDocument {
     /// naming the one it resembles, instead of running without it (engine rule E7a). The schemas
     /// are the ones the catalogue offers agents, read once.
     pub(crate) fn refuse_unknown(&self, command: &str, params: &Value) -> Result<(), String> {
+        // The shared comment commands say themselves what they do not take, and how an id is spelled.
+        if comments::is_comment(command) {
+            return Ok(());
+        }
         static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
         let schemas = SCHEMAS.get_or_init(|| self.editor_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
@@ -530,9 +532,8 @@ impl MotionDocument {
             pen_masks: false,
             render_snapshot: None,
             shape_layer_name: None,
-            comments_unsaved: false,
             comments_written: 0,
-            writing: RefCell::new(None),
+            writing: RefCell::default(),
             writes_later: cfg!(target_arch = "wasm32"),
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
@@ -1137,8 +1138,10 @@ impl MotionDocument {
         let mut project = (*self.session.project).clone();
         let mut collected = collect::Collected::new(folder);
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
-            Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(path)),
-            Source::Link(path) => collected.keep(path),
+            Source::Footage(footage) => {
+                std::iter::once(&footage.path).chain(&footage.sequence).for_each(|path| collected.keep(&*self.services, path));
+            }
+            Source::Link(path) => collected.keep(&*self.services, path),
         });
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) if footage.sequence.is_empty() => collected.file(&*self.services, &mut footage.path),
@@ -1161,6 +1164,61 @@ impl MotionDocument {
             written.insert(name, bytes);
         }
         Ok(json!({ "files": files, "missing": missing }))
+    }
+
+    /// The project file [`Self::collect_files`] made (`bytes`), for the files a host wrote under
+    /// other names than it was asked to, for it writes none over another: `moved` has each by the
+    /// name the project points at it with, and the one it has now. An image sequence whose frames
+    /// have their numbers no longer plays them one after another, as it did, and is refused when
+    /// its numbers left some out. So is a file written under the name of one the project has and that
+    /// is missing: that one would be this file.
+    pub fn collected_at(bytes: &[u8], moved: &HashMap<String, String>) -> Result<Vec<u8>, String> {
+        let text = |error: kition_kit::session::KitError| error.to_string();
+        let mut file = kdm_model::file::open_file(bytes).map_err(text)?;
+        let mut project = file.session.project().clone();
+        let mut stay = HashSet::new();
+        let mut keep = |path: &String| {
+            if !moved.contains_key(path) {
+                stay.insert(path.to_lowercase());
+            }
+        };
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(&mut keep),
+            Source::Link(path) => keep(path),
+        });
+        if let Some(name) = moved.values().find(|name| stay.contains(&name.to_lowercase())) {
+            return Err(format!(
+                "the folder has files of the same names, and a copy was written as {name}, which is the name of a file of the project that is missing: collect into another folder"
+            ));
+        }
+        let point = |path: &mut String| {
+            if let Some(now) = moved.get(path.as_str()) {
+                path.clone_from(now);
+            }
+        };
+        let numbers = |frames: &[String]| frames.iter().map(|frame| sequence::frame_number(frame)).collect::<Vec<_>>();
+        let mut parted = None;
+        kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
+            Source::Footage(footage) => {
+                let (had, gaps) = (numbers(&footage.sequence), sequence::missing_frame_ranges(&footage.sequence));
+                point(&mut footage.path);
+                footage.sequence.iter_mut().for_each(point);
+                if !footage.alphabetical && numbers(&footage.sequence) != had {
+                    footage.alphabetical = true;
+                    if !gaps.is_empty() {
+                        parted = Some(footage.path.clone());
+                    }
+                }
+            }
+            Source::Link(path) => point(path),
+        });
+        if let Some(frame) = parted {
+            return Err(format!(
+                "the folder has files of the same names, and an image sequence with missing frames ({frame}) needs the names it has: collect into another folder"
+            ));
+        }
+        file.session.record(&kition_motion_engine::Origin::system("save"), &project).map_err(text)?;
+        kdm_model::file::save_file(&file.session, Some(&file.base)).map_err(text)
     }
 
     /// Whether the Selection tool snaps moved layers to the guides and to the grid; answers the
@@ -1620,18 +1678,21 @@ impl MotionDocument {
     }
 
     pub(crate) fn editor_derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values = rest_animation::derived(&self.session, ids, names);
-        for derived in rest_comp::derived(&self.session, ids, names)
+        let mut values: Vec<kition_kit::DerivedValues> = Vec::new();
+        let mut rows = HashMap::<Value, usize>::new();
+        for derived in rest_animation::derived(&self.session, ids, names)
             .into_iter()
+            .chain(rest_comp::derived(&self.session, ids, names))
             .chain(rest_effect::derived(&self.session, ids, names))
             .chain(rest_reads::derived(&self.session, ids, names))
             .chain(rest_styles::derived(&self.session, ids, names)?)
             .chain(raw_keys::derived(&self.session, ids, names)?)
             .chain(raw_sequences::derived(&self.session, ids, names)?)
         {
-            if let Some(existing) = values.iter_mut().find(|value| value.id == derived.id) {
+            if let Some(existing) = rows.get(&derived.id).and_then(|&index| values.get_mut(index)) {
                 existing.values.extend(derived.values);
             } else {
+                rows.insert(derived.id.clone(), values.len());
                 values.push(derived);
             }
         }
@@ -1725,10 +1786,10 @@ impl KitDocument for MotionDocument {
     }
 
     fn dirty(&self) -> bool {
-        let undone_while_saved = |(taken, saved): &(u64, Arc<kition_motion_project::Project>)| {
-            *taken != self.session.revision && Arc::ptr_eq(saved, &self.session.saved_project)
+        let undone_while_saved = |(taken, saved): &(u64, Option<Arc<kition_motion_project::Project>>)| {
+            *taken != self.session.revision && saved.as_ref().map(Arc::as_ptr) == self.session.saved_project.as_ref().map(Arc::as_ptr)
         };
-        self.comments_unsaved || self.session.is_dirty() || self.writing.borrow().as_ref().is_some_and(undone_while_saved)
+        self.session.is_dirty() || self.writing.borrow().iter().flatten().any(undone_while_saved)
     }
 
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
@@ -1893,7 +1954,12 @@ impl KitDocument for MotionDocument {
                 .unwrap_or("target");
             return Err(format!("deleted or unresolved editor {field} after file reread"));
         }
-        self.session.reconcile_reread(&fresh.session.project).map_err(|error| error.to_string())?;
+        let threads = self.threads()?;
+        // The next save writes the threads held here: they are the file's from here on.
+        self.session.reconcile_reread(&fresh.session.project, fresh.session.file_kdm().as_deref()).map_err(|error| error.to_string())?;
+        if self.threads()? != threads {
+            self.comments_written = self.comments_written.saturating_add(1);
+        }
         self.lend_footage();
         Ok(true)
     }
@@ -2046,7 +2112,7 @@ impl KitDocument for MotionDocument {
 
     /// The families the host can lend: the font menu and `text.fonts` offer them (E9b).
     fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
-        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_names.clone())).collect());
     }
 
     /// The project's `.kmotion` file: its content with its document id and object ids, no history
@@ -2054,8 +2120,9 @@ impl KitDocument for MotionDocument {
     fn save(&self, _name: Option<&str>) -> Result<Vec<u8>, String> {
         let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
         // Only now: a save that failed here wrote nothing.
-        if self.writes_later && self.session.is_dirty() {
-            *self.writing.borrow_mut() = Some((self.session.revision, self.session.saved_project.clone()));
+        if self.writes_later {
+            let unsaved = self.session.is_dirty().then(|| (self.session.revision, self.session.saved_project.clone()));
+            self.writing.borrow_mut().push(unsaved);
         }
         Ok(bytes)
     }
@@ -2090,9 +2157,14 @@ impl KitDocument for MotionDocument {
         )
     }
 
+    /// The file does not hold what [`KitDocument::save`] gave: undone back to the last save, the project
+    /// has nothing unsaved.
+    fn save_dropped(&mut self) {
+        self.writing.get_mut().pop();
+    }
+
     fn mark_saved(&mut self) {
-        self.comments_unsaved = false;
-        *self.writing.get_mut() = None;
+        self.writing.get_mut().clear();
         self.session.mark_saved();
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());
@@ -2464,6 +2536,14 @@ pub mod web {
         #[wasm_bindgen(js_name = collectFiles)]
         pub fn collect_files(&self, folder: &str) -> Result<String, JsError> {
             self.0.collect_files(folder).map(|answer| answer.to_string()).map_err(|message| JsError::new(&message))
+        }
+
+        /// The collected project `bytes` with the files of `moved` (JSON, `{"asked for": "written"}`)
+        /// where they lie (see [`MotionDocument::collected_at`]).
+        #[wasm_bindgen(js_name = collectedAt)]
+        pub fn collected_at(&self, bytes: &[u8], moved: &str) -> Result<Vec<u8>, JsError> {
+            let moved = serde_json::from_str(moved).map_err(|error| JsError::new(&error.to_string()))?;
+            crate::MotionDocument::collected_at(bytes, &moved).map_err(|message| JsError::new(&message))
         }
 
         /// Stops job `job` and keeps no file (see [`MotionDocument::export_cancel`]).
@@ -3161,6 +3241,95 @@ mod tests {
             let item = copy.items.values().find(|item| item.name == name).unwrap();
             let ItemKind::Footage(footage) = &item.kind else { panic!("{item:?}") };
             assert_eq!(doc.take_file(&format!("Collected/{}", footage.path)).unwrap(), picture.as_bytes(), "{name}");
+        }
+    }
+
+    /// A host writes no file over another: what it wrote under another name than it was asked to is
+    /// where the project's file says it is, in footage, a proxy, a link and a sequence's frames.
+    #[test]
+    fn a_collected_project_points_at_the_names_the_host_wrote() {
+        use kition_motion_project::{FootageKind, Proxy};
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() };
+        let sequence = |numbers: &[u32]| {
+            let sequence: Vec<String> = numbers.iter().map(|n| format!("shot/{n:04}.png")).collect();
+            Footage { kind: FootageKind::Sequence, sequence, ..clip("shot/0001.png") }
+        };
+        for path in ["a/logo.svg", "b/logo.svg", "luts/grade.cube", "shot/0001.png", "shot/0002.png", "shot/0004.png"] {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let project = Arc::make_mut(&mut doc.session.project);
+        let logo = project.add_item("logo", Default::default(), None, ItemKind::Footage(clip("a/logo.svg")));
+        project.items.get_mut(&logo).unwrap().proxy = Some(Box::new(Proxy { footage: clip("b/logo.svg"), enabled: true }));
+        let shot = project.add_item("shot", Default::default(), None, ItemKind::Footage(sequence(&[1, 2])));
+        let layer = doc.execute("layer.newSolid", json!({ "color": { "rgb": "#ffffff" } })).unwrap()["layer"].clone();
+        let link = json!({ "kind": "media", "target": { "path": "luts/grade.cube" } });
+        doc.execute("effect.apply", json!({ "layers": [layer], "effect": "ec.color.ociofile", "params": { "file": link } })).unwrap();
+        doc.collect_files("Collected").unwrap();
+        let asked = doc.take_file("Collected/Motion.kmotion").unwrap();
+        // The folder had a `logo.svg`, a `grade.cube` and frames of these names.
+        let moved: HashMap<String, String> = [
+            ("(Footage)/logo.svg", "(Footage)/logo 3.svg"),
+            ("(Footage)/grade.cube", "(Footage)/grade 2.cube"),
+            ("(Footage)/shot/0001.png", "(Footage)/shot/0001 2.png"),
+            ("(Footage)/shot/0002.png", "(Footage)/shot/0002 2.png"),
+        ]
+        .map(|(from, to)| (from.to_owned(), to.to_owned()))
+        .into();
+        let copy = kdm_model::file::decode(&MotionDocument::collected_at(&asked, &moved).unwrap()).unwrap();
+        let footage = |id| match &copy.items.get(&id).unwrap().kind {
+            ItemKind::Footage(footage) => footage.clone(),
+            _ => panic!("footage"),
+        };
+        assert_eq!(copy.items.get(&logo).unwrap().proxy.as_ref().unwrap().footage.path, "(Footage)/logo 3.svg");
+        assert_eq!(footage(logo).path, "(Footage)/logo 2.svg", "written as asked");
+        let links: Vec<String> = kition_motion_engine::assets::file_links(&copy).into_iter().map(|link| link.path).collect();
+        assert_eq!(links, ["(Footage)/grade 2.cube"]);
+        let frames = footage(shot);
+        assert_eq!((frames.path.as_str(), frames.sequence_frames()), ("(Footage)/shot/0001 2.png", 2));
+        assert_eq!((frames.sequence_file(0), frames.sequence_file(1)), (Some("(Footage)/shot/0001 2.png"), Some("(Footage)/shot/0002 2.png")));
+
+        // Frame 3 is missing: which frame the fourth is, only its name says.
+        let gapped = Arc::make_mut(&mut doc.session.project).items.get_mut(&shot).unwrap();
+        gapped.kind = ItemKind::Footage(sequence(&[1, 2, 4]));
+        doc.collect_files("Again").unwrap();
+        let asked = doc.take_file("Again/Motion.kmotion").unwrap();
+        let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
+        assert!(refused.contains("(Footage)/shot/0001 2.png") && refused.contains("another folder"), "{refused}");
+    }
+
+    /// A file that is missing in the project's own `(Footage)` stays missing: a readable one of the same
+    /// name was copied to that very path and stood for both, and where a host wrote it under another
+    /// name both were pointed there.
+    #[test]
+    fn a_missing_file_does_not_become_a_collected_one() {
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let clip = |path: &str| ItemKind::Footage(Footage { path: path.to_owned(), has_video: true, width: 8, height: 8, ..Default::default() });
+        for path in ["src/logo.svg", "(Footage)/kept.svg"] {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let project = Arc::make_mut(&mut doc.session.project);
+        let items =
+            ["src/logo.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"].map(|path| project.add_item(path, Default::default(), None, clip(path)));
+        let answer = doc.collect_files("Collected").unwrap();
+        assert_eq!(answer["missing"], json!(["(Footage)/logo.svg"]), "{answer}");
+        let asked = doc.take_file("Collected/Motion.kmotion").unwrap();
+        let paths = |bytes: &[u8]| {
+            let copy = kdm_model::file::decode(bytes).unwrap();
+            items.map(|id| match &copy.items.get(&id).unwrap().kind {
+                ItemKind::Footage(footage) => footage.path.clone(),
+                _ => panic!("footage"),
+            })
+        };
+        assert_eq!(paths(&asked), ["(Footage)/logo 2.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"]);
+        let moved = HashMap::from([("(Footage)/logo 2.svg".to_owned(), "(Footage)/logo 3.svg".to_owned())]);
+        let written = MotionDocument::collected_at(&asked, &moved).unwrap();
+        assert_eq!(paths(&written), ["(Footage)/logo 3.svg", "(Footage)/logo.svg", "(Footage)/kept.svg"]);
+        // The name the host gave a copy is not the missing file's either, in whatever case.
+        for named in ["(Footage)/logo.svg", "(Footage)/Logo.SVG"] {
+            let moved = HashMap::from([("(Footage)/logo 2.svg".to_owned(), named.to_owned())]);
+            let refused = MotionDocument::collected_at(&asked, &moved).unwrap_err();
+            assert!(refused.contains(named) && refused.contains("another folder"), "{refused}");
         }
     }
 

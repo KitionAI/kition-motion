@@ -11,9 +11,20 @@ export function isCommentCommand(command: string): boolean {
   return command === 'comment.list' || (COMMENT_COMMANDS as readonly string[]).includes(command)
 }
 
-/** The lease a comment command takes, the thread's id (`thread:<id>`, as comment.list gives it), or null (a new thread, a list, a command that is no comment's). */
-export function threadScope(command: string, params: Record<string, unknown> | undefined): string | null {
-  return THREAD_COMMANDS.has(command) && typeof params?.id === 'string' ? params.id : null
+type ListedThreads = { threads?: { id: string; comments?: { id: string }[] }[] }
+
+/**
+ * The lease a comment command takes, its thread's id (`thread:<id>`, as `comment.list` gives it): the thread it names,
+ * or the one that holds the comment it names (`comment:<id>`), looked up in `list`. Null for a new thread, a list and a
+ * command that is no comment's; a comment no thread holds is refused, for nothing of it can be held.
+ */
+export async function threadScope(command: string, params: Record<string, unknown> | undefined, list: () => Promise<ListedThreads | null>): Promise<string | null> {
+  const id = params?.id
+  if (!THREAD_COMMANDS.has(command) || typeof id !== 'string') return null
+  if (id.startsWith('thread:')) return id
+  const thread = (await list())?.threads?.find((thread) => thread.comments?.some((comment) => comment.id === id))
+  if (!thread) throw new Error(`not-found: there is no comment ${id}`)
+  return thread.id
 }
 
 /** The engine, from this package's own folder. Its fonts are files the kit brings (`resources.lock.json`), each read once a project's text needs it. */
@@ -24,5 +35,7 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_motion_kit',
     documentClass: 'MotionDocument',
     commentCommands: COMMENT_COMMANDS,
+    // They are kition-sdk's shared ones: the editor names a comment by its own `comment:…` id.
+    sharedComments: true,
   }
 }

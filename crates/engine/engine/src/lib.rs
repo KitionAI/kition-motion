@@ -79,6 +79,7 @@ pub mod viewer;
 pub mod warp;
 pub mod xml_project;
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use kition_media_time::Tick;
@@ -217,7 +218,7 @@ pub trait Importer: Send + Sync {
 /// a time that holds no key now never stands for the key nearest to it).
 pub(crate) fn live_keys(comp: Option<&Comp>, keys: &[KeyRef]) -> Vec<KeyRef> {
     let Some(comp) = comp else { return vec![] };
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     keys.iter()
         .filter(|k| comp.layer(k.layer).and_then(|l| l.props.find(k.prop)).is_some_and(|p| p.keys.iter().any(|key| key.time == k.time)))
         .filter(|k| seen.insert(**k))
@@ -254,6 +255,25 @@ pub struct KeyClip {
     pub keys: Vec<kition_motion_keyframe::Keyframe>,
     /// The stretch of the layer they were copied from, whose clock their velocities are in.
     pub stretch: f64,
+}
+
+/// What is selected in the active composition, as it was when a command began.
+struct Selected {
+    layers: Vec<LayerId>,
+    props: Vec<(LayerId, Uid)>,
+    keys: Vec<KeyRef>,
+    vertices: Vec<VertexRef>,
+}
+
+impl Selected {
+    fn of(st: &EditorState) -> Selected {
+        Selected {
+            layers: st.selected_layers.clone(),
+            props: st.selected_props.clone(),
+            keys: st.selected_keys.clone(),
+            vertices: st.selected_vertices.clone(),
+        }
+    }
 }
 
 /// A selected mask vertex: layer, mask group uid, vertex index.
@@ -433,8 +453,12 @@ pub struct Session {
     pub revision: u64,
     pub saved_revision: u64,
     /// The project as last opened or saved: the project is unmodified while it is this very
-    /// snapshot, so undoing back to the saved state clears the modified mark.
-    pub saved_project: Arc<Project>,
+    /// snapshot, so undoing back to the saved state clears the modified mark. None when no file
+    /// holds it ([`Session::mark_unsaved`]).
+    pub saved_project: Option<Arc<Project>>,
+    /// The comment threads changed since the project was opened or saved: the file keeps them, so there
+    /// is something to save although the project itself may be the saved one.
+    pub comments_unsaved: bool,
     pub path: Option<String>,
     pub state: EditorState,
     pub services: Arc<dyn Services>,
@@ -560,7 +584,7 @@ pub struct Session {
     pub check_footage_on_open: bool,
     /// Each footage file's size and modification time when last seen (Settings ▸ Import ▸
     /// Reload Footage Changed on Disk, [`footage_reload`]).
-    pub footage_stamps: std::collections::HashMap<String, footage_reload::Stamp>,
+    pub footage_stamps: HashMap<String, footage_reload::Stamp>,
     /// The stamps being taken on a worker thread ([`footage_reload::start_scan`]).
     pub footage_scan: Option<footage_reload::Scan>,
     /// How many script-issued commands are running ([`Session::execute_for_script`]): while one
@@ -638,7 +662,7 @@ impl Default for Session {
     fn default() -> Self {
         let project = Arc::new(Project::default());
         Session {
-            saved_project: project.clone(),
+            saved_project: Some(project.clone()),
             bridge: kdm_bridge::Bridge::new(project.clone()),
             project,
             history: History::default(),
@@ -646,6 +670,7 @@ impl Default for Session {
             history_scope: UndoScope::Person,
             revision: 0,
             saved_revision: 0,
+            comments_unsaved: false,
             path: None,
             state: EditorState { snapping: true, view_layout: 1, ..Default::default() },
             services: Arc::new(FsServices),
@@ -758,7 +783,9 @@ impl Session {
         }
         let labeling = self.labeling_new_layers;
         self.labeling_new_layers = labeling || (id.starts_with("layer.new") && self.new_layer_labels.is_some());
+        let was = Selected::of(&self.state);
         let r = self.replicated(id, |s| (spec.run)(s, &params));
+        self.leave_unselected(&was);
         self.labeling_new_layers = labeling;
         let r = r?;
         self.learn_observe(id, &params);
@@ -771,10 +798,51 @@ impl Session {
         Ok(r)
     }
 
+    /// What was selected of a layer, a property or a mask goes when a command leaves that one out of
+    /// the selection: Duplicate and Paste select the copies, a style that is applied itself. Left
+    /// behind, it was what Copy, Cut or Clear took, and not what is selected. `was`: the selection when
+    /// the command began; keys and points the command has selected itself stay.
+    fn leave_unselected(&mut self, was: &Selected) {
+        let st = &mut self.state;
+        if st.selected_layers == was.layers && st.selected_props == was.props {
+            return;
+        }
+        let (keys, points) = (st.selected_keys == was.keys, st.selected_vertices == was.vertices);
+        let now: HashSet<LayerId> = st.selected_layers.iter().copied().collect();
+        let left: HashSet<LayerId> = was.layers.iter().copied().filter(|layer| !now.contains(layer)).collect();
+        if !left.is_empty() {
+            st.selected_props.retain(|(layer, _)| !left.contains(layer));
+            st.selected_keys.retain(|key| !left.contains(&key.layer));
+            st.selected_vertices.retain(|vertex| !left.contains(&vertex.layer));
+        }
+        let now: HashSet<(LayerId, Uid)> = st.selected_props.iter().copied().collect();
+        let left: HashSet<(LayerId, Uid)> = was.props.iter().copied().filter(|prop| !now.contains(prop)).collect();
+        if left.is_empty() {
+            return;
+        }
+        if keys {
+            st.selected_keys.retain(|key| !left.contains(&(key.layer, key.prop)));
+        }
+        // The points of a mask or a shape are selected with it, or with its path.
+        if points && !st.selected_vertices.is_empty() {
+            let comp = st.active_comp.and_then(|id| self.project.comp(id));
+            let mut stays: HashMap<(LayerId, Uid), bool> = HashMap::new();
+            st.selected_vertices.retain(|vertex| {
+                let of = (vertex.layer, vertex.mask);
+                *stays.entry(of).or_insert_with(|| {
+                    let path = comp.and_then(|c| c.layer(of.0)?.props.find_group(of.1)?.get("path")).map(|path| (of.0, path.uid));
+                    let names = || std::iter::once(of).chain(path);
+                    names().any(|name| now.contains(&name)) || !names().any(|name| left.contains(&name))
+                })
+            });
+        }
+    }
+
     /// Runs `run` as command `id` runs: only the outermost command is replicated (a command that
     /// runs others, `engine.batch`, a grouped step, is one change); what changed outside any
     /// command since the last one (a finished job, a host's direct write) is replicated first, as
-    /// its own change. In a native build a panicking command answers an error ([`guard`]).
+    /// its own change. In a native build a panicking command answers an error ([`guard`]). One whose
+    /// change the KDM state refused in a project edited live answers why, and has changed nothing.
     fn replicated<T>(&mut self, id: &str, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let outer = self.bridge.depth == 0;
         if outer {
@@ -786,6 +854,9 @@ impl Session {
         self.bridge.depth = self.bridge.depth.saturating_sub(1);
         if let Some(mark) = mark {
             self.sync_kdm_after_command(mark);
+            if let Some(why) = self.bridge.refused.take() {
+                return r.and(Err(EngineError::Other(why)));
+            }
         }
         r
     }
@@ -892,7 +963,7 @@ impl Session {
     pub fn bump(&mut self) {
         self.revision += 1;
         // Back at the saved state (undo, redo, a history jump or a rolled-back batch).
-        if Arc::ptr_eq(&self.project, &self.saved_project) {
+        if self.saved_project.as_ref().is_some_and(|saved| Arc::ptr_eq(&self.project, saved)) {
             self.saved_revision = self.revision;
         }
         if self.disk_cache.is_some() {
@@ -903,9 +974,9 @@ impl Session {
 
     /// After an undo or a redo of a document edited live, whose project is read from the KDM state
     /// anew: holding what was saved, it is saved ([`Session::bump`] knows only the very project that
-    /// was). An empty saved project is no file's content ([`Session::mark_unsaved`]).
+    /// was).
     pub(crate) fn settle_saved(&mut self) {
-        if self.is_dirty() && !self.saved_project.items.is_empty() && kdm_model::same_content(&self.project, &self.saved_project) {
+        if self.revision != self.saved_revision && self.saved_project.as_ref().is_some_and(|saved| kdm_model::same_content(&self.project, saved)) {
             self.saved_revision = self.revision;
         }
     }
@@ -913,10 +984,10 @@ impl Session {
     /// Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the
     /// project becomes what the KDM state holds then (a merged draft's or an imported file's
     /// changes made since kept); see [`kdm_bridge`]. False (nothing changes) when there is no step,
-    /// or it is refused ([`Session::step_refused`]).
+    /// or it is refused ([`Session::history_step`] says why).
     pub fn undo(&mut self) -> bool {
         if self.bridge.live {
-            return self.live_history_step(true);
+            return self.live_history_step(true).unwrap_or(false);
         }
         // A change not replicated yet (made outside any command) is the top step's: written
         // into it first (here), so it undoes (and redoes) with it.
@@ -926,12 +997,13 @@ impl Session {
         let Some((label, p)) = self.history.undo.pop() else { return false };
         let steps = self.history.kdm.take_undo(&p);
         let floor = self.project.next_id;
-        let before = self.active_layer_ids();
+        let (before, threads) = (self.active_layer_ids(), self.threads());
         let cur = std::mem::replace(&mut self.project, p);
         self.history.kdm.set_redo(&cur, steps);
         self.history.redo.push((label, cur.clone()));
         self.history.merge_key = None;
         self.step_kdm(steps, true, floor, &cur);
+        self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
         self.sanitize_state();
         self.select_returned_layers(&before);
@@ -954,7 +1026,7 @@ impl Session {
 
     pub fn redo(&mut self) -> bool {
         if self.bridge.live {
-            return self.live_history_step(false);
+            return self.live_history_step(false).unwrap_or(false);
         }
         if self.history.redo.is_empty() || self.step_refused(false).is_some() {
             return false;
@@ -962,12 +1034,13 @@ impl Session {
         let Some((label, p)) = self.history.redo.pop() else { return false };
         let steps = self.history.kdm.take_redo(&p);
         let floor = self.project.next_id;
-        let before = self.active_layer_ids();
+        let (before, threads) = (self.active_layer_ids(), self.threads());
         let cur = std::mem::replace(&mut self.project, p);
         self.history.kdm.set_undo(&cur, steps);
         self.history.undo.push((label, cur.clone()));
         self.history.merge_key = None;
         self.step_kdm(steps, false, floor, &cur);
+        self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
         self.sanitize_state();
         self.select_returned_layers(&before);
@@ -1053,7 +1126,7 @@ impl Session {
         // A selection is a set. A reference to a time that holds no key now stays (a redo may
         // bring that key back, selected), but nothing that reads the selection counts it
         // ([`live_keys`]).
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         self.state.selected_keys.retain(|k| seen.insert(*k));
         if let Some((l, t)) = self.state.current_track
             && self.active_comp().and_then(|c| c.layer(l)).and_then(|l| l.tracker(t)).is_none()
@@ -1064,20 +1137,22 @@ impl Session {
         commands::text_edit::sanitize(self);
     }
 
+    /// Whether the project, or its comment threads, are not as they were opened or saved.
     pub fn is_dirty(&self) -> bool {
-        self.revision != self.saved_revision
+        self.revision != self.saved_revision || self.comments_unsaved
     }
 
     /// The project as it is now is the saved one (after opening or saving it).
     pub fn mark_saved(&mut self) {
-        self.saved_project = self.project.clone();
+        self.saved_project = Some(self.project.clone());
         self.saved_revision = self.revision;
+        self.comments_unsaved = false;
     }
 
     /// The project has changes its file doesn't (a session restored with unsaved changes): it
     /// stays modified until it is saved, whatever is undone.
     pub fn mark_unsaved(&mut self) {
-        self.saved_project = Arc::new(Project::default());
+        self.saved_project = None;
         self.bump();
     }
 

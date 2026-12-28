@@ -921,7 +921,7 @@ async fn a_comments_time_is_seconds() {
         { "command": "comment.add", "params": { "anchor": { "page": comp, "time": 0.25 }, "body": "On the moment" } }
     ]);
     let made = run(&f, &basis, steps).await.unwrap_or_else(|error| panic!("the comments: {error}"));
-    let thread = results(&made)[0]["thread"].clone();
+    let thread = results(&made)[0]["id"].clone();
     let list = json!({ "steps": [{ "command": "comment.list" }] });
     let listed = results(&f.ok("run", list.clone()).await)[0].clone();
     for (n, time) in [(0, 1.5), (1, 0.25)] {
@@ -1083,7 +1083,7 @@ async fn a_comment_is_on_what_the_tools_answered() {
     let steps: Vec<Value> =
         anchors.iter().map(|anchor| json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Look here" } })).collect();
     let made = run(&f, &basis, json!(steps)).await.unwrap_or_else(|error| panic!("the comments: {error}"));
-    let threads: Vec<Value> = results(&made).iter().map(|answer| answer["thread"].clone()).collect();
+    let threads: Vec<Value> = results(&made).iter().map(|answer| answer["id"].clone()).collect();
 
     let list = |params: Value| json!({ "steps": [{ "command": "comment.list", "params": params }] });
     let listed = results(&f.ok("run", list(json!({}))).await)[0].clone();
@@ -1112,9 +1112,9 @@ async fn a_comment_is_on_what_the_tools_answered() {
         (json!({ "ids": ["L0"] }), "layer:"),
         (json!({ "ids": [comp] }), "layer:"),
         (json!({ "ids": ["layer:99999"] }), "layer:99999"),
-        (json!({ "page": ids.comp, "point": [1, 1] }), "comp:"),
-        (json!({ "page": "Main", "point": [1, 1] }), "comp:"),
-        (json!({ "page": "comp:99999", "point": [1, 1] }), "comp:99999"),
+        (json!({ "page": ids.comp, "point": { "x": 1, "y": 1 } }), "comp:"),
+        (json!({ "page": "Main", "point": { "x": 1, "y": 1 } }), "comp:"),
+        (json!({ "page": "comp:99999", "point": { "x": 1, "y": 1 } }), "comp:99999"),
     ] {
         let step = json!({ "command": "comment.add", "params": { "anchor": anchor, "body": "Nowhere" } });
         let error = f.refused("run", json!({ "steps": [step] })).await.to_string();

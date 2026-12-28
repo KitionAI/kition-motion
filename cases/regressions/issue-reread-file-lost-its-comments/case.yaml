@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-reread-file-lost-its-comments
+feature: motion.review.comments
+intent: >-
+  A .kmotion file that another copy changed is read again into the open project with its comment
+  threads: a reply saved there is there, a thread deleted there is gone, and a thread on a layer
+  made there is on that layer. The next save wrote the threads the project had before over them.
+  The project has nothing to save after it, and the steps to undo stay.
+layer: gate
+source:
+  kind: probe
+  from: a colleague who comments on a project that is open here
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-kit, test: comments, filter: a_file_read_again_brings_the_comments_saved_into_it }
+  - cargo-test: { package: kition-motion, test: sdk_reread, filter: outside_reread_brings_the_colleagues_comments }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

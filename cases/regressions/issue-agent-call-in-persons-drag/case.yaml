@@ -1,0 +1,42 @@
+format: 1
+id: regressions/issue-agent-call-in-persons-drag
+feature: motion.edit.history
+intent: >-
+  What an agent calls between two moves of the person's drag, a read, a refused edit or an edit,
+  leaves the drag one step: one Undo takes it back and keeps the agent's edit, which the agent
+  undoes by itself, in a project edited live too. A read adds no step to the project's stored
+  state either, however many come. Every call cut the drag in two. An Undo that finds nothing
+  left to change, its layer deleted by an agent, takes no part of the step below. The server may
+  accept the drag in parts, or at once what an agent's edit had parted: one Undo takes all of
+  the drag and none of the step before it, and a drag whose layer a colleague deleted leaves the
+  history.
+layer: gate
+source:
+  kind: probe
+  from: an agent that works while a person drags
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: leaves_the_persons_drag_one_step }
+  - cargo-test: { package: kition-motion-engine, test: kdm_bridge, filter: undo_names_the_step_it_took_in_a_project_edited_live }
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: an_undo_with_nothing_left_to_change_takes_no_step_below_while_edited_live
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: one_undo_takes_the_drag_whatever_the_server_accepted_of_it
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: a_drag_whose_layer_a_colleague_deleted_takes_no_step_before_it
+  - cargo-test:
+      package: kition-motion-engine
+      test: kdm_bridge
+      filter: steps_accepted_together_are_one_step_of_the_history
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

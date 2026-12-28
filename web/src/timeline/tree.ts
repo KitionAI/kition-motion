@@ -93,8 +93,14 @@ function hasContent(node: TreeNode, layer: MotionLayer): boolean {
   return (node.children ?? []).some((child) => shown(child, layer) && (child.children ? hasContent(child, layer) : true))
 }
 
+// A moved draft may now live under a closed group. Reveal it for the duration
+// of the edit without changing which groups the person explicitly opened.
+function containsProperty(node: TreeNode, uid: number): boolean {
+  return node.uid === uid || (node.children?.some((child) => containsProperty(child, uid)) ?? false)
+}
+
 /** The rows a twirled layer shows, top to bottom. `toggled` holds the group paths the person flipped. */
-export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, toggled: ReadonlySet<string>): PropertyRow[] {
+export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, toggled: ReadonlySet<string>, editing?: number): PropertyRow[] {
   const rows: PropertyRow[] = []
   if (twirl.kind === 'only') {
     const wanted = new Set(twirl.paths === 'animated' ? layer.animated.map((property) => property.path) : twirl.paths)
@@ -119,7 +125,7 @@ export function propertyRows(root: TreeNode, layer: MotionLayer, twirl: Twirl, t
         continue
       }
       if (!hasContent(child, layer)) continue
-      const open = groupOpen(child.path, toggled.has(child.path))
+      const open = groupOpen(child.path, toggled.has(child.path)) || (editing != null && containsProperty(child, editing))
       rows.push({ kind: 'group', node: child, depth, open })
       if (open) visit(child, depth + 1)
       if (open && child.path === AUDIO) rows.push({ kind: 'waveform', node: child, depth: depth + 1 })

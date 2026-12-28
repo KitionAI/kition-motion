@@ -202,6 +202,8 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -211,6 +213,8 @@ Generated from the kit's `model/schema.json` (`kit.motion`, schema version 1). T
 | `name` | string |  | optional |
 
 ### `CommentThread`
+
+tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |

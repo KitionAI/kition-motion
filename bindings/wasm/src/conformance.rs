@@ -153,9 +153,17 @@ fn fixture(code: &str) -> MotionDocument {
 }
 
 fn edit() -> Value {
-    json!({ "steps": [
-        { "command": "layer.add", "params": { "comp": "comp:1", "kind": "solid", "name": "Red", "color": {"rgb": "#ff0000"}, "width": 80, "height": 80 } },
-    ] })
+    let solid = |name: &str, color: &str| {
+        json!([
+            { "command": "layer.add", "params": { "comp": "comp:1", "kind": "solid", "name": name, "color": { "rgb": color }, "width": 80, "height": 80 } },
+        ])
+    };
+    // The same steps as a person's editor sends them.
+    let drawn = |name: &str, color: &str| json!([{ "command": "layer.newSolid", "params": { "name": name, "color": { "rgb": color }, "width": 80, "height": 80 } }]);
+    json!({
+        "steps": solid("Red", "#ff0000"), "other": solid("Blue", "#0000ff"),
+        "editor": { "steps": drawn("Red", "#ff0000"), "other": drawn("Blue", "#0000ff") },
+    })
 }
 
 /// The preview an agent gets of `document`, as a PNG: what `khp check` compares.

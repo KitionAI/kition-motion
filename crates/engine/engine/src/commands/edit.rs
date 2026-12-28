@@ -1,13 +1,13 @@
 //! Edit menu.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use kition_media_time::Tick;
 use kition_motion_color::Label;
 use kition_motion_project::{Comp, Expression, ItemId, ItemKind, Layer, LayerId, LayerSource, PropGroup, Property, TrackMatte, Uid};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, bad, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
+use super::{CommandSpec, bad, comp_id, has_comp, has_layers, layers_p, match_path_of, selected_leaf_props, str_p};
 use crate::{EngineError, KeyRef, LinkClip, Result, Session, cmd};
 
 fn can_undo(s: &Session) -> std::result::Result<(), String> {
@@ -71,12 +71,9 @@ fn redo(s: &mut Session, p: &Value) -> Result<Value> {
 /// One undo (`undo`) or redo: the label of the step it took, `None` when it took none. A step that
 /// is refused is an error with the reason.
 pub(crate) fn step(s: &mut Session, undo: bool, cmd: &str) -> Result<Option<String>> {
-    if let Some(why) = s.step_refused(undo) {
-        return Err(bad(cmd, why));
-    }
     let line = if undo { &s.history.undo } else { &s.history.redo };
     let label = line.last().map(|(label, _)| label.clone());
-    let done = if undo { s.undo() } else { s.redo() };
+    let done = s.history_step(undo).map_err(|why| bad(cmd, why))?;
     Ok(done.then(|| label.unwrap_or_else(|| "Edit".to_owned())))
 }
 
@@ -199,14 +196,36 @@ fn duplicate(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// Records that `layers` are selected by their own name: a property of theirs selected before no
-/// longer stands for them ([`fixed_selected`]). What Clear takes from a layer (an effect, a mask,
-/// Time Remap) stays selected.
+/// longer stands for them ([`fixed_selected`]), nor does one that is gone. What Clear takes from a
+/// layer (an effect, a mask, Time Remap) stays selected.
 pub(crate) fn name_layers(s: &mut Session, layers: &[LayerId]) {
     let comp = s.active_comp();
     let remap = |l: LayerId| comp.and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| pr.uid);
     let fixed: Vec<(LayerId, Uid)> =
         fixed_selected(s).into_iter().map(|(l, uid, _)| (l, uid)).filter(|(l, uid)| layers.contains(l) && remap(*l) != Some(*uid)).collect();
-    s.state.selected_props.retain(|selected| !fixed.contains(selected));
+    let gone: Vec<(LayerId, Uid)> = gone_selected(s).filter(|(l, _)| layers.contains(l)).collect();
+    s.state.selected_props.retain(|selected| !fixed.contains(selected) && !gone.contains(selected));
+}
+
+/// The selected properties and groups their layer does not have any more (an Undo took them back). Such
+/// a layer is selected for them, and not by its own name.
+fn gone_selected(s: &Session) -> impl Iterator<Item = (LayerId, Uid)> {
+    let comp = s.active_comp();
+    let has = move |(lid, uid): &(LayerId, Uid)| {
+        comp.and_then(|c| c.layer(*lid)).is_none_or(|l| l.props.find(*uid).is_some() || l.props.find_group(*uid).is_some())
+    };
+    s.state.selected_props.iter().copied().filter(move |selected| !has(selected))
+}
+
+/// Refuses `cmd` (Cut, Clear) of what is selected when some of it is on a locked layer.
+fn refuse_locked(s: &Session, cmd: &str) -> Result<()> {
+    let (st, Some(cid), Some(comp)) = (&s.state, s.active_comp_id(), s.active_comp()) else { return Ok(()) };
+    let layers = st.selected_props.iter().map(|(l, _)| *l).chain(st.selected_keys.iter().map(|k| k.layer));
+    let layers: HashSet<LayerId> = layers.chain(st.selected_vertices.iter().map(|v| v.layer)).collect();
+    match comp.layers.iter().find(|l| l.switches.locked && layers.contains(&l.id)) {
+        Some(l) => super::unlocked(s, cid, vec![l.id], cmd).map(|_| ()),
+        None => Ok(()),
+    }
 }
 
 /// The selected properties and property groups that cannot be taken from their layer: all but the
@@ -222,9 +241,26 @@ fn fixed_selected(s: &Session) -> Vec<(LayerId, Uid, String)> {
     s.state.selected_props.iter().filter_map(|(lid, uid)| Some((*lid, *uid, fixed(*lid, *uid)?))).collect()
 }
 
+/// Refuses `cmd` (Cut, Clear) with a property selected that stays with its layer, or that is gone: it
+/// would take the layer, which is selected for that property only. `done`: what it does to a thing
+/// (`cut`); `but`: the properties it does take.
+fn refuse_fixed(s: &Session, cmd: &str, verb: &str, done: &str, but: &[(LayerId, Uid)]) -> Result<()> {
+    if let Some((layer, _)) = gone_selected(s).find(|(layer, _)| s.state.selected_layers.contains(layer)) {
+        let name = s.active_comp().and_then(|c| c.layer(layer)).map_or("", |l| l.name.as_str());
+        return Err(bad(cmd, format!("what was selected of `{name}` is not there any more; to {verb} the layer, select it by its name")));
+    }
+    match fixed_selected(s).iter().find(|(layer, uid, _)| s.state.selected_layers.contains(layer) && !but.contains(&(*layer, *uid))) {
+        Some((_, _, name)) => Err(bad(cmd, format!("{name} stays with its layer and can't be {done}; to {verb} the layer, select it by its name"))),
+        None => Ok(()),
+    }
+}
+
 fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     if s.state.text_edit.is_some() && p.get("layers").is_none() {
         return s.execute("text.delete", json!({}));
+    }
+    if p.get("layers").is_none() {
+        refuse_locked(s, "edit.delete")?;
     }
     // Time Remap selected (its name, which selects all its keys) → time remapping off, not the
     // layer (as is usual).
@@ -239,12 +275,7 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
         return s.execute("keyframe.delete", json!({}));
     }
     // (Points selected with their mask, which selecting a mask does: the mask goes, below.)
-    let comp = s.active_comp();
-    let loose = s.state.selected_vertices.iter().any(|v| {
-        !s.state.selected_props.contains(&(v.layer, v.mask))
-            && comp.and_then(|c| c.layer(v.layer)).is_some_and(|l| l.props.find_group(v.mask).is_some())
-    });
-    if loose && p.get("layers").is_none() {
+    if p.get("layers").is_none() && !loose_points(s).is_empty() {
         return s.execute("mask.deleteVertices", json!({}));
     }
     // Puppet pins selected → delete the pins (not their layer).
@@ -261,9 +292,16 @@ fn delete(s: &mut Session, p: &Value) -> Result<Value> {
     {
         return Ok(n);
     }
+    if p.get("layers").is_none() {
+        if let Some(n) = super::styles::remove_selected(s)? {
+            return Ok(n);
+        }
+        refuse_fixed(s, "edit.delete", "delete", "deleted", &[])?;
+    }
     remove_layers(s, p, false)
 }
 
+/// Clear, or Cut with `cut`, of layers. Children of deleted layers are unparented where they are (as is usual).
 fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
     let cmd = if cut { "edit.cut" } else { "edit.delete" };
     let (cid, ids) = layers_p(s, p)?;
@@ -283,6 +321,32 @@ fn remove_layers(s: &mut Session, p: &Value, cut: bool) -> Result<Value> {
         Ok(())
     })?;
     Ok(json!(ids.len()))
+}
+
+/// The points that are selected by themselves and not with the mask or shape they are of, which Clear
+/// takes: how many of each mask or shape.
+fn loose_points(s: &Session) -> BTreeMap<(LayerId, Uid), usize> {
+    let mut points = BTreeMap::new();
+    for v in &s.state.selected_vertices {
+        *points.entry((v.layer, v.mask)).or_default() += 1;
+    }
+    let comp = s.active_comp();
+    points
+        .retain(|of, _| !s.state.selected_props.contains(of) && comp.and_then(|c| c.layer(of.0)).is_some_and(|l| l.props.find_group(of.1).is_some()));
+    points
+}
+
+/// The paths of the loose points, which Cut copies whole: each is selected (its Mask Path) with all
+/// its points. `None` when one is not, or only some of its points are.
+fn paths_of_points(s: &Session) -> Option<Vec<(LayerId, Uid)>> {
+    let comp = s.active_comp();
+    let whole = |((layer, mask), selected): ((LayerId, Uid), usize)| {
+        let layer = comp?.layer(layer)?;
+        let path = layer.props.find_group(mask)?.get("path")?.uid;
+        let (_, points) = super::path_points(layer, path, layer.layer_time(s.time()))?;
+        (selected == points && s.state.selected_props.contains(&(layer.id, path))).then_some((layer.id, path))
+    };
+    loose_points(s).into_iter().map(whole).collect()
 }
 
 pub(super) fn clear_clipboards(s: &mut Session) {
@@ -314,7 +378,7 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
     if p.get("layers").is_none() && !super::effect::selected_effects(s).is_empty() {
         return s.execute("effect.copy", json!({}));
     }
-    // Shape items selected in a shape layer's Contents → copy them (not their layer).
+    // Shape items selected in a shape layer's Contents, or masks → copy them (not their layer).
     if p.get("layers").is_none() {
         let items = super::prop_groups::copy_contents(s);
         if !items.is_empty() {
@@ -340,6 +404,10 @@ fn copy_properties(s: &mut Session) -> Result<Option<Value>> {
     let Some(comp) = s.active_comp() else { return Ok(None) };
     let mut leaves = vec![];
     for (lid, uid) in &s.state.selected_props {
+        // One of a layer that is not selected counts for none of Copy, Cut and Clear ([`refuse_fixed`]).
+        if !s.state.selected_layers.is_empty() && !s.state.selected_layers.contains(lid) {
+            continue;
+        }
         let Some(l) = comp.layer(*lid) else { continue };
         if l.props.find(*uid).is_some() {
             leaves.push((*lid, *uid));
@@ -558,36 +626,109 @@ fn paste_links(s: &mut Session, clip: LinkClip) -> Result<Value> {
     Ok(json!({"expressions": n}))
 }
 
+/// Copy, and then Clear of the same. One that is refused leaves the clipboard as it was.
 fn cut(s: &mut Session, p: &Value) -> Result<Value> {
     if s.state.text_edit.is_some() && p.get("layers").is_none() {
         return super::text_edit::cut(s);
     }
+    let was = s.state.clone();
+    let done = cut_selected(s, p);
+    if done.is_err() {
+        let st = &mut s.state;
+        (st.clipboard, st.key_clipboard, st.effect_clipboard) = (was.clipboard, was.key_clipboard, was.effect_clipboard);
+        (st.contents_clipboard, st.link_clipboard, st.value_clipboard) = (was.contents_clipboard, was.link_clipboard, was.value_clipboard);
+        st.clip_is_keys = was.clip_is_keys;
+    }
+    done
+}
+
+/// Refuses to cut Time Remap, the points of a mask or shape or puppet pins with anything else: Clear takes
+/// one of these kinds and Copy another, or both, so what is taken would not all be copied. Keyframes are
+/// cut whatever they are of, and a point selected before them stays: with them it counts by its path,
+/// which is selected with its own.
+fn refuse_mixed(s: &Session) -> Result<()> {
+    let remap = !super::layer_time::selected_time_remap(s).is_empty();
+    let pins = !super::puppet::selected_pins(s).is_empty();
+    let others = !super::effect::selected_effects(s).is_empty() || !super::prop_groups::selected_to_copy(s).is_empty();
+    let mixed = if s.state.selected_keys.is_empty() {
+        [remap, !loose_points(s).is_empty(), pins, others].iter().filter(|kind| **kind).count() > 1
+    } else {
+        (remap || paths_of_points(s).is_some_and(|paths| !paths.is_empty())) && (pins || others)
+    };
+    if mixed {
+        return Err(bad(
+            "edit.cut",
+            "Time Remap, the points of a mask or shape and puppet pins can't be cut with anything else; select one of them alone",
+        ));
+    }
+    Ok(())
+}
+
+fn cut_selected(s: &mut Session, p: &Value) -> Result<Value> {
+    if p.get("layers").is_none() {
+        refuse_locked(s, "edit.cut")?;
+    }
     if !s.state.selected_keys.is_empty() && p.get("layers").is_none() {
+        refuse_mixed(s)?;
         s.execute("keyframe.copy", json!({}))?;
         return s.execute("keyframe.delete", json!({}));
     }
     // A property that stays with its layer can't be cut: Cut would copy it and take something
-    // else. (Time Remap goes with its switch, a mask's points with their path.)
-    if p.get("layers").is_none()
-        && s.state.selected_vertices.is_empty()
-        && super::layer_time::selected_time_remap(s).is_empty()
-        && let Some((_, _, name)) = fixed_selected(s).first()
-    {
-        return Err(bad("edit.cut", format!("{name} stays with its layer and can't be cut; to cut the layer, select it by its name")));
+    // else. (Time Remap goes with its switch, a mask's points with their path; points alone go
+    // without having been copied.)
+    if p.get("layers").is_none() {
+        let paths = paths_of_points(s);
+        let mut taken = paths.clone().unwrap_or_default();
+        let remap = |l: LayerId| s.active_comp().and_then(|c| c.layer(l)?.props.get("timeRemap")).map(|pr| (l, pr.uid));
+        let remaps: Vec<(LayerId, Uid)> = super::layer_time::selected_time_remap(s).into_iter().filter_map(remap).collect();
+        taken.extend(&remaps);
+        refuse_fixed(s, "edit.cut", "cut", "cut", &taken)?;
+        refuse_mixed(s)?;
+        if paths.is_none() {
+            return Err(bad(
+                "edit.cut",
+                "points can't be cut, only deleted; to cut the mask or shape they are of, select it by its name, and to cut the layer, deselect them",
+            ));
+        }
+        // The clipboard holds one value of each property (`masks/mask/path`), whatever layer it is of.
+        let mut held = HashSet::new();
+        let comp = s.active_comp();
+        let mut place = |(lid, uid): &(LayerId, Uid)| {
+            let props = &comp?.layer(*lid)?.props;
+            let value = props.find(*uid).filter(|pr| pr.keys.is_empty())?;
+            (!held.insert(props.match_path_of(*uid)?)).then(|| value.name.clone())
+        };
+        if let Some(name) = taken.iter().find_map(&mut place) {
+            return Err(bad(
+                "edit.cut",
+                format!("the clipboard holds one {name}, and it is selected on several layers; cut them one at a time, or the masks by their names"),
+            ));
+        }
     }
-    // Shape items selected → copied, then removed from their layers (Paste moves them).
+    // Shape items or masks selected → copied, then removed from their layers (Paste moves them).
     if p.get("layers").is_none() && super::effect::selected_effects(s).is_empty() {
-        let items = super::prop_groups::selected_contents(s);
+        let items = super::prop_groups::selected_to_copy(s);
         if !items.is_empty() {
+            refuse_fixed(s, "edit.cut", "cut", "cut", &[])?;
             copy(s, p)?;
             return super::prop_groups::cut_contents(s, &items);
         }
+        // Copy would take the whole layer and Clear only this (an animator, a tracker, a pin).
+        if let Some(g) = super::prop_groups::selected_instance(s) {
+            return Err(bad("edit.cut", format!("{} can't be cut, only deleted; to cut the layer, select it by its name", g.name)));
+        }
     }
-    if p.get("layers").is_some() || (s.state.selected_props.is_empty() && s.state.selected_vertices.is_empty()) {
-        return remove_layers(s, p, true);
+    let done = if p.get("layers").is_some() || (s.state.selected_props.is_empty() && s.state.selected_vertices.is_empty()) {
+        remove_layers(s, p, true)?
+    } else {
+        copy(s, p)?;
+        delete(s, p)?
+    };
+    // A locked layer selected with others stays, so Paste must not make a second one of it.
+    if let Some(comp) = comp_id(s, p).ok().and_then(|cid| s.project.comp(cid)) {
+        s.state.clipboard.retain(|cut| comp.layer(cut.id).is_none());
     }
-    copy(s, p)?;
-    delete(s, p)
+    Ok(done)
 }
 
 fn paste(s: &mut Session, p: &Value) -> Result<Value> {
@@ -609,7 +750,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
     if !s.state.contents_clipboard.is_empty() {
         return super::prop_groups::paste_contents(s, p);
     }
-    let cid = super::comp_id(s, p)?;
+    let cid = comp_id(s, p)?;
     // The destination and the project can both change between Copy and Paste.
     // Check every source before adding any layer, as when adding an item directly.
     for layer in &s.state.clipboard {
@@ -710,7 +851,7 @@ fn label(s: &mut Session, p: &Value) -> Result<Value> {
 /// Lift (leave a gap) or extract (close the gap) the work area from the selected layers (all
 /// unlocked layers when none are selected).
 fn work_area_cut(s: &mut Session, p: &Value, extract: bool) -> Result<Value> {
-    let cid = super::comp_id(s, p)?;
+    let cid = comp_id(s, p)?;
     let comp = s.project.comp(cid).ok_or(EngineError::NoComp)?;
     let (a, b) = comp.work_area;
     let ids: Vec<LayerId> = match layers_p(s, p)?.1 {
@@ -985,6 +1126,27 @@ pub fn specs() -> Vec<CommandSpec> {
 
 // ---------------------------------------------------------------- History panel
 
+/// Undoes (`steps` below 0) or redoes along the working line, as far as it goes. A step that is
+/// refused ends it; the error says how many were taken before it.
+fn walk(s: &mut Session, steps: i64, cmd: &str) -> Result<()> {
+    let (back, n) = (steps < 0, steps.unsigned_abs());
+    // By what is left of the line: one step may take the entry below it along.
+    let line = |s: &Session| if back { s.history.undo.len() } else { s.history.redo.len() };
+    let left = line(s).saturating_sub(usize::try_from(n).unwrap_or(usize::MAX));
+    let mut taken = 0;
+    while line(s) > left && taken < n {
+        match step(s, back, cmd) {
+            Ok(Some(_)) => taken += 1,
+            Ok(None) => break,
+            Err(EngineError::BadParams { cmd, msg }) if taken > 0 => {
+                return Err(EngineError::BadParams { cmd, msg: format!("{msg}; {taken} of the {n} steps to there were taken") });
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
 /// `edit.history.list`: every state of the (branching) undo history.
 fn history_list(s: &mut Session, _: &Value) -> Result<Value> {
     let nodes = s.history_tree();
@@ -994,25 +1156,40 @@ fn history_list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// `edit.history.goto`: jump to a state by `index` (from `edit.history.list`), `id`, or
 /// `steps` along the working line (negative = back, like Undo).
+///
+/// Once others have changed the project, a state from before that lacks their change. One on the
+/// working line is undone or redone to, which keeps it; going to one of another branch is refused.
+/// So is every branch in a project edited live: its Undo goes along the KDM state's steps, which are
+/// those of the working line.
 fn history_goto(s: &mut Session, p: &Value) -> Result<Value> {
     let c = "edit.history.goto";
     if let Some(n) = p.get("steps").and_then(Value::as_i64) {
-        for _ in 0..n.unsigned_abs() {
-            if step(s, n < 0, c)?.is_none() {
-                break;
-            }
-        }
+        walk(s, n, c)?;
     } else {
         let nodes = s.history_tree();
-        let id = match (p.get("id").and_then(Value::as_str), p.get("index").and_then(Value::as_u64)) {
-            (Some(id), _) => id.to_string(),
-            (None, Some(i)) => {
-                nodes.get(i as usize).map(|n| n.id.clone()).ok_or_else(|| super::bad(c, format!("no state {i} (0..{})", nodes.len())))?
-            }
+        let to = match (p.get("id").and_then(Value::as_str), p.get("index").and_then(Value::as_u64)) {
+            (Some(id), _) => nodes.iter().find(|n| n.id == id).ok_or_else(|| super::bad(c, format!("no history state `{id}`")))?,
+            (None, Some(i)) => nodes.get(i as usize).ok_or_else(|| super::bad(c, format!("no state {i} (0..{})", nodes.len())))?,
             _ => return Err(super::bad(c, "give `index`, `id` or `steps`")),
         };
-        if !s.goto_history(&id) {
-            return Err(super::bad(c, format!("no history state `{id}`")));
+        // The working line heads the listing.
+        let current = nodes.iter().position(|n| n.current).unwrap_or(0);
+        if to.line && (s.history.has_old() || s.bridge.live) {
+            walk(s, to.index as i64 - current as i64, c)?;
+        } else if s.history.is_old_id(&to.id) || s.bridge.live {
+            let why = if s.history.is_old_id(&to.id) {
+                "changes others have made since would be lost with it"
+            } else {
+                "while others can edit the project too, only the present line of steps can be gone along"
+            };
+            let mut root = Some(to);
+            while let Some(node) = root.filter(|node| !node.line) {
+                root = node.parent.and_then(|at| nodes.get(at));
+            }
+            let instead = root.map(|at| format!("; go to state {} ({}), where its branch begins, and make the change again", at.index, at.label));
+            return Err(super::bad(c, format!("cannot go to {}: {why}{}", to.label, instead.unwrap_or_default())));
+        } else {
+            s.goto_history(&to.id);
         }
     }
     let nodes = s.history_tree();

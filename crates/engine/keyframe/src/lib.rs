@@ -611,6 +611,95 @@ pub fn segment_value(keys: &[Keyframe], i: usize, t: Tick, spatial: bool) -> Val
     a.value.with_components(&out)
 }
 
+/// One segment of a scalar curve between two keys.
+struct Segment {
+    /// The first key's value stays until the second one.
+    hold: bool,
+    /// Units per second from key to key.
+    slope: f64,
+    /// The eases of the two sides; a linear side is one on the straight line.
+    eases: [Ease; 2],
+    /// The curve is the straight line between the keys, whatever the influences are.
+    straight: bool,
+    /// It does not leave the first key's value.
+    still: bool,
+}
+
+/// Segment `i` → `i + 1` of scalar keys.
+fn scalar_segment(keys: &[Keyframe], i: usize) -> Segment {
+    let [a, b] = [i, i + 1].map(|i| keys.get(i).map_or(0.0, |key| key.value.as_f64()));
+    let dur = [i + 1, i].map(|i| keys.get(i).map_or(0.0, |key| secs(key.time)));
+    let dur = (dur[0] - dur[1]).max(1e-12);
+    let slope = (b - a) / dur;
+    let line = Ease { speed: slope, influence: 1.0 / 3.0 };
+    let eases = [(i, true), (i + 1, false)].map(|(i, out)| side_ease(keys, i, 0, false, out).unwrap_or(line));
+    let near = a.abs().max(b.abs()).max(1.0) * 1e-9;
+    let straight = eases.iter().all(|ease| ((ease.speed - slope) * ease.influence.clamp(0.0, 1.0) * dur).abs() <= near);
+    let hold = keys.get(i).is_some_and(|key| key.out_interp == Interp::Hold);
+    Segment { hold, slope, eases, straight, still: (hold || straight) && (b - a).abs() <= near }
+}
+
+/// Whether scalar keys ever leave the value of the first one.
+pub fn scalar_changes(keys: &[Keyframe]) -> bool {
+    (1..keys.len()).any(|i| !scalar_segment(keys, i - 1).still)
+}
+
+/// The keys of `Σ factor · curve` of scalar curves whose keys are at the same times, or `None` when no
+/// keys at those times give exactly that curve: a side has one ease, so the curves must be eased with
+/// the same influences wherever more than one of them moves, and hold together.
+pub fn scalar_sum(curves: &[(f64, &[Keyframe])]) -> Option<Vec<Keyframe>> {
+    let ((factor, first), others) = curves.split_first()?;
+    let mut sum = first.to_vec();
+    if others.is_empty() {
+        for key in &mut sum {
+            key.value = Value::Scalar(key.value.as_f64() * factor);
+            for ease in key.in_ease.iter_mut().chain(&mut key.out_ease) {
+                ease.speed *= factor;
+            }
+        }
+        return Some(sum);
+    }
+    let same_times = |keys: &[Keyframe]| keys.len() == first.len() && keys.iter().zip(*first).all(|(a, b)| a.time == b.time);
+    if !others.iter().all(|(_, keys)| same_times(keys)) {
+        return None;
+    }
+    for (i, key) in sum.iter_mut().enumerate() {
+        let at = || curves.iter().filter_map(move |(factor, keys)| Some((factor, keys.get(i)?)));
+        *key = Keyframe { label: key.label, ..Keyframe::new(key.time, Value::Scalar(at().map(|(factor, key)| factor * key.value.as_f64()).sum())) };
+        let auto = |key: &Keyframe| key.auto_bezier && key.in_interp == Interp::Bezier && key.out_interp == Interp::Bezier;
+        key.auto_bezier = at().all(|(_, key)| auto(key));
+        key.continuous = at().all(|(_, key)| key.continuous);
+    }
+    for i in 1..sum.len() {
+        let parts: Vec<(f64, Segment)> =
+            curves.iter().map(|(factor, keys)| (*factor, scalar_segment(keys, i - 1))).filter(|(_, part)| !part.still).collect();
+        let mut sides = [(Interp::Linear, vec![]), (Interp::Linear, vec![])];
+        if parts.iter().any(|(_, part)| part.hold) {
+            if !parts.iter().all(|(_, part)| part.hold) {
+                return None;
+            }
+            sides[0].0 = Interp::Hold;
+        } else if let Some((_, curved)) = parts.iter().find(|(_, part)| !part.straight) {
+            for (side, (interp, ease)) in sides.iter_mut().enumerate() {
+                let influence = curved.eases[side].influence;
+                if parts.iter().any(|(_, part)| !part.straight && (part.eases[side].influence - influence).abs() > 1e-9) {
+                    return None;
+                }
+                let speed: f64 = parts.iter().map(|(factor, part)| factor * if part.straight { part.slope } else { part.eases[side].speed }).sum();
+                (*interp, *ease) = (Interp::Bezier, vec![Ease { speed, influence }]);
+            }
+        }
+        let [out, into] = sides;
+        if let Some(key) = sum.get_mut(i - 1) {
+            (key.out_interp, key.out_ease) = out;
+        }
+        if let Some(key) = sum.get_mut(i) {
+            (key.in_interp, key.in_ease) = into;
+        }
+    }
+    Some(sum)
+}
+
 /// Cut a value curve at `t`: drop the keys after it, or those before it when `after`, and leave a
 /// key at the cut. What is left evaluates as it did, for an eased segment is cut along its curve
 /// and a held one keeps its value. Not for motion paths, whose keys follow the path's length.
@@ -948,6 +1037,54 @@ mod tests {
             let v = evaluate(&keys, s(t), false).unwrap().as_f64();
             assert!((v - 50.0 * t).abs() < 1e-6, "{t} {v}");
         }
+    }
+
+    /// The sum of curves is their sum between the keys too, and there is none where one ease per side
+    /// cannot say it.
+    #[test]
+    fn scalar_sum_is_the_sum_between_the_keys() {
+        let keys = |values: [f64; 3], style: fn(Keyframe) -> Keyframe| {
+            [0.0, 1.0, 3.0].iter().zip(values).map(|(t, v)| style(Keyframe::new(s(*t), Value::Scalar(v)))).collect::<Vec<_>>()
+        };
+        let slow = |mut key: Keyframe| {
+            key.in_interp = Interp::Bezier;
+            key.out_interp = Interp::Bezier;
+            key.in_ease = vec![Ease { speed: 30.0, influence: 0.8 }];
+            key.out_ease = vec![Ease { speed: -12.0, influence: 0.2 }];
+            key
+        };
+        let auto = |mut key: Keyframe| {
+            key = key.eased();
+            key.auto_bezier = true;
+            key
+        };
+        let (moving, bent, still) = ([0.0, 100.0, 40.0], [10.0, 50.0, -70.0], [5.0; 3]);
+        let same = |a: Vec<Keyframe>, b: Option<Vec<Keyframe>>| {
+            let parts: Vec<(f64, &[Keyframe])> =
+                [(0.5, Some(&a)), (-2.0, b.as_ref())].into_iter().filter_map(|(f, k)| Some((f, k?.as_slice()))).collect();
+            let sum = scalar_sum(&parts).unwrap();
+            for i in 0..=60 {
+                let t = s(i as f64 * 0.05);
+                let at = |keys: &[Keyframe]| evaluate(keys, t, false).unwrap().as_f64();
+                let want: f64 = parts.iter().map(|(factor, keys)| factor * at(keys)).sum();
+                assert!((at(&sum) - want).abs() < 1e-6, "{i}: {} {want} {sum:?}", at(&sum));
+            }
+        };
+        same(keys(moving, slow), None);
+        same(keys(moving, auto), None);
+        same(keys(moving, Keyframe::hold), None);
+        same(keys(moving, slow), Some(keys(bent, |key| key)));
+        same(keys(moving, |key| key), Some(keys(bent, slow)));
+        same(keys(moving, slow), Some(keys(bent, slow)));
+        same(keys(moving, auto), Some(keys(bent, auto)));
+        same(keys(moving, Keyframe::hold), Some(keys(bent, Keyframe::hold)));
+        same(keys(moving, slow), Some(keys(still, Keyframe::hold)));
+        let none = |a: Vec<Keyframe>, b: Vec<Keyframe>| scalar_sum(&[(1.0, &a), (1.0, &b)]).is_none();
+        assert!(none(keys(moving, slow), keys(bent, Keyframe::eased)), "other influences");
+        assert!(none(keys(moving, Keyframe::hold), keys(bent, |key| key)), "one jumps, the other goes");
+        assert!(none(keys(moving, slow), keys(moving, slow)[..2].to_vec()), "other times");
+        assert!(scalar_changes(&keys(moving, Keyframe::hold)) && scalar_changes(&keys(still, slow)));
+        assert!(!scalar_changes(&keys(still, Keyframe::eased)) && !scalar_changes(&keys(moving, slow)[..1]));
     }
 
     #[test]
