@@ -293,7 +293,7 @@ impl Session {
         if self.history_scope != scope {
             if self.history_scope == UndoScope::Agent {
                 self.history.merge_key = None;
-                self.history.key_move = None;
+                self.history.key_moves.clear();
                 if self.bridge.grouped == Some(UndoScope::Agent) {
                     self.open_or_close_kdm_group(false);
                 }
@@ -511,7 +511,7 @@ impl Session {
             if parted {
                 // Something of the gesture may be gone: what it does next is a step of its own.
                 merge = None;
-                self.history.key_move = None;
+                self.history.key_moves.clear();
                 self.open_or_close_kdm_group(false);
             }
         }
@@ -639,7 +639,7 @@ impl Session {
             self.history.undo.push((name, project));
         }
         self.follow_kdm();
-        self.history.key_move = None;
+        self.history.key_moves.clear();
         self.align_live_history();
         self.settle_saved();
         self.threads_since(&threads);

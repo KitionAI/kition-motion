@@ -275,7 +275,7 @@ pub(crate) fn collapse(s: &mut Session, name: &str, snap: &Arc<Project>) {
     let first = h.undo[start].1.clone();
     h.undo.truncate(start);
     h.undo.push((name.to_string(), first));
-    h.merge_key = None;
+    s.end_merge();
 }
 
 /// `__task("schedule", code, repeat)` → id; `__task("cancel", id)`.

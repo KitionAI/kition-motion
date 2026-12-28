@@ -811,6 +811,65 @@ fn key_drag_keeps_the_preview_across_other_calls() {
     }
 }
 
+/// Three keys, on frames 0, `second` and `third`, and the frame's length.
+fn three_keys(s: &mut Session, second: i64, third: i64) -> (u64, i64) {
+    let green = layer(s, "Green");
+    let frame = s.active_comp().unwrap().frame_duration().0;
+    for (n, value) in [(0, 0.), (second, 0.5), (third, 1.)] {
+        s.execute("prop.addKey", json!({"layer":green,"path":"transform/opacity","time":n*frame,"value":value})).unwrap();
+    }
+    (green, frame)
+}
+
+/// The frames of the keys, with their values.
+fn key_frames(s: &Session, layer: u64) -> Vec<(i64, f64)> {
+    let comp = s.active_comp().unwrap();
+    let keys = &comp.layer(LayerId(layer)).unwrap().props.prop("transform/opacity").unwrap().keys;
+    keys.iter().map(|k| k.time.0 / comp.frame_duration().0).zip(opacity_keys(s, layer)).collect()
+}
+
+/// The drag of a batch ends with it: the next one, under the same name, moves the keys selected then.
+#[test]
+fn key_drag_keeps_the_preview_across_other_calls_but_not_across_a_batch() {
+    let mut s = new_session();
+    let (green, frame) = three_keys(&mut s, 2, 4);
+    let select = |n: i64| json!({"keys":[{"layer":green,"path":"transform/opacity","time":n*frame}]});
+    let drag = json!({"delta":frame,"merge":"drag"});
+    s.execute("keyframe.select", select(0)).unwrap();
+    s.execute("engine.batch", json!({"steps":[{"command":"keyframe.move","params":drag.clone()}]})).unwrap();
+    s.execute("keyframe.select", select(4)).unwrap();
+    s.execute("keyframe.move", drag).unwrap();
+    assert_eq!(key_frames(&s, green), [(1, 0.), (2, 0.5), (5, 1.)]);
+    assert!(s.undo());
+    assert_eq!(key_frames(&s, green), [(1, 0.), (2, 0.5), (4, 1.)]);
+    assert!(holds(&s));
+}
+
+/// An extension shares the person's history. A drag of its own does not take the person's next one the
+/// keys it passes over, nor the other way round; under one name they are still two drags.
+#[test]
+fn key_drag_keeps_the_preview_across_other_calls_whoever_dragged_first() {
+    let person = kition_motion_engine::kdm_bridge::local_person();
+    let host = Origin::system("sync");
+    for (first, then) in [(&host, &person), (&person, &host)] {
+        for name in ["other", "drag"] {
+            let mut s = new_session();
+            let (green, frame) = three_keys(&mut s, 1, 5);
+            let select = |s: &mut Session, n: i64| {
+                s.execute("keyframe.select", json!({"keys":[{"layer":green,"path":"transform/opacity","time":n*frame}]})).unwrap();
+            };
+            select(&mut s, 5);
+            s.execute_as("keyframe.move", json!({"delta":frame,"merge":name}), first).unwrap();
+            select(&mut s, 0);
+            for _ in 0..2 {
+                s.execute_as("keyframe.move", json!({"delta":frame,"merge":"drag"}), then).unwrap();
+            }
+            assert_eq!(key_frames(&s, green), [(1, 0.5), (2, 0.), (6, 1.)], "{name}");
+            assert!(holds(&s));
+        }
+    }
+}
+
 #[test]
 fn live_key_drag_leaves_a_new_key_at_the_destination_alone() {
     for transform in [false, true] {

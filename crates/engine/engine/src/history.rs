@@ -31,8 +31,9 @@ pub struct History {
     pub redo: Vec<(String, Arc<Project>)>,
     /// Key of the last merged step: a continuous gesture with the same key folds into one step.
     pub merge_key: Option<String>,
-    /// The keyframe preview belongs to the scope that started the gesture.
-    pub(crate) key_move: Option<Arc<crate::KeyMove>>,
+    /// The keyframe drags of this scope, one of each caller at most: an extension shares the
+    /// person's history but drags its own keys.
+    pub(crate) key_moves: Vec<Arc<crate::KeyMove>>,
     /// Alternative futures kept when a new step was made after undoing.
     pub branches: Vec<Branch>,
     /// How many of the project KDM state's own undo steps each step is worth ([`crate::kdm_bridge`]).
@@ -339,7 +340,7 @@ impl History {
         self.abandon_redo(&before);
         self.undo.push((label.to_string(), before.clone()));
         self.merge_key = None;
-        self.key_move = None;
+        self.key_moves.clear();
         self.trim(levels, &before);
     }
 
@@ -521,7 +522,7 @@ impl History {
             self.redo = self.branches.remove(at).steps.into_iter().rev().collect();
         }
         self.merge_key = None;
-        self.key_move = None;
+        self.key_moves.clear();
     }
 
     /// Where the undo line stands now, for [`History::pushed_since`].
@@ -693,7 +694,7 @@ impl Session {
         self.history.redo = redo;
         self.history.branches = branches;
         self.history.merge_key = None;
-        self.history.key_move = None;
+        self.history.key_moves.clear();
         // The working line is a new one: none of its steps is one of the KDM state's, and the jump
         // itself is replicated as one change (`kdm_bridge`).
         self.history.leave_steps();

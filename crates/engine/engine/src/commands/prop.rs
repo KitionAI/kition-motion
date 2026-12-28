@@ -992,21 +992,30 @@ pub(super) fn drag_keys(
 ) -> Result<Value> {
     let cid = s.active_comp_id().ok_or(EngineError::NoComp)?;
     let origin = s.origin();
-    // A host shares the person's history but acts on its own targets.
-    let own = s.records_steps() && s.history.key_move.as_ref().is_none_or(|g| g.origin == origin);
+    let own = s.records_steps();
     let merge = merge.filter(|_| own);
     let gesture = merge.filter(|_| from_start);
-    let previous = s.history.key_move.as_ref().filter(|g| Some(g.merge.as_str()) == gesture).cloned();
+    // A host shares the person's history but drags its own keys: under the same name its steps stay apart.
+    let taken = |m: &str| s.history.key_moves.iter().any(|g| g.origin != origin && g.merge == m);
+    let apart = merge.filter(|m| taken(m)).map(|m| format!("{m} {origin:?}"));
+    let merge = apart.as_deref().or(merge);
+    // It goes on while no other step came between, or with the keys it left: other keys are another drag.
+    let on = |g: &crate::KeyMove| {
+        let selected = &s.state.selected_keys;
+        s.history.merge_key.as_deref() == merge || *selected == g.left || *selected == g.from
+    };
+    let previous = s.history.key_moves.iter().find(|g| g.origin == origin && Some(g.merge.as_str()) == gesture && on(g)).cloned();
     let last = previous.as_ref();
     let source = last.map_or(&s.project, |g| &g.start).clone();
     let from = last.map_or(&s.state.selected_keys, |g| &g.from).clone();
     let total = last.map_or(delta, |g| g.total + delta);
     let mut next = gesture.map(|m| crate::KeyMove {
-        origin,
+        origin: origin.clone(),
         start: source.clone(),
         merge: m.to_owned(),
         from: from.clone(),
         total,
+        left: Vec::new(),
         written: Default::default(),
     });
     let answer = s.edit(label, merge, |proj, st| {
@@ -1066,7 +1075,11 @@ pub(super) fn drag_keys(
         Ok(result)
     });
     if own && answer.is_ok() {
-        s.history.key_move = next.map(std::sync::Arc::new);
+        s.history.key_moves.retain(|g| g.origin != origin);
+        if let Some(mut next) = next {
+            next.left.clone_from(&s.state.selected_keys);
+            s.history.key_moves.push(std::sync::Arc::new(next));
+        }
     }
     answer
 }

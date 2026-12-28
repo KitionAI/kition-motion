@@ -1193,17 +1193,20 @@ impl MotionDocument {
         let mut file = kdm_model::file::open_file(bytes).map_err(text)?;
         let mut project = file.session.project().clone();
         let mut stay = HashSet::new();
-        let name_of = |path: &str| kition_motion_engine::assets::collection_name(path).unwrap_or_else(|| path.to_lowercase());
+        let names_of = |path: &str| {
+            let names = kition_motion_engine::assets::collection_names(path);
+            if names.is_empty() { vec![path.to_lowercase()] } else { names }
+        };
         let mut keep = |path: &String| {
             if !moved.contains_key(path) {
-                stay.insert(name_of(path));
+                stay.extend(names_of(path));
             }
         };
         kition_motion_engine::assets::sources_mut(&mut project, &mut |source| match source {
             Source::Footage(footage) => std::iter::once(&footage.path).chain(&footage.sequence).for_each(&mut keep),
             Source::Link(path) => keep(path),
         });
-        if let Some(name) = moved.values().find(|name| stay.contains(&name_of(name))) {
+        if let Some(name) = moved.values().find(|name| names_of(name).iter().any(|name| stay.contains(name))) {
             return Err(format!(
                 "the folder has files of the same names, and a copy was written as {name}, which is the name of a file of the project that is missing: collect into another folder"
             ));
@@ -3355,6 +3358,28 @@ mod tests {
         reserve_missing_name("media/../(footage)/./clip.png");
         reserve_missing_name("(fOoTaGe)/clip.png");
         reserve_missing_name("(Footage)/media/../clip.png");
+    }
+
+    /// A browser knows no links: it reads `shot/tmp/../0001.png` as `shot/0001.png`, so no other
+    /// sequence is copied to `shot`.
+    #[test]
+    fn collect_linked_folder_reserves_the_folder_of_a_missing_frame() {
+        use kition_motion_project::FootageKind;
+        let mut doc = MotionDocument::create("Motion.kmotion", 64, 36).unwrap();
+        let sequence: Vec<String> = ["src/shot/0001.png", "src/shot/0002.png"].map(String::from).to_vec();
+        for path in &sequence {
+            doc.services.write_file(path, path.as_bytes()).unwrap();
+        }
+        let project = Arc::make_mut(&mut doc.session.project);
+        let clip = |path: &str| Footage { path: path.into(), width: 8, height: 8, has_video: true, ..Default::default() };
+        project.add_item("missing", Default::default(), None, ItemKind::Footage(clip("Copy/(Footage)/shot/tmp/../0001.png")));
+        let shot = Footage { kind: FootageKind::Sequence, sequence: sequence.clone(), ..clip(&sequence[0]) };
+        let shot = project.add_item("shot", Default::default(), None, ItemKind::Footage(shot));
+        doc.collect_files("Copy").unwrap();
+        let copy = kdm_model::file::decode(&doc.take_file("Copy/Motion.kmotion").unwrap()).unwrap();
+        let ItemKind::Footage(shot) = &copy.item(shot).unwrap().kind else { panic!("footage") };
+        assert_eq!(shot.sequence, ["(Footage)/shot 2/0001.png", "(Footage)/shot 2/0002.png"]);
+        assert!(doc.take_file("Copy/(Footage)/shot/0001.png").is_none());
     }
 
     fn reserve_missing_name(missing: &str) {

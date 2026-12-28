@@ -498,12 +498,10 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
         for path in paths {
             if let Some(name) = own_name(path).or_else(|| original(path).as_deref().and_then(own_name)) {
                 own_names.insert(name.to_lowercase());
-            } else if let Some(relative) = crate::assets::collection_name(path)
-                && let Some(name) = relative.strip_prefix("(footage)/")
-                && !services.exists(path)
-            {
+            } else if !services.exists(path) {
                 // A missing relative link will be read beside the new project.
-                own_names.insert(name.to_owned());
+                let names = crate::assets::collection_names(path);
+                own_names.extend(names.iter().filter_map(|name| name.strip_prefix("(footage)/")).map(str::to_owned));
             }
         }
     });

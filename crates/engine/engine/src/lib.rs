@@ -245,6 +245,8 @@ pub struct KeyMove {
     pub merge: String,
     pub from: Vec<KeyRef>,
     pub total: Tick,
+    /// The keys the last preview left selected.
+    pub(crate) left: Vec<KeyRef>,
     /// The times changed by the last preview and what it left at each one.
     pub(crate) written: HashMap<(LayerId, Uid), Vec<(Tick, Option<kition_motion_keyframe::Keyframe>)>>,
 }
@@ -998,9 +1000,11 @@ impl Session {
             if !same {
                 // Undone steps aren't lost: they stay in the History panel as a branch.
                 let levels = self.prefs.general.undo_levels.max(1) as usize;
-                let other = self.history.key_move.clone().filter(|g| g.origin != self.origin());
+                let mut others = std::mem::take(&mut self.history.key_moves);
+                let origin = self.origin();
+                others.retain(|g| g.origin != origin);
                 self.history.record(label, before, levels);
-                self.history.key_move = other;
+                self.history.key_moves = others;
             } else {
                 self.history.abandon_redo(&before);
             }
@@ -1010,6 +1014,13 @@ impl Session {
         self.bump();
         self.state = st;
         Ok(r)
+    }
+
+    /// Ends the caller's merged step and keyframe drag: its next edit is a step of its own.
+    pub fn end_merge(&mut self) {
+        let origin = self.origin();
+        self.history.merge_key = None;
+        self.history.key_moves.retain(|g| g.origin != origin);
     }
 
     pub fn bump(&mut self) {
@@ -1056,7 +1067,7 @@ impl Session {
         self.history.kdm.set_redo(&cur, steps);
         self.history.redo.push((label, cur.clone()));
         self.history.merge_key = None;
-        self.history.key_move = None;
+        self.history.key_moves.clear();
         self.step_kdm(steps, true, floor, &cur);
         self.threads_since(&threads);
         self.keys_moved_from = Some(cur);
@@ -1094,7 +1105,7 @@ impl Session {
         self.history.kdm.set_undo(&cur, steps);
         self.history.undo.push((label, cur.clone()));
         self.history.merge_key = None;
-        self.history.key_move = None;
+        self.history.key_moves.clear();
         self.step_kdm(steps, false, floor, &cur);
         self.threads_since(&threads);
         self.keys_moved_from = Some(cur);

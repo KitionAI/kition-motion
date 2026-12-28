@@ -115,7 +115,7 @@ fn fold(s: &mut Session, snap: &Arc<kition_motion_project::Project>, label: &str
     let first = h.undo[start].1.clone();
     h.undo.truncate(start);
     h.undo.push((label.to_string(), first));
-    h.merge_key = None;
+    s.end_merge();
 }
 
 pub fn specs() -> Vec<CommandSpec> {

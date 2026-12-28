@@ -40,11 +40,13 @@ impl Collected {
     /// the project's own [`FOLDER`] keeps its path, which names a file among the copies then.
     pub fn keep(&mut self, services: &dyn Services, path: &str) {
         let named = |path: &str| Some(path.strip_prefix("(footage)/")?.split('/').next()?.to_owned());
-        let Some(relative) = kition_motion_engine::assets::collection_name(path) else { return };
-        let there = relative.strip_prefix(&self.into.to_lowercase()).and_then(|rest| rest.strip_prefix('/')).and_then(named);
-        let missing = || named(&relative).filter(|_| self.bytes(services, path).is_none());
-        if let Some(name) = there.or_else(missing) {
-            self.taken.insert(name);
+        let into = self.into.to_lowercase();
+        for relative in kition_motion_engine::assets::collection_names(path) {
+            let there = relative.strip_prefix(&into).and_then(|rest| rest.strip_prefix('/')).and_then(named);
+            let missing = || named(&relative).filter(|_| self.bytes(services, path).is_none());
+            if let Some(name) = there.or_else(missing) {
+                self.taken.insert(name);
+            }
         }
     }
 

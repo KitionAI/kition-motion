@@ -23,17 +23,28 @@ pub fn source_with_parent(path: &str) -> Option<&str> {
     relative_source(path).filter(|p| p.split(['/', '\\']).any(|part| part == ".."))
 }
 
-/// Reserve the name after a parent reference even when its folder is unknown.
-/// This is only for comparing names in the collection.
-pub fn collection_name(path: &str) -> Option<String> {
-    let parts: Vec<_> = relative_source(path)?.split(['/', '\\']).filter(|p| !matches!(*p, "" | ".")).collect();
+/// The names a file of the project may have in the collection, in lower case, only to be compared
+/// there. What lies after a parent reference keeps its name even when the folder before is unknown: that
+/// folder may be a link. A host that knows no links takes the reference away with the folder.
+pub fn collection_names(path: &str) -> Vec<String> {
+    let Some(path) = relative_source(path) else { return Vec::new() };
+    let parts: Vec<_> = path.split(['/', '\\']).filter(|p| !matches!(*p, "" | ".")).collect();
     let from = parts.iter().rposition(|p| *p == "..").map_or(0, |i| i + 1);
     let mut name = parts[from..].join("/").to_lowercase();
     // The parent of a subfolder may itself be the footage folder.
     if !name.starts_with("(footage)/") && parts[..from].iter().any(|p| p.eq_ignore_ascii_case("(Footage)")) {
         name.insert_str(0, "(footage)/");
     }
-    Some(name)
+    let mut plain: Vec<&str> = Vec::new();
+    for part in parts {
+        if part != ".." || plain.last().is_none_or(|last| *last == "..") {
+            plain.push(part);
+        } else {
+            plain.pop();
+        }
+    }
+    let plain = plain.join("/").to_lowercase();
+    if plain == name { vec![name] } else { vec![name, plain] }
 }
 
 /// Keeps `bytes` as an asset this process holds and answers its reference (`name`: the file's
