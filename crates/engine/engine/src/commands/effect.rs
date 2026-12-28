@@ -460,6 +460,8 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("effect.paste", "select a layer to paste effects onto"));
     }
     let sel = selected_effects(s);
+    // A layer that an effect names is one of its own composition.
+    let here: Vec<LayerId> = s.project.comp(cid).ok_or(EngineError::NoComp)?.layers.iter().map(|l| l.id).collect();
     let label = if clip.len() == 1 { format!("Paste {}", clip[0].name) } else { "Paste Effects".to_string() };
     let uids = s.edit(&label, None, |proj, st| {
         let mut out = vec![];
@@ -478,6 +480,7 @@ fn paste(s: &mut Session, p: &Value) -> Result<Value> {
             for (k, g) in clip.iter().enumerate() {
                 let mut g = g.clone();
                 g.reassign_uids(&mut next);
+                super::edit::relink_values(&mut g, &|id| here.contains(&id).then_some(id));
                 g.name = unique_name(fx, &g.name);
                 out.push(g.uid);
                 new_sel.push((*lid, g.uid));

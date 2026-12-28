@@ -1412,6 +1412,60 @@ fn duplicated_and_pasted_layers_keep_their_links() {
     assert_eq!((layer(&s, other).parent, layer(&s, other).track_matte), (None, None));
 }
 
+#[test]
+fn copy_with_an_animator_selected_does_not_copy_its_layer() {
+    let mut s = comp();
+    let red = solid(&mut s, "#ff0000");
+    s.execute("edit.copy", json!({"layers": [red]})).unwrap();
+    let t = s.execute("layer.newText", json!({"text": "Hi"})).unwrap()["layer"].as_u64().unwrap();
+    s.execute("layer.addTextAnimator", json!({"properties": ["opacity"]})).unwrap();
+    let animator = layer(&s, t).props.group("text/animators").unwrap().groups().next().unwrap().uid;
+    let id = kition_motion_project::LayerId(t);
+    (s.state.selected_layers, s.state.selected_props) = (vec![id], vec![(id, animator)]);
+    let why = s.execute("edit.copy", json!({})).unwrap_err().to_string();
+    assert!(why.contains("by itself"), "{why}");
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), [red], "what was copied before is still there");
+    // Named, the layer is copied.
+    s.execute("edit.copy", json!({"layers": [t]})).unwrap();
+    assert_eq!(s.state.clipboard.iter().map(|l| l.id.0).collect::<Vec<_>>(), [t]);
+}
+
+/// The layer that a layer's Compound Blur takes its blur from, now and in its keyframes.
+fn blur_from(s: &Session, id: u64) -> Vec<Option<u64>> {
+    let l = layer(s, id);
+    let named = l.effects().unwrap().groups().next().unwrap().get("blurLayer").unwrap();
+    std::iter::once(&named.value).chain(named.keys.iter().map(|k| &k.value)).map(|v| v.as_layer()).collect()
+}
+
+#[test]
+fn copies_name_the_copied_layer_or_none_in_another_composition() {
+    let mut s = comp();
+    let (map, blurred) = (solid(&mut s, "#ffffff"), solid(&mut s, "#00ff00"));
+    s.execute("effect.apply", json!({"layers": [blurred], "effect": "Compound Blur"})).unwrap();
+    let named = layer(&s, blurred).effects().unwrap().groups().next().unwrap().get("blurLayer").unwrap().uid;
+    s.execute("prop.set", json!({"layer": blurred, "prop": named, "value": map})).unwrap();
+    assert_eq!(blur_from(&s, blurred), [Some(map)]);
+    // Alone the copy goes on with the same layer; with it, with the copy of that layer.
+    let alone = s.execute("edit.duplicate", json!({"layers": [blurred]})).unwrap()[0].as_u64().unwrap();
+    assert_eq!(blur_from(&s, alone), [Some(map)]);
+    let both = s.execute("edit.duplicate", json!({"layers": [map, blurred]})).unwrap();
+    assert_eq!(blur_from(&s, both[1].as_u64().unwrap()), [both[0].as_u64()]);
+    // In another composition too, and none where that layer did not come along.
+    s.execute("layer.select", json!({"layers": [map, blurred]})).unwrap();
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("comp.new", json!({"name": "Other", "width": 64, "height": 64})).unwrap();
+    let pasted: Vec<u64> = s.execute("edit.paste", json!({})).unwrap().as_array().unwrap().iter().filter_map(serde_json::Value::as_u64).collect();
+    let with_effect = *pasted.iter().find(|id| layer(&s, **id).effects().is_some_and(|fx| fx.groups().next().is_some())).unwrap();
+    let copied_map = *pasted.iter().find(|id| **id != with_effect).unwrap();
+    assert_eq!(blur_from(&s, with_effect), [Some(copied_map)]);
+    let effect = layer(&s, with_effect).effects().unwrap().groups().next().unwrap().uid;
+    s.execute("effect.copy", json!({"layer": with_effect, "effect": effect})).unwrap();
+    s.execute("comp.new", json!({"name": "Third", "width": 64, "height": 64})).unwrap();
+    let third = solid(&mut s, "#0000ff");
+    s.execute("effect.paste", json!({"layers": [third]})).unwrap();
+    assert_eq!(blur_from(&s, third), [None]);
+}
+
 fn refused_layer_paste(s: &mut Session, reason: &str) {
     let project = s.project.clone();
     let selected = s.state.selected_layers.clone();

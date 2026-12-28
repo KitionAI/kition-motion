@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-copied-layer-references
+feature: motion.edit.history
+intent: >-
+  A copied layer whose effect names another layer goes on with the copy of that layer when both were
+  copied, and names none in a composition that layer did not come along to. It kept naming the original,
+  also from another composition.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: copies_name_the_copied_layer_or_none_in_another_composition }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

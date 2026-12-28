@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-copy-of-an-animator-took-its-layer
+feature: motion.edit.history
+intent: >-
+  Copy with a text animator selected says that it cannot be copied by itself and keeps what was copied
+  before. It copied the whole layer without a word.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests_menu_cmds.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: copy_with_an_animator_selected_does_not_copy_its_layer }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

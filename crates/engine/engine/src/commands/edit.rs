@@ -101,15 +101,28 @@ fn deselect_all(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(Value::Null)
 }
 
-/// Copied layers keep their parent and track matte: the copy of that layer when it was copied
-/// too, else the layer itself when it is in `comp`, else none. `map`: (original, copy).
+/// Copied layers keep their parent, their track matte and the layers their effects and options name:
+/// the copy of that layer when it was copied too, else the layer itself when it is in `comp`, else
+/// none. `map`: (original, copy).
 fn relink_copies(comp: &mut Comp, map: &[(LayerId, LayerId)]) {
     let present: Vec<LayerId> = comp.layers.iter().map(|l| l.id).collect();
     let link = |id: LayerId| map.iter().find(|(o, _)| *o == id).map(|(_, c)| *c).or(present.contains(&id).then_some(id));
     for l in comp.layers.iter_mut().filter(|l| map.iter().any(|(_, c)| *c == l.id)) {
         l.parent = l.parent.and_then(link);
         l.track_matte = l.track_matte.and_then(|m| link(m.layer).map(|layer| TrackMatte { layer, ..m }));
+        relink_values(&mut l.props, &link);
     }
+}
+
+/// Every layer named in the values and keyframes of `props` becomes what `link` answers for it.
+pub(super) fn relink_values(props: &mut PropGroup, link: &dyn Fn(LayerId) -> Option<LayerId>) {
+    props.walk_mut(&mut |pr| {
+        for value in std::iter::once(&mut pr.value).chain(pr.keys.iter_mut().map(|k| &mut k.value)) {
+            if let kition_motion_keyframe::Value::Layer(named) = value {
+                *named = named.and_then(|id| link(LayerId(id))).map(|id| id.0);
+            }
+        }
+    });
 }
 
 /// The later pieces of cut layers follow the later pieces of their parents and track mattes, and so
@@ -385,6 +398,10 @@ fn copy(s: &mut Session, p: &Value) -> Result<Value> {
             clear_clipboards(s);
             s.state.contents_clipboard = items;
             return Ok(json!({"contents": s.state.contents_clipboard.len()}));
+        }
+        // The layer would be copied for a part of it that has no copy of its own (an animator, a tracker).
+        if let Some(g) = super::prop_groups::selected_instance(s) {
+            return Err(bad("edit.copy", format!("{} can't be copied by itself; to copy the layer, select it by its name", g.name)));
         }
     }
     let (cid, ids) = layers_p(s, p)?;
