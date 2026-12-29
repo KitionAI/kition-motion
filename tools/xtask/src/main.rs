@@ -244,14 +244,14 @@ fn ci() -> Result<(), String> {
     wasm()
 }
 
-/// The eval cases (docs/quality.md layer `eval`), run by kition-sdk's
-/// `tools/eval-cases.mjs` (KITION_SDK_DIR, or ../kition-sdk beside this repository). Only a
+/// The eval cases (docs/quality.md layer `eval`), run by kition-base's
+/// `tools/eval-cases.mjs` (KITION_BASE_DIR, or ../kition-base beside this repository). Only a
 /// maintainer starts it; it asks at the terminal before calling any model. `--dry-run` calls none.
 fn eval(args: &[String]) -> Result<(), String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let sdk = std::env::var_os("KITION_SDK_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-sdk"));
+    let base = std::env::var_os("KITION_BASE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
     let status = Command::new("node")
-        .arg(sdk.join("tools").join("eval-cases.mjs"))
+        .arg(base.join("tools").join("eval-cases.mjs"))
         .arg("--repo")
         .arg(&root)
         .args(args)
