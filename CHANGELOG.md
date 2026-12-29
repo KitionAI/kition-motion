@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An output preset saved with a height alone renders at that height, and so does a new job of the render queue;
+  both rendered at the composition's size. Saving a preset with an output file or an action after the render,
+  which are the job's own, is refused; they were left out.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.

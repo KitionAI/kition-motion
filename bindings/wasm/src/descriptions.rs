@@ -1314,7 +1314,7 @@ pub fn description(id: &str) -> &'static str {
         "renderQueue.remove" => "Removes an item from the render queue: `id`, or `index` (its place counted from 1, as renderQueue.list reads it).",
         "renderQueue.render" => "Render a comp frame with the session's footage + expression hosts.",
         "renderQueue.savePreset" => {
-            "Save a preset: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule)."
+            "Save a preset: from an item's settings (`id`/`index`, `module`), or the slot default, adjusted by `params` (the same keys as setRenderSettings / setOutputModule, but for `output` and `postRenderAction`, which are the item's own)."
         }
         "renderQueue.setLog" => "Sets a Render Queue item's log level: `log` errorsOnly, plusSettings or plusPerFrameInfo. Returns the item.",
         "renderQueue.setNotify" => "Turns the notification when the queue finishes on or off (`notify`, default toggles).",

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-preset-of-a-height
+feature: motion.render.queue
+intent: >-
+  A height given alone, the aspect locked, is the height the frames have: in an output preset saved
+  from an item, in a new job, and, as before, in an item's own output module. A preset of no item has
+  no frame to take the width from and is refused, and so is one given the item's own output file or
+  post-render action. Before, the preset and the job kept the old width and rendered at full size.
+layer: gate
+tags: [headless]
+source:
+  kind: probe
+  from: 'renderQueue.savePreset {"kind": "outputModule", "name": "Half", "index": 1, "params": {"resize": {"height": 540}}} on a 1920 x 1080 composition'
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: a_height_alone_is_the_size_of_a_new_job_and_of_a_preset }
+  - cargo-test: { package: kition-motion-engine, filter: a_preset_refuses_what_belongs_to_the_item }
+  - cargo-test: { package: kition-motion-kit, filter: output_modules_hold_the_module_and_size_they_copy }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-28"

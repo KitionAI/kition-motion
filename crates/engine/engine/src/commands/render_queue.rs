@@ -6,6 +6,7 @@
 //! `index` (1-based, the # column).
 
 use kition_media_time::{FrameRate, Tick};
+use kition_motion_project::ItemId;
 use kition_motion_project::render_presets::{PresetKind, PresetSlot, RenderPresets};
 use kition_motion_project::render_queue::{
     AlphaMode, AudioFormat, AudioOutput, Channels, CurrentOrOff, DEFAULT_OUTPUT_PATTERN, DEFAULT_SEQUENCE_PATTERN, EffectsMode, FieldRender,
@@ -677,6 +678,7 @@ fn add(s: &mut Session, p: &Value) -> Result<Value> {
         object.remove("preset");
     }
     apply_output(&mut it.output, &presets, s.state.region_of_interest, &output_params, "renderQueue.add")?;
+    width_from_height(s, &mut it.output, &output_params, Some((cid, &it.settings)), "renderQueue.add")?;
     if let Some(l) = enum_p(p, "log", "renderQueue.add", RenderLog::parse, "errorsOnly|plusSettings|plusPerFrameInfo")? {
         it.log = l;
     }
@@ -726,27 +728,38 @@ fn set_render_settings(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(item_json(s, &s.project.render_queue[i], i))
 }
 
+/// With the aspect locked, a height given alone drives the size: `frame_size` derives the height
+/// from the width, so the module keeps the width that gives it on the frame it resizes, after the
+/// crop, of `job` (a composition as its Render Settings render it).
+fn width_from_height(s: &Session, om: &mut OutputModule, p: &Value, job: Option<(ItemId, &RenderSettings)>, cmd: &str) -> Result<()> {
+    let resize = p.get("resize").and_then(Value::as_object);
+    let width_given = p.get("resizeWidth").is_some() || resize.is_some_and(|r| r.contains_key("width") || r.contains_key("preset"));
+    let height_given = p.get("resizeHeight").is_some() || resize.is_some_and(|r| r.contains_key("height"));
+    if !(om.resize.enabled && om.resize.lock_aspect && height_given && !width_given) {
+        return Ok(());
+    }
+    let Some((comp, settings)) = job else {
+        return Err(bad(
+            cmd,
+            "a height alone takes its width from the frame it resizes: name the item it is for (`id` or `index`), or give `width` too",
+        ));
+    };
+    let comp = s.project.comp(comp).ok_or(EngineError::NoComp)?;
+    let (w, h) = settings.output_size(comp);
+    let mut crop_only = om.clone();
+    crop_only.resize.enabled = false;
+    let (cw, ch) = crop_only.frame_size(w, h, settings.resolution.clamp(0.01, 4.0));
+    om.resize.width = ((om.resize.height as f64 * cw as f64 / ch as f64).round() as u32).clamp(1, 30_000);
+    Ok(())
+}
+
 fn set_output_module(s: &mut Session, p: &Value) -> Result<Value> {
     let i = item_index(s, p, "renderQueue.setOutputModule")?;
     let m = module_p(s, i, p, "renderQueue.setOutputModule")?;
     let mut om = module_ref(&s.project.render_queue[i], m).clone();
     let changed = apply_output(&mut om, &s.project.render_presets, s.state.region_of_interest, p, "renderQueue.setOutputModule")?;
-
-    // When aspect is locked, an explicit height-only edit must drive the size.
-    // frame_size() derives height from width; calculate the matching width from the
-    // cropped render bounds before storing the updated module.
-    let width_given = p.get("resizeWidth").is_some()
-        || p.get("resize").and_then(Value::as_object).is_some_and(|r| r.contains_key("width") || r.contains_key("preset"));
-    let height_given = p.get("resizeHeight").is_some() || p.get("resize").and_then(Value::as_object).is_some_and(|r| r.contains_key("height"));
-    if om.resize.enabled && om.resize.lock_aspect && height_given && !width_given {
-        let item = &s.project.render_queue[i];
-        let comp = s.project.comp(item.comp).ok_or(EngineError::NoComp)?;
-        let (w, h) = item.settings.output_size(comp);
-        let mut crop_only = om.clone();
-        crop_only.resize.enabled = false;
-        let (cw, ch) = crop_only.frame_size(w, h, item.settings.resolution.clamp(0.01, 4.0));
-        om.resize.width = ((om.resize.height as f64 * cw as f64 / ch as f64).round() as u32).clamp(1, 30_000);
-    }
+    let item = &s.project.render_queue[i];
+    width_from_height(s, &mut om, p, Some((item.comp, &item.settings)), "renderQueue.setOutputModule")?;
     let post = match str_p(p, "postRenderAction") {
         Some(a) => {
             Some(post_render_parse(a).ok_or_else(|| bad("renderQueue.setOutputModule", "postRenderAction: none|import|importAndReplace|setProxy"))?)
@@ -999,8 +1012,12 @@ fn list_presets(s: &mut Session, _: &Value) -> Result<Value> {
     Ok(presets_json(&s.project.render_presets))
 }
 
+/// Parameters of `renderQueue.setOutputModule` that say something of one item, so no preset keeps them.
+const OF_THE_ITEM: [&str; 3] = ["output", "path", "postRenderAction"];
+
 /// Save a preset: from an item's settings (`item`/`index`, `module`), or the slot default,
-/// adjusted by `params` (the same keys as setRenderSettings / setOutputModule).
+/// adjusted by `params` (the same keys as setRenderSettings / setOutputModule,
+/// but for those of the item itself).
 fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "renderQueue.savePreset";
     let kind = kind_p(p, C)?;
@@ -1031,7 +1048,12 @@ fn save_preset(s: &mut Session, p: &Value) -> Result<Value> {
                 (None, None) => t.default_output_module(PresetSlot::Movie),
             };
             if params.is_object() {
+                if let Some(key) = OF_THE_ITEM.iter().find(|key| params.get(**key).is_some()) {
+                    return Err(bad(C, format!("`{key}` is a render item's own, not a preset's: set it on the item")));
+                }
                 apply_output(&mut om, &t, s.state.region_of_interest, &params, C)?;
+                let job = item.map(|i| &s.project.render_queue[i]).map(|item| (item.comp, &item.settings));
+                width_from_height(s, &mut om, &params, job, C)?;
             }
             // Presets name files after the composition, not a particular path.
             om.output = if om.format.is_sequence() { DEFAULT_SEQUENCE_PATTERN } else { DEFAULT_OUTPUT_PATTERN }.into();
@@ -1236,7 +1258,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save Preset...",
             [],
             None,
-            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: preset to copy, module?, params?: object (the parameters of renderQueue.setRenderSettings or renderQueue.setOutputModule)}",
+            "{kind: renderSettings|outputModule, name, id?|index?: n (save from the item at this place in the queue counted from 1), from?: preset to copy, module?, params?: object (the parameters of renderQueue.setRenderSettings, or of renderQueue.setOutputModule without output and postRenderAction, which are an item's own)}",
             always,
             save_preset
         ),
