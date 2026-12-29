@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.2026122913
+
+- Changes since 0.2.2026122801.
+
 ## 0.2.2026122821
 
 - Moving or transforming keyframes keeps edits that arrive during the drag.
