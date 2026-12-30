@@ -649,7 +649,7 @@ pub static KEPT: &[Kept] = &[
     },
     Kept {
         id: "edit.delete",
-        description: "Deletes layers, effects, masks, markers, layer styles, text animators and shape items named by their ids.",
+        description: "Deletes layers, effects, masks, markers, layer styles, text animators and shape items named by their ids. A layer whose parent goes is compensated for that parent's transform at the current time, and the movement it inherits from that parent goes too.",
         schema: edit_delete,
         writes: true,
     },

@@ -213,7 +213,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the Content-Aware Fill options used by layer.newContentAwareFill: `method` (object, surface, edgeBlend), `range` (workArea, entire), `alphaExpansion` (px), `lightingCorrection` (none, subtle, moderate, strong), `referenceLayer`, `referenceTime` (s)."
         }
         "edit.delete" => {
-            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers; refused for a property that stays with its layer), or, while text is being edited, the character before the caret."
+            "Deletes `layers`: the command that deletes layers. Without `layers` it deletes the selection (keyframes, effects, masks or shape items when selected, else the selected layers; refused for a property that stays with its layer), or, while text is being edited, the character before the caret. A layer whose parent goes is compensated for that parent's transform at the current time, and the movement it inherits from that parent goes too; animate it itself to keep it moving."
         }
         "edit.copy" => {
             "Edit ▸ Copy: selected properties copy their keyframes and values, selected keyframes go to the keyframe clipboard, then selected effects, shape items or masks, else layers."
@@ -227,7 +227,9 @@ pub fn description(id: &str) -> &'static str {
         "edit.copyWithRelativePropertyLinks" => {
             "Like edit.copyWithPropertyLinks, but the pasted expressions use thisComp, so they link to same-named layers in whatever comp the copy is pasted into."
         }
-        "edit.cut" => "Edit ▸ Cut while editing text.",
+        "edit.cut" => {
+            "Edit ▸ Cut of `layers`. Without `layers` it cuts the selected text while text is being edited, else the selected keyframes, effects, masks or shape items, else, with nothing but layers selected, the layers (refused for a property that stays with its layer). A layer whose parent goes is compensated for that parent's transform at the current time, and the movement it inherits from that parent goes too."
+        }
         "edit.deselectAll" => "Clears the selection of layers, properties, keyframes and mask vertices. Changes no content.",
         "edit.duplicate" => {
             "Duplicates the selected layers (or `layers`); when effects or shape items are selected, duplicates those instead. Answers the new ids."
@@ -236,7 +238,7 @@ pub fn description(id: &str) -> &'static str {
             "Opens the source file of the selected footage item or layer in its default application (emits an open-URL request). Returns {url}; changes nothing in the project."
         }
         "edit.extractWorkArea" => {
-            "Removes the work area's time span from `layers` (default selected) and closes the gap: layers are split and later parts shift earlier. Use edit.liftWorkArea to remove it and leave a gap."
+            "Removes the work area's time span from `layers` (default selected) and closes the gap: layers are split and later parts shift earlier. A layer whose parent lies inside and goes is compensated for that parent's transform at the start of the work area, and the movement it inherits from that parent goes too. Use edit.liftWorkArea to remove it and leave a gap."
         }
         "edit.history" => {
             "Edit ▸ History: `{steps: n}` undoes the last n steps (the entry n−1 of the list), `{redo: n}` redoes n; without either, lists the steps (newest first)."
@@ -251,7 +253,7 @@ pub fn description(id: &str) -> &'static str {
             "Sets the label colour (`label`, a word: red, yellow, aqua, …) of the given `layers`, else of the given or selected keyframes (`keys`), else of the selected layers."
         }
         "edit.liftWorkArea" => {
-            "Removes the work area's time span from `layers` (default selected) and leaves a gap: layers are split at the work area edges and the part inside is deleted, later parts don't move. Use edit.extractWorkArea to close the gap."
+            "Removes the work area's time span from `layers` (default selected) and leaves a gap: layers are split at the work area edges and the part inside is deleted, later parts don't move. A layer whose parent lies inside and goes is compensated for that parent's transform at the start of the work area, and the movement it inherits from that parent goes too. Use edit.extractWorkArea to close the gap."
         }
         "edit.paste" => {
             "Edit ▸ Paste while editing text: the copied text with its formatting, or `text` (from the system clipboard) in the caret's style when it's something else."
@@ -1181,7 +1183,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes settings: `key` and `value` (e.g. general.undoLevels), or several at once as `values` {key: value}. Saved to the preferences; scripts can't change scripting permissions. Affects the app, not the project file."
         }
         "project.delete" => {
-            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel. A layer whose parent goes stays in place; refused when it has no place without that parent (a parent scaled to zero)."
+            "Delete project items `ids` (default selected; folders with their contents). Layers that use a deleted item and Render Queue items of deleted comps go too, like Edit ▸ Clear in the Project panel. A layer whose parent goes is compensated for that parent's transform at the current time of its composition, and the movement it inherits from that parent goes too; refused when it has no place without that parent (a parent scaled to zero)."
         }
         "project.deleteWithoutConfirmation" => {
             "Editor window only: deletes the selected project items without the confirmation dialog. Headless sessions accept it and change nothing; check project.usage first."

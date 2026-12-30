@@ -89,3 +89,48 @@ fn effect_apply_says_its_settings_are_set_in_the_same_step() {
     let description = kition_motion_kit::descriptions::description("effect.apply");
     assert!(description.contains("`params`") && description.contains("paths"), "{description}");
 }
+
+/// A layer left by its parent is compensated for the parent's transform and moves no longer: the commands that
+/// delete, cut, lift and extract layers and the one that deletes project items say so, and the one an agent is
+/// offered too.
+// regressions/issue-deleting-a-parent-says-the-movement-goes
+#[test]
+fn deleting_a_parent_says_the_inherited_movement_goes() {
+    // How it is kept, for which time, and what goes.
+    let says = |description: &str, time: &str| {
+        description
+            .contains(&format!("goes is compensated for that parent's transform at {time}, and the movement it inherits from that parent goes too"))
+    };
+    let (now, start) = ("the current time", "the start of the work area");
+    for (command, time) in [
+        ("edit.delete", now),
+        ("edit.cut", now),
+        ("edit.liftWorkArea", start),
+        ("edit.extractWorkArea", start),
+        ("project.delete", "the current time of its composition"),
+    ] {
+        let description = kition_motion_kit::descriptions::description(command);
+        assert!(says(description, time), "{command}: {description}");
+    }
+    let offered = kition_motion_kit::agent::catalog::kept("edit.delete").unwrap().description;
+    assert!(says(offered, now), "{offered}");
+
+    let mut doc = MotionDocument::create("a.kmotion", 64, 36).unwrap();
+    let made = |answer: Value| answer["layer"].as_u64().unwrap();
+    let child = made(doc.execute("layer.newSolid", json!({ "color": {"rgb": "#00ff00"}, "width": 8, "height": 8 })).unwrap());
+    let parent = made(doc.execute("layer.newNull", json!({})).unwrap());
+    let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+    for (time, x) in [(0, 20), (second, 40)] {
+        doc.execute("prop.addKey", json!({ "layer": parent, "path": "transform/position", "time": time, "value": [x, 18, 0] })).unwrap();
+    }
+    doc.execute("layer.setParent", json!({ "layers": [child], "parent": parent })).unwrap();
+    let picture = |doc: &mut MotionDocument, time: i64| {
+        doc.execute("time.set", json!({ "time": time })).unwrap();
+        doc.render(0.0, 0.0, 1.0, 64, 36).unwrap()
+    };
+    let (start, later) = (picture(&mut doc, 0), picture(&mut doc, second));
+    assert!(start != later, "it follows its parent");
+    doc.execute("edit.delete", json!({ "layers": [parent] })).unwrap();
+    assert!(picture(&mut doc, second) == later, "it stays where it is now");
+    assert!(picture(&mut doc, 0) == later, "and moves no longer");
+}

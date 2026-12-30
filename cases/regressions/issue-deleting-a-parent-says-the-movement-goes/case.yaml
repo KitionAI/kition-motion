@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-deleting-a-parent-says-the-movement-goes
+feature: motion.layer.basics
+intent: >-
+  edit.delete, edit.cut, edit.liftWorkArea, edit.extractWorkArea and project.delete each say that a
+  layer whose parent goes is compensated for that parent's transform and loses the movement it
+  inherits from it, as a child does after edit.delete.
+layer: gate
+source:
+  kind: probe
+  from: deleting a keyframed parent of another layer
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      test: commands_described
+      filter: deleting_a_parent_says_the_inherited_movement_goes
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

@@ -71,7 +71,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 - `edit.undo` (writes): Undoes the last step. A step the KDM state holds is undone on the KDM state too, and the project becomes what the KDM state holds then (any collaborator's edits that arrived since kept); see [`kdm_bridge`]. No parameters.
 - `edit.redo` (writes): Redoes the last undone step in the caller's scope (`scope` person or agent; an agent's redo never redoes the person's step). Returns the label of the redone step, or null when there is nothing to redo. No parameters.
-- `edit.delete` (writes): Deletes layers, effects, masks, markers, layer styles, text animators and shape items named by their ids.
+- `edit.delete` (writes): Deletes layers, effects, masks, markers, layer styles, text animators and shape items named by their ids. A layer whose parent goes is compensated for that parent's transform at the current time, and the movement it inherits from that parent goes too.
   - `ids` array, required, What to delete by their ids: layers, effects, masks, markers, layer styles, text animators and shape items, `["layer:<n>", "effect:<n>", "mask:<n>", "marker:<n>", "style:<n>", "animator:<n>", "shape:<n>"]`
 - `edit.duplicate` (writes): Duplicates layers; answers the copies' `ids` in the same order.
   - `ids` array, required, The layers to duplicate (each copy goes directly above its layer): their ids, `["layer:<n>", …]`

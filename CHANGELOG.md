@@ -4,6 +4,9 @@
 
 - Collect Files that stops part-way says what it had written by then: up to five files by name, and
   how many more there were.
+- The descriptions of `edit.delete`, `edit.cut`, `edit.liftWorkArea`, `edit.extractWorkArea` and
+  `project.delete` say that a layer whose parent goes is compensated for that parent's transform and
+  loses the movement it inherits from it.
 
 ## 0.2.2026122913
 
