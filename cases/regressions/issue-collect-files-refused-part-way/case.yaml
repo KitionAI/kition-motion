@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-collect-files-refused-part-way
+feature: motion.editor.labels-collect
+intent: >-
+  Where the project cannot be written, the message says which copies had been written by then, up to
+  five by name and the others by their number, in the editor as well as by the command that writes
+  to disk. Neither deletes one.
+layer: gate
+source:
+  kind: probe
+  from: Collect Files refused after the footage was written
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-engine
+      filter: collect_files_refused_says_which_copies_it_wrote
+  - exec:
+      cmd: ["node", "--test", "web/tests/collect.test.mjs"]
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

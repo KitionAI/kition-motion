@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Collect Files that stops part-way says what it had written by then: up to five files by name, and
+  how many more there were.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.

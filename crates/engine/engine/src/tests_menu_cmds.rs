@@ -2351,6 +2351,78 @@ fn collect_files_writes_a_kmotion_file_of_the_project() {
     assert_eq!(opened.base.doc_id(), s.doc_id(), "a copy of the same document");
 }
 
+/// Where the project cannot be written, the error names the copies written before it, up to five, and says
+/// how many more there were; what the folder had is not named. Collected again, the same copies serve.
+// regressions/issue-collect-files-refused-part-way
+#[test]
+fn collect_files_refused_says_which_copies_it_wrote() {
+    struct NoProject;
+    impl crate::Services for NoProject {
+        fn read_file(&self, path: &str) -> std::io::Result<Vec<u8>> {
+            std::fs::read(path)
+        }
+        fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
+            if path.ends_with(".kmotion") { Err(std::io::Error::other("no space")) } else { crate::FsServices.write_file(path, data) }
+        }
+    }
+    let base = std::path::PathBuf::from(tmp("collect-refused"));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join("Has/(Footage)")).unwrap();
+    let files = [("clip.png", "clip"), ("logo.png", "logo"), ("Has/(Footage)/clip.png", "theirs"), ("Has/(Footage)/logo.png", "logo")];
+    for (path, bytes) in files {
+        std::fs::write(base.join(path), bytes).unwrap();
+    }
+    let mut s = comp();
+    for name in ["clip.png", "logo.png"] {
+        let path = base.join(name).to_string_lossy().into_owned();
+        let clip = kition_motion_project::Footage { path, width: 8, height: 8, has_video: true, ..Default::default() };
+        std::sync::Arc::make_mut(&mut s.project).add_item(name, Default::default(), None, ItemKind::Footage(clip));
+    }
+    let writes = std::mem::replace(&mut s.services, std::sync::Arc::new(NoProject));
+    let names = |dir: &str| {
+        let mut names: Vec<_> = std::fs::read_dir(base.join(dir)).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    let has = base.join("Has").to_string_lossy().into_owned();
+    let why = s.execute("file.collectFiles", json!({"folder": has})).unwrap_err().to_string();
+    assert!(why.ends_with(&format!("no space; written before that: {has}/(Footage)/2_clip.png")), "{why}");
+    assert_eq!(names("Has/(Footage)"), ["2_clip.png", "clip.png", "logo.png"]);
+
+    s.services = writes;
+    let answer = s.execute("file.collectFiles", json!({"folder": has})).unwrap();
+    assert_eq!(answer["copied"], 2, "{answer}");
+    assert_eq!(names("Has/(Footage)"), ["2_clip.png", "clip.png", "logo.png"]);
+    assert_eq!(std::fs::read(base.join("Has/(Footage)/clip.png")).unwrap(), b"theirs");
+
+    for n in 0..6 {
+        let path = base.join(format!("{n}.png"));
+        std::fs::write(&path, n.to_string()).unwrap();
+        let path = path.to_string_lossy().into_owned();
+        let clip = kition_motion_project::Footage { path, width: 8, height: 8, has_video: true, ..Default::default() };
+        std::sync::Arc::make_mut(&mut s.project).add_item("More", Default::default(), None, ItemKind::Footage(clip));
+    }
+    s.services = std::sync::Arc::new(NoProject);
+    let new = base.join("New").to_string_lossy().into_owned();
+    let why = s.execute("file.collectFiles", json!({"folder": new})).unwrap_err().to_string();
+    assert!(why.ends_with(&format!("{new}/(Footage)/1.png, {new}/(Footage)/2.png and 3 more")), "{why}");
+    assert_eq!(names("New/(Footage)").len(), 8);
+
+    // A project no file can hold is refused with an error of the same kind, with no copy written before it and with some.
+    let mut bare = comp();
+    for (s, more) in [(&mut bare, ""), (&mut s, " and 3 more")] {
+        let cid = s.active_comp_id().unwrap();
+        std::sync::Arc::make_mut(&mut s.project).comp_mut(cid).unwrap().shutter_angle = f64::NAN;
+        let folder = base.join(format!("Unsaved{}", more.len())).to_string_lossy().into_owned();
+        let why = s.execute("file.collectFiles", json!({"folder": folder})).unwrap_err();
+        assert!(matches!(why, crate::EngineError::Project(kition_motion_project::ProjectError::Invalid(_))), "{why:?}");
+        let why = why.to_string();
+        assert!(why.starts_with("the project can't be saved: ") && why.ends_with(more), "{why}");
+        assert_eq!(why.contains("; written before that: "), !more.is_empty(), "{why}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 /// Collected into the folder its original lies in, the project's proxy of the same name was written
 /// over the original.
 #[test]

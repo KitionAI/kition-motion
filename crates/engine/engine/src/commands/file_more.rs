@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kition_media_time::{FrameRate, Tick};
 use kition_motion_color::Label;
-use kition_motion_project::{AlphaMode, Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, Solid};
+use kition_motion_project::{AlphaMode, Comp, Footage, FootageKind, ItemId, ItemKind, LayerSource, Project, ProjectError, Solid};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, always, b_p, bad, f_p, has_comp, has_project_selection, str_p};
@@ -462,7 +462,9 @@ fn occupied(services: &dyn crate::Services, path: &str) -> bool {
 
 /// File ▸ Dependencies ▸ Collect Files: a copy of the project in `folder`, and of the files it uses
 /// in the `(Footage)` folder there. A file the folder has is never written over: a copy gets another
-/// name, and a file of the project that lies there already is the copy itself.
+/// name, and a file of the project that lies there already is the copy itself. Where the project cannot
+/// be written, the error says which copies had been written by then, up to five by name. None is deleted:
+/// another program may have put a file of its own in its place since.
 fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     use std::path::{Path, PathBuf};
     let folder = str_p(p, "folder").ok_or_else(|| bad("file.collectFiles", "missing `folder`"))?.trim_end_matches('/').to_string();
@@ -473,6 +475,7 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
     let mut proj = (*s.project).clone();
     let mut copied = 0;
     let mut errors = vec![];
+    let mut written = vec![];
     let services = s.services.clone();
     let real = |dir: &Path| -> PathBuf { Path::new(".").join(dir).canonicalize().unwrap_or_else(|_| dir.to_path_buf()) };
     let footage = real(Path::new(&format!("{folder}/(Footage)")));
@@ -531,7 +534,9 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
                     let dst = format!("{folder}/(Footage)/{name}");
                     if !own_names.contains(&name.to_lowercase()) {
                         if !occupied(&*services, &dst) {
-                            return services.write_file(&dst, &bytes).map(|()| dst).map_err(|e| e.to_string());
+                            services.write_file(&dst, &bytes).map_err(|e| e.to_string())?;
+                            written.push(dst.clone());
+                            return Ok(dst);
                         }
                         if same(&dst) {
                             return Ok(dst);
@@ -573,8 +578,18 @@ fn collect_files(s: &mut Session, p: &Value) -> Result<Value> {
         out = format!("{folder}/{k}_{stem}.kmotion");
         k += 1;
     }
-    let bytes = s.file_bytes_of(&proj)?;
-    s.services.write_file(&out, &bytes).map_err(|e| EngineError::Other(format!("cannot write {out}: {e}")))?;
+    let so_far = |why: EngineError| {
+        let (names, more) = (written.iter().take(5).cloned().collect::<Vec<_>>().join(", "), written.len().saturating_sub(5));
+        let said = match more {
+            _ if written.is_empty() => return why,
+            0 => format!("{why}; written before that: {names}"),
+            _ => format!("{why}; written before that: {names} and {more} more"),
+        };
+        // An error of the same kind.
+        if let EngineError::Project(_) = why { ProjectError::Invalid(said).into() } else { EngineError::Other(said) }
+    };
+    let bytes = s.file_bytes_of(&proj).map_err(so_far)?;
+    s.services.write_file(&out, &bytes).map_err(|e| so_far(EngineError::Other(format!("cannot write {out}: {e}"))))?;
     s.toast(format!("Collected {copied} file(s) into {folder}"));
     Ok(json!({"project": out, "copied": copied, "errors": errors}))
 }

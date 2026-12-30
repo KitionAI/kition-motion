@@ -3,7 +3,7 @@
 // Runs on its own: `node --test web/tests/collect.test.mjs` (Node strips the types of the .ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { relativePath, writeCollected } from '../src/collect.ts'
+import { LeftBehind, named, relativePath, writeCollected } from '../src/collect.ts'
 
 /** An engine that collected `files` (each its own name as bytes); `collectedAt` answers what it was asked. */
 const engine = (files) => ({
@@ -49,4 +49,45 @@ test('written as asked, the project is the one the engine made, in the top folde
 test('a path is named from a folder', () => {
   assert.equal(relativePath('Shots/Job', 'Shots/Job/(Footage)/a.png'), '(Footage)/a.png')
   assert.equal(relativePath('Shots/Job', 'Shots/b.mov'), '../b.mov')
+})
+
+// regressions/issue-collect-files-refused-part-way
+test('refused after files were written, it says which', async () => {
+  const { written, write } = host({ 'Shots/Job/(Footage)/logo.svg': 'Shots/Job/(Footage)/logo 2.svg' })
+  const collecting = engine(files)
+  const refusing = {
+    invoke: async (name, ...params) => {
+      if (name === 'collectedAt') throw new Error('the folder has files of the same names')
+      return collecting.invoke(name, ...params)
+    },
+  }
+  await assert.rejects(writeCollected(refusing, write, 'Shots', 'Job'), (error) => {
+    assert.ok(error instanceof LeftBehind)
+    assert.deepEqual(error.files, ['Job/(Footage)/logo 2.svg', 'Job/(Footage)/shot/0001.png'])
+    assert.match(error.message, /^the folder has files of the same names .*logo 2\.svg/)
+    return true
+  })
+  // Exactly the files the host wrote.
+  assert.deepEqual(Object.keys(written), ['Shots/Job/(Footage)/logo 2.svg', 'Shots/Job/(Footage)/shot/0001.png'])
+})
+
+test('so it does where the host refuses a later file, and before the first there is nothing to say', async () => {
+  const stops = (at) => {
+    const { write } = host()
+    let count = 0
+    return async (path, bytes) => {
+      if (count++ === at) throw new Error('no space')
+      return write(path, bytes)
+    }
+  }
+  await assert.rejects(writeCollected(engine(files), stops(2), '', 'Job'), (error) => error instanceof LeftBehind && error.files.join() === files.slice(0, 2).join())
+  await assert.rejects(writeCollected(engine(files), stops(0), '', 'Job'), (error) => !(error instanceof LeftBehind) && error.message === 'no space')
+})
+
+test('a long list is named by its first files and the number of the others', () => {
+  assert.deepEqual(named(['a', 'b'], 2), { names: 'a, b', more: 0 })
+  assert.deepEqual(named(['a', 'b', 'c', 'd'], 2), { names: 'a, b', more: 2 })
+  // Five, where the caller names no number.
+  assert.deepEqual(named(['1', '2', '3', '4', '5']), { names: '1, 2, 3, 4, 5', more: 0 })
+  assert.deepEqual(named(['1', '2', '3', '4', '5', '6']), { names: '1, 2, 3, 4, 5', more: 1 })
 })

@@ -64,7 +64,7 @@ import { RegionOfInterest, type Region } from './RegionOfInterest'
 import { SecondView } from './SecondView'
 import { installPointerdownFallback } from './pointerFallback'
 import { installFocusBack } from './focusBack'
-import { relativePath, writeCollected } from './collect'
+import { LeftBehind, named, relativePath, writeCollected } from './collect'
 import { ITEM_MIME, parseAnswer, useFootage, type ProjectItem, type ProjectSummary } from './footage'
 import { MotionAssets } from './assets'
 import { engineAssets, hostAssetStore } from './hostAssets'
@@ -851,7 +851,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       const answer = await writeCollected(doc, (path, bytes) => host.exportFile(path, bytes), folder, inside)
       toast.success(counted(t, 'collect.done', answer.files.length, { folder: inside }), answer.missing.length ? { description: t('collect.missing', { names: answer.missing.join(', ') }) } : undefined)
     } catch (error) {
-      failed(t, t('collect.failed'), error)
+      if (!(error instanceof LeftBehind)) return failed(t, t('collect.failed'), error)
+      const { names, more } = named(error.files)
+      failed(t, t('collect.failed'), error, more ? t('collect.leftMore', { names, more }) : t('collect.left', { names }))
     }
   }
   /** A Project item or files dragged over the composition or the timeline: taken as a copy. */
