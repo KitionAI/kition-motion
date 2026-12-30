@@ -213,6 +213,51 @@ fn locked_resize_uses_height_for_height_only_output_module_updates() {
     assert_eq!(item.output.output_size(comp, &item.settings), (32, 32), "explicit width retains precedence");
 }
 
+/// A height given alone, the aspect locked, is the height the frames have: in a new job, and in a
+/// preset saved from one, which is what a job it is applied to renders.
+#[test]
+fn a_height_alone_is_the_size_of_a_new_job_and_of_a_preset() {
+    let mut s = Session::default();
+    let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+    s.execute("comp.new", json!({"name":"Wide","width":1920,"height":1080,"frameRate":10,"duration":second})).unwrap();
+    let sizes = |s: &Session| -> Vec<(u32, u32)> {
+        let queue = &s.project.render_queue;
+        queue.iter().map(|item| item.output.output_size(s.project.comp(item.comp).unwrap(), &item.settings)).collect()
+    };
+    s.execute("renderQueue.add", json!({})).unwrap();
+    s.execute("renderQueue.add", json!({"resize": {"height": 540}})).unwrap();
+    assert_eq!(sizes(&s), [(1920, 1080), (960, 540)]);
+    for (name, change) in [("Half", json!({"resize": {"height": 540, "lockAspect": true}})), ("Half, flat", json!({"resizeHeight": 540}))] {
+        s.execute("renderQueue.savePreset", json!({"kind": "outputModule", "name": name, "index": 1, "params": change})).unwrap();
+        let resize = s.project.render_presets.output_module(name).unwrap().resize;
+        assert_eq!((resize.enabled, resize.width, resize.height), (true, 960, 540), "{name}");
+        s.execute("renderQueue.applyPreset", json!({"index": 1, "outputModule": name})).unwrap();
+        assert_eq!(sizes(&s)[0], (960, 540), "{name}");
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    // With no item there is no frame to take the width from: a width, or no locked aspect, is needed.
+    let of_none = |change: serde_json::Value| json!({"kind": "outputModule", "name": "Of none", "params": change});
+    let error = s.execute("renderQueue.savePreset", of_none(json!({"resize": {"height": 540}}))).unwrap_err().to_string();
+    assert!(error.contains("`index`") && error.contains("`width`"), "{error}");
+    assert!(s.project.render_presets.output_module("Of none").is_none());
+    s.execute("renderQueue.savePreset", of_none(json!({"resize": {"width": 960, "height": 540}}))).unwrap();
+}
+
+/// What `setOutputModule` sets of the item itself is no part of a preset, and is refused by name.
+#[test]
+fn a_preset_refuses_what_belongs_to_the_item() {
+    let mut s = Session::default();
+    let second = kition_media_time::Tick::from_seconds_f64(1.0).0;
+    s.execute("comp.new", json!({"name":"C","width":64,"height":64,"duration":second})).unwrap();
+    s.execute("renderQueue.add", json!({})).unwrap();
+    for (key, value) in [("output", "/tmp/a.mp4"), ("path", "/tmp/a.mp4"), ("postRenderAction", "import")] {
+        let params = json!({"kind": "outputModule", "name": "Mine", "index": 1, "params": {"quality": 50, key: value}});
+        let error = s.execute("renderQueue.savePreset", params).unwrap_err().to_string();
+        assert!(error.contains(key), "{key}: {error}");
+        assert!(s.project.render_presets.output_module("Mine").is_none(), "{key}");
+    }
+}
+
 /// A job takes `file.export`'s parameters (`export`): format, time span, size, rate and alpha in one
 /// object; formats the queue does not render, and queue settings beside it, are refused.
 #[test]
