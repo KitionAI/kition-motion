@@ -146,6 +146,14 @@ pub struct RenderJob {
     thread: Option<std::thread::JoinHandle<()>>,
     /// Rendering in a worker ([`crate::offload`]).
     pub remote: Option<crate::offload::RemoteRender>,
+    ended: Ended,
+}
+
+/// How the items ended that a job has told of so far.
+#[derive(Default)]
+struct Ended {
+    failed: usize,
+    stopped: bool,
 }
 
 impl RenderJob {
@@ -525,7 +533,12 @@ impl Session {
             off.start(req, inbox.clone())?;
             let shared = Arc::new(JobShared::default());
             lock(&shared.state).items_total = ids.len();
-            self.render_job = Some(RenderJob { shared, thread: None, remote: Some(crate::offload::RemoteRender { id, inbox, ids: ids.clone() }) });
+            self.render_job = Some(RenderJob {
+                shared,
+                thread: None,
+                remote: Some(crate::offload::RemoteRender { id, inbox, ids: ids.clone() }),
+                ended: Ended::default(),
+            });
             self.poll_render();
             return Ok(ids);
         }
@@ -542,7 +555,7 @@ impl Session {
         let shared = Arc::new(JobShared::default());
         if wait {
             kition_motion_render::passes::block_on(run_work(work, &shared, &mut |_| {}));
-            self.render_job = Some(RenderJob { shared, thread: None, remote: None });
+            self.render_job = Some(RenderJob { shared, thread: None, remote: None, ended: Ended::default() });
         } else {
             let sh = shared.clone();
             let thread = std::thread::Builder::new()
@@ -569,7 +582,7 @@ impl Session {
                     }
                 })
                 .map_err(|e| e.to_string())?;
-            self.render_job = Some(RenderJob { shared, thread: Some(thread), remote: None });
+            self.render_job = Some(RenderJob { shared, thread: Some(thread), remote: None, ended: Ended::default() });
         }
         self.poll_render();
         Ok(ids)
@@ -667,7 +680,7 @@ impl Session {
     /// finished background render does.
     pub fn finish_stepped(&mut self, stepper: RenderStepper) {
         lock(&stepper.shared.state).finished = true;
-        self.render_job = Some(RenderJob { shared: stepper.shared, thread: None, remote: None });
+        self.render_job = Some(RenderJob { shared: stepper.shared, thread: None, remote: None, ended: Ended::default() });
         self.poll_render();
     }
 
@@ -726,9 +739,20 @@ impl Session {
 
     fn poll_render_apply(&mut self) -> bool {
         self.drain_remote_render();
-        let Some(job) = &self.render_job else { return false };
-        let updates = std::mem::take(&mut *lock(&job.shared.updates));
+        let Some(job) = &mut self.render_job else { return false };
+        let mut updates = std::mem::take(&mut *lock(&job.shared.updates));
         let finished = job.is_finished();
+        if finished {
+            // A job says how its last item ended, then that it has finished: both may have come in between.
+            updates.append(&mut lock(&job.shared.updates));
+        }
+        for update in &updates {
+            match update {
+                ItemUpdate::Finished { status: RenderStatus::Failed(_), .. } => job.ended.failed += 1,
+                ItemUpdate::Finished { status: RenderStatus::UserStopped, .. } => job.ended.stopped = true,
+                _ => {}
+            }
+        }
         let changed = !updates.is_empty();
         let mut post: Vec<(u64, String)> = vec![];
         if changed {
@@ -765,9 +789,10 @@ impl Session {
                 let _ = t.join();
             }
             let st = job.shared.snapshot();
-            let failed = updates.iter().filter(|u| matches!(u, ItemUpdate::Finished { status: RenderStatus::Failed(_), .. })).count();
-            let stopped = updates.iter().any(|u| matches!(u, ItemUpdate::Finished { status: RenderStatus::UserStopped, .. }));
-            let msg = if failed > 0 {
+            let Ended { failed, stopped } = job.ended;
+            let msg = if failed > 0 && stopped {
+                format!("Render stopped, with {failed} failed item(s)")
+            } else if failed > 0 {
                 format!("Render finished with {failed} failed item(s)")
             } else if stopped {
                 "Render stopped".to_string()
@@ -838,5 +863,80 @@ impl Session {
         }
         let sel = self.state.project_selection.iter().copied().find(|i| self.project.comp(*i).is_some());
         self.active_comp_id().or(sel).ok_or(crate::EngineError::NoComp)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The render thread says how its item ended, and that it has finished, after a poll took what it had said
+    /// and before it asks whether the job has finished.
+    // regressions/issue-queue-last-item
+    #[test]
+    fn how_the_last_item_ended_is_heard_when_the_render_finishes_during_a_poll() {
+        for (status, said) in [(RenderStatus::Done, "Rendered 1 item(s)"), (RenderStatus::Failed("no space".into()), "1 failed item(s)")] {
+            let mut s = Session::default();
+            s.execute("file.openDemoProject", json!({})).unwrap();
+            s.exporter = Some(Arc::new(crate::rq_tests::MockExporter { log: Default::default() }));
+            let id = s.execute("renderQueue.add", json!({ "output": "/tmp/rq/last.mp4" })).unwrap()["id"].as_u64().unwrap();
+            let shared = Arc::new(JobShared::default());
+            lock(&shared.state).items_total = 1;
+            lock(&shared.updates).push(ItemUpdate::Started { id, unix: 1 });
+            s.render_job = Some(RenderJob { shared: shared.clone(), thread: None, remote: None, ended: Ended::default() });
+
+            let (holds, held) = std::sync::mpsc::channel();
+            let ended = status.clone();
+            let render = std::thread::spawn(move || {
+                // Whoever asks whether the job has finished waits for this.
+                let mut state = lock(&shared.state);
+                holds.send(()).unwrap();
+                let since = std::time::Instant::now();
+                while !lock(&shared.updates).is_empty() {
+                    assert!(since.elapsed().as_secs() < 60, "the poll takes what was said before it asks");
+                    std::thread::yield_now();
+                }
+                let output = Some("/tmp/rq/last.mp4".to_owned());
+                lock(&shared.updates).push(ItemUpdate::Finished { id, status: ended, seconds: 1.0, output });
+                state.finished = true;
+            });
+            held.recv().unwrap();
+            assert!(s.poll_render());
+            render.join().unwrap();
+            assert!(s.render_job.is_none(), "one poll hears all of it");
+            assert_eq!(s.project.render_queue[0].status, status);
+            assert_eq!(s.project.render_queue[0].last_output.as_deref(), Some("/tmp/rq/last.mp4"));
+            assert!(s.events.iter().any(|event| matches!(event, Event::Toast { message, .. } if message.contains(said))), "{said}");
+        }
+    }
+
+    /// Of two items the first fails, and the queue is looked at before the second is done or stopped: what is told at
+    /// the end is that one failed, and whether the render was stopped.
+    // regressions/issue-queue-last-item
+    #[test]
+    fn an_item_that_failed_before_the_last_look_is_told_at_the_end() {
+        let ends =
+            [(RenderStatus::Done, "Render finished with 1 failed item(s)"), (RenderStatus::UserStopped, "Render stopped, with 1 failed item(s)")];
+        for (status, said) in ends {
+            let mut s = Session::default();
+            s.execute("file.openDemoProject", json!({})).unwrap();
+            s.exporter = Some(Arc::new(crate::rq_tests::MockExporter { log: Default::default() }));
+            let ids = ["/tmp/rq/one.mp4", "/tmp/rq/two.mp4"]
+                .map(|path| s.execute("renderQueue.add", json!({ "output": path })).unwrap()["id"].as_u64().unwrap());
+            let shared = Arc::new(JobShared::default());
+            lock(&shared.state).items_total = 2;
+            s.render_job = Some(RenderJob { shared: shared.clone(), thread: None, remote: None, ended: Ended::default() });
+            let ends = |id, status| lock(&shared.updates).push(ItemUpdate::Finished { id, status, seconds: 1.0, output: None });
+            ends(ids[0], RenderStatus::Failed("no space".into()));
+            s.poll_render();
+            assert!(s.render_job.is_some());
+            ends(ids[1], status);
+            lock(&shared.state).finished = true;
+            s.poll_render();
+            let error = |event: &Event| if let Event::Toast { message, error: true } = event { Some(message.clone()) } else { None };
+            assert_eq!(s.events.iter().filter_map(error).collect::<Vec<_>>(), [said]);
+        }
     }
 }

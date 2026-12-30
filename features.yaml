@@ -848,7 +848,7 @@ features:
     status: has
     paths: [web/src/RenderQueue.tsx, web/src/App.tsx, web/src/menus.ts, web/src/strings.ts, bindings/wasm/src/editor_reads.rs, bindings/wasm/src/movie.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/commands/render_queue.rs, web/tests/renderQueue.mjs, web/tests/renderSnapshot.mjs, web/tests/renderStop.mjs]
     gap: "The settings dialog does not expose quality, effects, motion blur or render presets. Gated by web/tests/renderQueue.mjs and the queue test in bindings/wasm/src/editor_reads.rs."
-    cases: [motion.editor.render-queue/codecs, regressions/issue-queue-output-snapshot, regressions/issue-queue-output-ownership, regressions/issue-queue-output-stop, regressions/issue-queue-output-refusal]
+    cases: [motion.editor.render-queue/codecs, regressions/issue-queue-last-item, regressions/issue-queue-output-snapshot, regressions/issue-queue-output-ownership, regressions/issue-queue-output-stop, regressions/issue-queue-output-refusal]
     since: "2026-11-24"
   - id: motion.editor.keyframe-assistants
     title: "Keyframe assistants by hand: a double-click on a keyframe (or Edit Value… in its menu) types its value (each part) and time in (keyframe.set, one undo step); the keyframe menu and Animation have Toggle Hold, Rove Across Time (for keyframes moving through space, saying when it is on), Time-Reverse Keyframes, Select Equal, Previous and Following Keyframes; Animation ▸ Keyframe Assistant has Exponential Scale (two Scale keyframes) and Convert Expression to Keyframes (the selected properties with an expression), each shown only where it would change something; J and K go to the previous and next keyframe"

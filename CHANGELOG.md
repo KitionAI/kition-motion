@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A background render of the queue that finishes while the engine polls it keeps how its last item ended. The
+  engine's notice at the end of such a render counts each item whose render failed, not only the last ones, and
+  says so when the render was stopped as well.
+
 ## 0.2.2026123007
 
 - Collect Files that stops part-way says what it had written by then: up to five files by name, and

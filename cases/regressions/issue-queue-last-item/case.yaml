@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-queue-last-item
+feature: motion.editor.render-queue
+intent: >-
+  A poll of the engine that finds a background render finished takes what the render said last, also what
+  came after the poll began. The notice at the end counts each item whose render failed.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: crates/engine/engine/src/render_queue.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-engine, filter: how_the_last_item_ended_is_heard_when_the_render_finishes_during_a_poll }
+  - cargo-test: { package: kition-motion-engine, filter: an_item_that_failed_before_the_last_look_is_told_at_the_end }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-30"
