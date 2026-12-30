@@ -3,6 +3,8 @@ use std::collections::HashSet;
 
 use kition_kit::{Premise, Under};
 use kition_motion_engine::{Session, commands::resolve_layer};
+use kition_motion_project::render_presets::PresetSlot;
+use kition_motion_project::render_queue::{OutputModule, RenderQueueItem};
 use kition_motion_project::{Comp, ItemId, LayerId};
 use serde_json::{Value, json};
 
@@ -152,6 +154,33 @@ fn project_inputs(command: &str, params: &Value, answer: &mut Option<Under>) {
     }
 }
 
+/// The output module `module` names (counted from 1, the first without it) of `item`.
+fn module_of<'a>(item: &'a RenderQueueItem, params: &Value) -> Option<&'a OutputModule> {
+    match params.get("module").and_then(Value::as_u64).unwrap_or(1) {
+        1 => Some(&item.output),
+        module => module.checked_sub(2).and_then(|n| usize::try_from(n).ok()).and_then(|n| item.extra_outputs.get(n)),
+    }
+}
+
+/// Whether `params` resize `output` to a height alone with its aspect locked: the width is then
+/// read off the composition's frame.
+fn resizes_to_a_height(output: &OutputModule, params: &Value) -> bool {
+    let resize = params.get("resize");
+    let height = params.get("resizeHeight").is_some() || resize.and_then(|r| r.get("height")).is_some();
+    let width = params.get("resizeWidth").is_some() || resize.and_then(|r| r.get("width").or_else(|| r.get("preset"))).is_some();
+    let enabled = resize
+        .and_then(Value::as_bool)
+        .or_else(|| resize.and_then(|r| r.get("enabled")).and_then(Value::as_bool))
+        .unwrap_or_else(|| resize.is_some_and(Value::is_object) || params.get("resizeHeight").is_some() || output.resize.enabled);
+    let locked = resize.and_then(|r| r.get("lockAspect")).and_then(Value::as_bool).unwrap_or(output.resize.lock_aspect);
+    height && !width && enabled && locked
+}
+
+/// The size of composition `comp`.
+fn size_of(comp: ItemId) -> Premise {
+    fields(json!(comp.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"])
+}
+
 fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut Option<Under>) {
     let append = matches!(command, "renderQueue.add" | "render.preRender" | "file.addProxy")
         || command == "comp.saveFrameAs" && params.get("queue").and_then(Value::as_bool) == Some(true)
@@ -170,12 +199,32 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
             answer.premises.push(fields(format!("render:{}", item.id), ["id"]));
         }
     }
-    if command == "render.preRender" {
+    if matches!(command, "render.preRender" | "renderQueue.add") {
         let comp = params.get("comp").and_then(Value::as_u64).map(ItemId).or_else(|| session.active_comp_id());
         if let Some(comp) = comp {
-            // item_json resolves the new entry's composition name for its output path.
-            answer.get_or_insert_with(Under::default).premises.push(fields(json!(comp.0), ["name"]));
+            let answer = answer.get_or_insert_with(Under::default);
+            if command == "render.preRender" {
+                // item_json resolves the new entry's composition name for its output path.
+                answer.premises.push(fields(json!(comp.0), ["name"]));
+            } else if resizes_to_a_height(&session.project.render_presets.default_output_module(PresetSlot::Movie), params) {
+                answer.premises.push(size_of(comp));
+            }
         }
+    }
+    if command == "renderQueue.savePreset" {
+        // A preset made from an item: a height alone takes its width from that item's frame.
+        let queue = &session.project.render_queue;
+        let item = match (params.get("id").and_then(Value::as_u64), params.get("index").and_then(Value::as_u64)) {
+            (Some(id), _) => queue.iter().find(|item| item.id == id),
+            (None, index) => index.and_then(|index| usize::try_from(index).ok()?.checked_sub(1)).and_then(|index| queue.get(index)),
+        };
+        if params.get("kind").and_then(Value::as_str) == Some("outputModule")
+            && let (Some(item), Some(changes)) = (item, params.get("params"))
+            && module_of(item, params).is_some_and(|output| resizes_to_a_height(output, changes))
+        {
+            answer.get_or_insert_with(Under::default).premises.push(size_of(item.comp));
+        }
+        return;
     }
     if !matches!(command, "render.addOutputModule" | "renderQueue.setOutputModule") {
         return;
@@ -192,26 +241,8 @@ fn queue_inputs(session: &Session, command: &str, params: &Value, answer: &mut O
     let answer = answer.get_or_insert_with(Under::default);
     if command == "render.addOutputModule" {
         answer.premises.push(fields(format!("render:{}", item.id), ["item.output", "item.extraOutputs", "item.status"]));
-    } else {
-        let resize = params.get("resize");
-        let height = params.get("resizeHeight").is_some() || resize.and_then(|r| r.get("height")).is_some();
-        let width = params.get("resizeWidth").is_some() || resize.and_then(|r| r.get("width").or_else(|| r.get("preset"))).is_some();
-        let module = params.get("module").and_then(Value::as_u64).unwrap_or(1);
-        let output = if module == 1 {
-            Some(&item.output)
-        } else {
-            module.checked_sub(2).and_then(|n| usize::try_from(n).ok()).and_then(|n| item.extra_outputs.get(n))
-        };
-        if let Some(output) = output {
-            let enabled = resize
-                .and_then(Value::as_bool)
-                .or_else(|| resize.and_then(|r| r.get("enabled")).and_then(Value::as_bool))
-                .unwrap_or_else(|| resize.is_some_and(Value::is_object) || params.get("resizeHeight").is_some() || output.resize.enabled);
-            let locked = resize.and_then(|r| r.get("lockAspect")).and_then(Value::as_bool).unwrap_or(output.resize.lock_aspect);
-            if height && !width && enabled && locked {
-                answer.premises.push(fields(json!(item.comp.0), ["comp.attrs.width", "comp.attrs.height", "comp.attrs.pixelAspect"]));
-            }
-        }
+    } else if module_of(item, params).is_some_and(|output| resizes_to_a_height(output, params)) {
+        answer.premises.push(size_of(item.comp));
     }
     if params.get("id").is_none() {
         answer.within.push(kition_kit::Within {

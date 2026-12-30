@@ -306,6 +306,15 @@ fn output_modules_hold_the_module_and_size_they_copy() {
     assert!(holds(&u, render.clone(), "item.output") && !holds_object(&u, l[0]), "another output module holds the copied module: {u}");
     let u = under(&d, "renderQueue.setOutputModule", json!({"id":item,"resize":{"enabled":true,"lockAspect":true,"height":90}}));
     assert!(holds(&u, comp, "comp.attrs.width") && holds(&u, comp, "comp.attrs.height"), "a height-only resize holds the size: {u}");
+    let preset = |params: Value| json!({"kind":"outputModule","name":"Half","id":item,"params":params});
+    for (command, params) in
+        [("renderQueue.savePreset", preset(json!({"resize":{"height":90}}))), ("renderQueue.add", json!({"resize":{"height":90}}))]
+    {
+        let u = under(&d, command, params);
+        assert!(holds(&u, comp, "comp.attrs.width") && holds(&u, comp, "comp.attrs.height"), "{command}, a height alone, holds the size: {u}");
+    }
+    let u = under(&d, "renderQueue.savePreset", preset(json!({"resize":{"width":160,"height":90}})));
+    assert!(!holds(&u, comp, "comp.attrs.width"), "a preset given its width reads no size: {u}");
 }
 
 /// sdk_comp_inputs, sdk_marker_fields, sdk_project_inputs, sdk_replace_item_data: centering holds
