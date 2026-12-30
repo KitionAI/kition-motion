@@ -71,6 +71,7 @@
     "test:viewState": "node tests/viewState.mjs chromium && node tests/viewState.mjs webkit",
     "test:exportFiles": "node --test tests/exportFiles.test.mjs",
     "test:collect": "node --test tests/collect.test.mjs",
+    "test:engineLogging": "node --test tests/engine-logging.test.mjs",
     "test:graphTime": "node --test tests/graphTime.test.mjs",
     "test:contract": "node ../../kition-base/tools/check-manifest.mjs ../kit.json --module public/engine"
   },

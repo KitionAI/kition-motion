@@ -23,6 +23,6 @@ for (const command of ['help.enableLogging', 'help.revealLogFile']) {
     }
     assert.ok(error, `${command} should fail without a file system`)
     assert.ok(!(error instanceof WebAssembly.RuntimeError), `${command} panicked: ${error}`)
-    doc.execute('layer.newSolid', JSON.stringify({ name: 'Red', color: '#ff0000' }))
+    doc.execute('layer.newSolid', JSON.stringify({ name: 'Red', color: { rgb: '#ff0000' } }))
   })
 }
