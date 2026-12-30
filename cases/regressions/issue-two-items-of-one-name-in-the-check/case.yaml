@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-two-items-of-one-name-in-the-check
+feature: motion.agent.observe
+intent: >-
+  motion_check has a finding for each name that two or more compositions, or two or more footage
+  items, have, with their number and the item to rename. In the expression it gives, a quote and a
+  backslash of the name are escaped. At most 100 of these are listed, and motion.truncated says how
+  many more there are.
+layer: gate
+source:
+  kind: probe
+  from: comp("…") and footage("…") in an expression get the first item of a name, and nothing said that two have it.
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-motion-kit
+      filter: reports_compositions_and_footage_of_one_name
+  - cargo-test:
+      package: kition-motion-kit
+      test: checks
+      filter: every_fixture_reports_its_code_and_only_catalogued_codes
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-29"

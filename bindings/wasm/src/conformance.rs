@@ -95,6 +95,10 @@ fn fixture(code: &str) -> MotionDocument {
             run(&mut document, "layer.addItem", json!({ "comp": comp.0, "source": id.0, "time": 0 }));
         }
         "motion.empty-comp" => comp_mut(&mut document).1.layers.clear(),
+        "motion.same-name" => {
+            let other = run(&mut document, "comp.new", json!({ "name": "Other", "width": 320, "height": 180, "open": false }));
+            run(&mut document, "project.rename", json!({ "id": other["comp"], "name": "Comp 1" }));
+        }
         "motion.truncated" => {
             let (_, comp) = comp_mut(&mut document);
             let prototype = comp.layers[1].clone();

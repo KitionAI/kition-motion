@@ -10,7 +10,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [motion.agent.observe/top-label, regressions/issue-agent-prop-group, regressions/issue-summary-is-a-size]
+    cases: [motion.agent.observe/top-label, regressions/issue-agent-prop-group, regressions/issue-summary-is-a-size, regressions/issue-two-items-of-one-name-in-the-check]
     since: "2026-11-17"
   - id: motion.agent.act
     title: An agent animates properties with keyframes

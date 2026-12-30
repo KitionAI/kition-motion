@@ -6,7 +6,7 @@
 //!
 //! Codes: `motion.missing-footage`, `motion.missing-source`, `motion.missing-parent`,
 //! `motion.missing-matte`, `motion.zero-duration`, `motion.outside-comp`, `motion.clipped-light`,
-//! `motion.empty-comp`, the design advice on the active composition (`motion.flat-background`, `motion.no-depth`, … at
+//! `motion.empty-comp`, `motion.same-name`, the design advice on the active composition (`motion.flat-background`, `motion.no-depth`, … at
 //! Info), and `motion.truncated` when a code is found more often than [`PER_CODE`].
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +47,11 @@ pub const CATALOGUE: &[Entry] = &[
         "An EXR picture can hold light brighter than white, and the project's bit depth cuts it to white.",
     ),
     entry("motion.empty-comp", Severity::Info, "A composition has no layers, so it renders only its background."),
+    entry(
+        "motion.same-name",
+        Severity::Info,
+        "Two compositions, or two footage items, have one name, so an expression that names it gets the first of them.",
+    ),
     entry(
         "motion.flat-background",
         Severity::Info,
@@ -121,6 +126,7 @@ pub fn check_files(project: &Project, active: Option<ItemId>, state: &mut dyn Fn
         }
     }
     let bits = project.settings.bit_depth.bits();
+    same_names(project, &mut found);
     // The first layer that shows each item.
     let mut shown: BTreeMap<ItemId, String> = BTreeMap::new();
     for (comp_id, comp) in project.comps() {
@@ -181,6 +187,33 @@ pub fn check_files(project: &Project, active: Option<ItemId>, state: &mut dyn Fn
         }
     }
     found.finish()
+}
+
+/// Compositions of one name, and footage items of one name: `comp("…")` and `footage("…")` in an
+/// expression get the first of the kind with exactly that name (`kition_motion_expr`). One finding
+/// for each name, on the second item that has it; at most [`PER_CODE`] findings are listed.
+fn same_names(project: &Project, found: &mut Found) {
+    let mut named: BTreeMap<(&str, &str), Vec<ItemId>> = BTreeMap::new();
+    for (id, item) in &project.items {
+        let kind = match &item.kind {
+            ItemKind::Comp(_) => "comp",
+            ItemKind::Footage(_) => "footage",
+            ItemKind::Folder | ItemKind::Solid(_) => continue,
+        };
+        named.entry((kind, &item.name)).or_default().push(*id);
+    }
+    for ((kind, name), ids) in named {
+        let [_, second, ..] = ids.as_slice() else { continue };
+        let things = if kind == "comp" { "compositions" } else { "footage items" };
+        let message = format!(
+            "{} {things} are named \"{name}\", so {kind}({}) in an expression gets the first of them; give the others names of their own to tell them apart.",
+            ids.len(),
+            serde_json::to_string(name).unwrap_or_default()
+        );
+        found.push(
+            Diagnostic::new("motion.same-name", Severity::Info, message).on(Target { path: Some(format!("item:{}", second.0)), ..Target::default() }),
+        );
+    }
 }
 
 #[derive(Default)]
@@ -389,6 +422,55 @@ mod tests {
             !check(&document.session.project, document.session.active_comp_id(), &mut |_| true).iter().any(|d| d.code == "motion.missing-footage")
         );
         kition_kit::diagnostics::check_diagnostics(&found).expect("valid diagnostics");
+    }
+
+    /// Two compositions of one name are one finding, and so are three footage items of one; a
+    /// composition and a footage item of one name, two solids and two layers are not mixed up.
+    // regressions/issue-two-items-of-one-name-in-the-check
+    #[test]
+    fn reports_compositions_and_footage_of_one_name() {
+        let mut document = project();
+        solid(&mut document);
+        solid(&mut document);
+        let same = |document: &MotionDocument| -> Vec<(String, String)> {
+            let found = document.check().into_iter().filter(|d| d.code == "motion.same-name");
+            found.map(|d| (d.target.path.unwrap_or_default(), d.message)).collect()
+        };
+        let comp = |document: &mut MotionDocument, name: &str| {
+            let made = document.execute("comp.new", json!({ "name": name, "width": 64, "height": 36, "open": false }));
+            made.expect("a composition")["comp"].as_u64().expect("its id")
+        };
+        let intro = comp(&mut document, "Intro");
+        document.execute("file.importPlaceholder", json!({ "name": "Intro" })).expect("a placeholder");
+        assert_eq!(same(&document), []);
+
+        // A new composition gets a name of its own; Rename gives it the one it is told.
+        let twin = comp(&mut document, "Intro");
+        assert_eq!(same(&document), []);
+        document.execute("project.rename", json!({ "id": twin, "name": "Intro" })).expect("renamed");
+        let [(path, message)] = same(&document).try_into().expect("one finding");
+        assert_eq!(path, format!("item:{twin}"));
+        assert!(message.starts_with("2 compositions are named \"Intro\", so comp(\"Intro\")"), "{message}");
+        for _ in 0..2 {
+            document.execute("file.importPlaceholder", json!({ "name": "Intro" })).expect("a placeholder");
+        }
+        let found = same(&document);
+        assert!(found.len() == 2 && found[1].1.starts_with("3 footage items are named \"Intro\", so footage(\"Intro\")"), "{found:?}");
+
+        document.execute("project.rename", json!({ "id": intro, "name": "Opening" })).expect("renamed");
+        assert_eq!(same(&document).len(), 1, "the compositions have names of their own");
+
+        // In the expression a quote and a backslash of the name are escaped.
+        for _ in 0..2 {
+            let odd = comp(&mut document, "Odd");
+            document.execute("project.rename", json!({ "id": odd, "name": r#"A"B\C"# })).expect("renamed");
+            document.execute("file.importPlaceholder", json!({ "name": r#"A"B\C"# })).expect("a placeholder");
+        }
+        let found = same(&document);
+        for (things, call) in [("compositions", "comp"), ("footage items", "footage")] {
+            let says = format!(r#"2 {things} are named "A"B\C", so {call}("A\"B\\C") in an expression"#);
+            assert!(found.iter().any(|(_, message)| message.starts_with(&says)), "{says}: {found:?}");
+        }
     }
 
     #[test]

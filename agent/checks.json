@@ -60,6 +60,12 @@
     "summary": "A composition has no layers, so it renders only its background."
   },
   {
+    "code": "motion.same-name",
+    "fixture": "check-same-name.kmotion",
+    "severity": "info",
+    "summary": "Two compositions, or two footage items, have one name, so an expression that names it gets the first of them."
+  },
+  {
     "code": "motion.flat-background",
     "fixture": "check-flat-background.kmotion",
     "severity": "info",

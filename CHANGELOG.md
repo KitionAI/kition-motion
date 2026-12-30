@@ -7,6 +7,8 @@
 - The descriptions of `edit.delete`, `edit.cut`, `edit.liftWorkArea`, `edit.extractWorkArea` and
   `project.delete` say that a layer whose parent goes is compensated for that parent's transform and
   loses the movement it inherits from it.
+- `motion_check` reports compositions of one name and footage items of one name
+  (`motion.same-name`, at most 100 of them): an expression that names them gets the first.
 
 ## 0.2.2026122913
 
