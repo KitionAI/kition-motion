@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026123007
+
 - Collect Files that stops part-way says what it had written by then: up to five files by name, and
   how many more there were.
 - The descriptions of `edit.delete`, `edit.cut`, `edit.liftWorkArea`, `edit.extractWorkArea` and
