@@ -379,6 +379,98 @@ fn segments_sample_the_composition_as_one_export_does() {
 }
 
 #[test]
+fn segmented_render_keeps_the_requested_edges_and_picture_cadence() {
+    use kition_media_time::FrameRate;
+    use kition_motion_project::render_queue::{FieldRender, OutputFormat, Pulldown, RenderQueueItem, TimeSpan};
+    let mut s = session();
+    let comp = s.active_comp().unwrap().clone();
+    let mut item = RenderQueueItem::new(1, s.active_comp_id().unwrap());
+    item.output.format = OutputFormat::PngSequence;
+    s.prefs.export.segment_sequences = true;
+    s.prefs.export.segment_sequence_files = 3;
+    let start = comp.frame_rate.tick_of(1);
+    for (end, rate, fields, pulldown) in [
+        (comp.frame_rate.tick_of(19), FrameRate::FPS_24, FieldRender::Off, Pulldown::Off),
+        (comp.frame_rate.tick_of(19), FrameRate::FPS_29_97, FieldRender::LowerFirst, Pulldown::Wwssw),
+        (comp.frame_rate.tick_of(21), FrameRate::FPS_24, FieldRender::UpperFirst, Pulldown::Off),
+    ] {
+        item.settings.time_span = TimeSpan::Custom { start, end };
+        item.settings.frame_rate = Some(rate);
+        (item.settings.field_render, item.settings.pulldown) = (fields, pulldown);
+        let parts = s.segments(&item, "/o/Main.png");
+        assert!(parts.len() > 1);
+        let (mut edge, mut frame) = (start, 0);
+        for (part, _) in parts {
+            let (a, b) = part.settings.span(&comp);
+            assert_eq!(a, edge);
+            assert_eq!(part.settings.first_frame(&comp), item.settings.first_frame(&comp) + frame as i64);
+            for i in 0..part.settings.frame_count(&comp) {
+                assert_eq!(part.settings.sample(&comp, i), item.settings.sample(&comp, frame));
+                frame += 1;
+            }
+            edge = b;
+        }
+        assert_eq!(edge, end.min(comp.duration));
+        assert_eq!(frame, item.settings.frame_count(&comp));
+    }
+}
+
+#[test]
+fn segmented_render_worker_keeps_parts_out_of_saved_settings() {
+    use crate::offload::WorkerJob;
+    use kition_motion_project::render_queue::{OutputFormat, RenderQueueItem};
+    let mut s = session();
+    let mut item = RenderQueueItem::new(1, s.active_comp_id().unwrap());
+    item.output.format = OutputFormat::PngSequence;
+    s.prefs.export.segment_sequences = true;
+    s.prefs.export.segment_sequence_files = 7;
+    let segments = s.segments(&item, "/o/Main.png");
+    assert_eq!(segments.len(), 3);
+    let saved = serde_json::to_value(&segments[1].0).unwrap();
+    assert_eq!(saved, serde_json::to_value(&item).unwrap());
+    let outputs = vec![segments, vec![(item, "/o/Whole.png".to_string())]];
+    let wire = serde_json::to_vec(&WorkerJob::Render { items: outputs.clone() }).unwrap();
+    let WorkerJob::Render { items } = serde_json::from_slice(&wire).unwrap() else { panic!("expected a render job") };
+    assert_eq!(items, outputs);
+}
+
+#[test]
+fn segmented_render_pcm_size_uses_the_selected_channels_and_sample_width() {
+    use kition_motion_project::render_queue::{AudioFormat, OutputFormat, RenderQueueItem};
+    let mut s = session();
+    s.prefs.export.segment_movies = true;
+    s.prefs.export.segment_movie_size = 1;
+    let mut item = RenderQueueItem::new(1, s.active_comp_id().unwrap());
+    item.output.audio_sample_rate = 192_000;
+    let comp = s.active_comp().unwrap();
+    for format in [OutputFormat::Wav, OutputFormat::Aiff] {
+        item.output.format = format;
+        // 1 MiB at 10 fps and 192 kHz fits 27 mono 16-bit, 9 stereo 24-bit, or 6 stereo float frames.
+        for (channels, width, counts) in
+            [(1, AudioFormat::S16, vec![20]), (2, AudioFormat::S24, vec![9, 9, 2]), (2, AudioFormat::F32, vec![6, 6, 6, 2])]
+        {
+            item.output.audio_channels = channels;
+            item.output.audio_format = width;
+            let frames: Vec<_> = s.segments(&item, "/o/Main").iter().map(|(m, _)| m.settings.frame_count(comp)).collect();
+            assert_eq!(frames, counts, "{format:?} {channels} {width:?}");
+        }
+    }
+}
+
+#[test]
+fn segmented_render_sizes_include_the_full_duration_of_slow_frames() {
+    use crate::render_queue::bytes_per_frame;
+    use kition_motion_project::render_queue::{OutputFormat, OutputModule};
+    // At half a frame per second, each picture covers two seconds of sound or video.
+    let mut wav = OutputModule::for_format(OutputFormat::Wav);
+    wav.audio_sample_rate = 48_000;
+    assert_eq!(bytes_per_frame(&wav, 4, 4, 0.5), 384_000.0);
+    let mut movie = OutputModule::for_format(OutputFormat::H264);
+    movie.bitrate = 4_000;
+    assert_eq!(bytes_per_frame(&movie, 4, 4, 0.5), 1_000_000.0);
+}
+
+#[test]
 fn every_wired_setting_is_live_and_display_only_ones_are_documented() {
     let todo = crate::prefs::todo_keys();
     assert_eq!(todo, ["general.useSystemColorPicker", "composition.hardwareAcceleratePanels", "scripting.enableJsDebugger"]);

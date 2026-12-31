@@ -267,8 +267,9 @@ pub fn output_bits(format: OutputFormat, depth: kition_motion_project::BitDepth)
 /// The bytes an output writes per frame, estimated from its data rate (H.264 bitrate, Apple's
 /// published ProRes target rates at 1080p29.97 scaled by frame size, typical rates otherwise).
 pub fn bytes_per_frame(om: &OutputModule, w: u32, h: u32, fps: f64) -> f64 {
+    use kition_motion_project::render_queue::AudioFormat;
     use kition_motion_project::render_queue::ProResProfile::*;
-    let fps = fps.max(1.0);
+    let fps = if fps.is_finite() && fps > 0.0 { fps } else { 1.0 };
     let px = (w as f64 * h as f64) / (1920.0 * 1080.0);
     let mbps = |m: f64| m * 1_000_000.0 / 8.0;
     match om.format {
@@ -286,7 +287,15 @@ pub fn bytes_per_frame(om: &OutputModule, w: u32, h: u32, fps: f64) -> f64 {
         }
         OutputFormat::WebM => mbps(8.0) * px / fps,
         OutputFormat::Gif => w as f64 * h as f64 * 0.5,
-        OutputFormat::Wav | OutputFormat::Aiff => om.audio_sample_rate as f64 * 4.0 / fps,
+        OutputFormat::Wav | OutputFormat::Aiff => {
+            let bytes = match om.audio_format {
+                AudioFormat::S16 => 2,
+                AudioFormat::S24 => 3,
+                AudioFormat::F32 => 4,
+            };
+            let channels = if om.audio_channels == 1 { 1 } else { 2 };
+            f64::from(om.audio_sample_rate.clamp(8_000, 192_000) * channels * bytes) / fps
+        }
         _ => w as f64 * h as f64 * 3.0,
     }
 }

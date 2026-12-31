@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-segmented-render-range
+feature: motion.render.queue
+intent: >-
+  Splitting a render must keep every sample from the requested start, even when the output
+  frame rate places the first picture later. Workers render each part once and the queue
+  estimates segment sizes from the frame duration and the selected PCM format and channels.
+layer: gate
+source: { kind: synthetic, from: Render Queue with a work area between output frames, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-motion-host, test: segmented_render }
+  - cargo-test: { package: kition-motion-engine, filter: segmented_render }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-31"
