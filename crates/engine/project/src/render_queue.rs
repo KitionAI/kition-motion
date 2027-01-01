@@ -400,7 +400,9 @@ impl RenderSettings {
         let (start, end) = self.whole_span(comp);
         let Some((from, to)) = self.part else { return (start, end) };
         let (rate, first) = (self.rate(comp), Self::ceil_frame(self.rate(comp), start));
-        let at = |frame: u64| rate.tick_of(first + frame as i64).min(end);
+        // Only interior cuts follow the picture grid. Audio can begin before the first
+        // output frame, and the range can end partway through the last frame.
+        let at = |frame: u64| if frame == 0 { start } else { rate.tick_of(first + frame as i64).min(end) };
         (at(from), at(to))
     }
     /// The comp-time span the settings name, whichever part of it goes into this file.
@@ -757,7 +759,7 @@ pub enum AudioFormat {
     #[default]
     S16,
     S24,
-    /// 32-bit float (WAV, QuickTime; AIFF writes 24-bit).
+    /// 32-bit float (WAV, QuickTime and AIFF-C).
     F32,
 }
 

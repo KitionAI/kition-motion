@@ -64,9 +64,9 @@ pub struct WorkerRequest {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum WorkerJob {
-    /// Render Queue: per item, one (item with that output module, resolved output path) per
-    /// output module.
+    /// Render Queue: per item, one job and resolved path per output module and segment.
     Render {
+        #[serde(with = "render_items")]
         items: Vec<Vec<(RenderQueueItem, String)>>,
     },
     Warp {
@@ -123,6 +123,29 @@ pub enum WorkerJob {
     ContentFill {
         plan: Box<crate::commands::content_fill::FillPlan>,
     },
+}
+
+/// A segment belongs to the running job. Project serialization deliberately skips
+/// `RenderSettings::part`, so carry the range alongside its output on the way to the worker.
+mod render_items {
+    use super::RenderQueueItem;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    type Output = (RenderQueueItem, String);
+    type WireOutput = (RenderQueueItem, String, Option<(u64, u64)>);
+
+    pub(super) fn serialize<S: Serializer>(items: &[Vec<Output>], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(items.iter().map(|outputs| outputs.iter().map(|(item, path)| (item, path, item.settings.part)).collect::<Vec<_>>()))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Vec<Output>>, D::Error> {
+        let items = Vec::<Vec<WireOutput>>::deserialize(deserializer)?;
+        let restore = |(mut item, path, part): WireOutput| {
+            item.settings.part = part;
+            (item, path)
+        };
+        Ok(items.into_iter().map(|outputs| outputs.into_iter().map(restore).collect()).collect())
+    }
 }
 
 impl WorkerJob {

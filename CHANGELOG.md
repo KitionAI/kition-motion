@@ -5,6 +5,9 @@
 - A background render of the queue that finishes while the engine polls it keeps how its last item ended. The
   engine's notice at the end of such a render counts each item whose render failed, not only the last ones, and
   says so when the render was stopped as well.
+- Splitting an export in the Render Queue keeps the audio before the first output frame.
+  Render workers now receive each file's frame range. Segment size estimates use the full
+  frame duration below 1 fps and the selected channel count and sample width for WAV and AIFF.
 
 ## 0.2.2026123007
 

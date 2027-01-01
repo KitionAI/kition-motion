@@ -77,8 +77,10 @@ Commands:
 - `export.defaultOutputFolder`: where relative Render Queue outputs go. The kit sets it to `/`, a
   virtual root: renders land in memory and the host saves them
 - `export.segmentSequences`, `export.segmentSequenceFiles`: sequences split into numbered
-  folders of N files; `export.segmentMovies`, `export.segmentMovieSize`: movies split into
-  numbered files of about N MB (cut at the frame count the output's data rate gives)
+  folders of N files. `export.segmentMovies` and `export.segmentMovieSize` split movies and
+  audio into numbered files of about N MB. For WAV and AIFF the estimate uses the sample
+  rate, channel count and sample width. Cuts fall on output frames, with audio covering
+  the full requested range even when the first picture falls after the start
 - `export.appendBitsToName`: `Comp 1.png` → `Comp 1_16bpc.png`
 - `disk.diskCacheEnabled`, `disk.diskCacheMaxSize`, `disk.diskCacheFolder`: the persistent disk
   cache of processed layers and frames. The kit never opens one: the host owns every file
