@@ -279,7 +279,7 @@ export function waitingRowStyles(rows: readonly string[]): string {
  */
 export const FILE_OWN: readonly FileMenuRow[] = [
   { label: 'New Folder', command: 'project.newFolder', shortcut: null },
-  { label: 'Dependencies', rows: [{ label: 'Collect Files…', command: KIT.collectFiles }, { label: 'Remove Unused Footage', command: 'file.removeUnusedFootage' }] },
+  { menu: 'Dependencies', rows: [{ label: 'Collect Files…', command: KIT.collectFiles }, { label: 'Remove Unused Footage', command: 'file.removeUnusedFootage' }] },
   { label: 'Add to Render Queue', command: KIT.addToQueue },
   { label: 'Render Queue', command: KIT.renderQueue },
 ]
